@@ -105,6 +105,13 @@ vcs_shader(shaders/gs_draw.hlsl vs_main vs_5_0 kGsDrawVS gs_draw_vs.h)
 vcs_shader(shaders/gs_draw.hlsl vs_main vs_5_0 kGsDrawPointVS gs_draw_point_vs.h VCS_POINT_VARIANT=1)
 vcs_shader(shaders/gs_draw.hlsl vs_world vs_5_0 kGsWorldVS gs_world_vs.h)
 vcs_shader(shaders/gs_draw.hlsl vs_lit vs_5_0 kGsLitVS gs_lit_vs.h)
+# [android] the vertex shaders without clip distances (Arm Mali has none; Vulkan only): the pixel shader clips
+if(VCS_RHI_VULKAN)
+    vcs_shader(shaders/gs_draw.hlsl vs_main vs_5_0 kGsDrawVSNoClip gs_draw_vs_noclip.h NO_CLIP_DISTANCE=1)
+    vcs_shader(shaders/gs_draw.hlsl vs_main vs_5_0 kGsDrawPointVSNoClip gs_draw_point_vs_noclip.h VCS_POINT_VARIANT=1 NO_CLIP_DISTANCE=1)
+    vcs_shader(shaders/gs_draw.hlsl vs_world vs_5_0 kGsWorldVSNoClip gs_world_vs_noclip.h NO_CLIP_DISTANCE=1)
+    vcs_shader(shaders/gs_draw.hlsl vs_lit vs_5_0 kGsLitVSNoClip gs_lit_vs_noclip.h NO_CLIP_DISTANCE=1)
+endif()
 # the GS pixel shader per texture read (SAMPLE_MODE 0..6, gs_draw.hlsl) and with / without the dual-source output
 foreach(mode RANGE 0 6)
     vcs_shader(shaders/gs_draw.hlsl ps_main ps_5_0 kGsDrawPS${mode} gs_draw_ps${mode}.h DUAL_SOURCE=0 SAMPLE_MODE=${mode})

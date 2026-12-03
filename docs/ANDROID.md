@@ -463,6 +463,25 @@ identical to the reference everywhere; at most 1 step off if a GPU rounds the sh
 on the Adreno. To check on a Mali phone: the game starts, the two log lines, and translucent surfaces (sky, water,
 particles, HUD fades, shadows) as on the Adreno.
 
+### Clipping without clip distances (Arm Mali, 2026-12-03, #28)
+
+The next refusal on Mali (Mali-G720 MC7, Poco X7 Pro, 0.3.3: "not usable: needs a required feature, lacking: clip
+distance"): no `shaderClipDistance`. The native world / lit draws pass the PS2 clip test's near and far planes as
+`SV_ClipDistance0` (`gs_draw.hlsl`), which needs that feature in the vertex shader and in any pixel shader that reads it.
+
+- `usable()` no longer asks for it; the device enables it only when present (`[rhi] Vulkan: clip distances present /
+  absent`) and `rhi::Device::clipDistance()` tells the GS renderer (`[gs-hw] clip path: ...`).
+- Without it the renderer takes the `NO_CLIP_DISTANCE=1` vertex shaders (4 more, Vulkan only: draw, point, world, lit):
+  the planes go out as the `clipv` varying and `ps_main` discards a pixel behind either. The pixel shaders read
+  `PSIn` (VSOut without the clip distances and the point size), so none of them needs the feature.
+- The default vertex shaders still clip in hardware and write `clipv = 1`: the discard never fires there (the
+  reference path; one more varying).
+- Without z clipping (depth clamp is on for these draws) a triangle crossing the near plane is clipped per pixel
+  instead of per primitive: the same pixels, and the x / y clip volume still removes points behind the eye.
+
+`PS2X_NO_CLIP_DISTANCE=1` (files/env.txt) forces the pixel-shader path on a GPU that has clip distances (the Adreno),
+to compare the two.
+
 ## The window's surface
 
 Android destroys the activity's native window while it is in the background. The platform layer watches the window

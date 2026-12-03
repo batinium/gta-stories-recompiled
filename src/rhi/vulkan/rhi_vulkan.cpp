@@ -776,6 +776,7 @@ namespace rhi
 
             bool freeThreadedCreation() const override { return true; } // off the owner thread: stage() (PERFORMANCE.md 25)
             bool dualSourceBlend() const override { return m_dualSrcBlend; } // [android] Mali has none
+            bool clipDistance() const override { return m_clipDistance; }      // [android] Mali has none
 
             std::unique_ptr<Texture> createTexture(const TextureDesc &desc, const void *data, uint32_t rowPitch) override
             {
@@ -1702,9 +1703,10 @@ namespace rhi
                 VkPhysicalDeviceFeatures2 f2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
                 f2.pNext = &f13;
                 vkGetPhysicalDeviceFeatures2(device, &f2);
-                // [android] dual-source blend is optional (Arm Mali lacks it): the GS renderer then blends single-source
+                // [android] dual-source blend and clip distances are optional (Arm Mali lacks both): the GS renderer then
+                // blends single-source and clips in the pixel shader
                 if (!f13.dynamicRendering || !f13.synchronization2 || !f13.shaderDemoteToHelperInvocation ||
-                    !f2.features.depthClamp || !f2.features.shaderClipDistance)
+                    !f2.features.depthClamp)
                 {
                     // [android] name the features the card lacks (Mali has no dual-source blend), not the whole list
                     missing = "a required feature, lacking:";
@@ -1712,7 +1714,6 @@ namespace rhi
                     if (!f13.synchronization2) missing += " synchronization2;";
                     if (!f13.shaderDemoteToHelperInvocation) missing += " demote;";
                     if (!f2.features.depthClamp) missing += " depth clamp;";
-                    if (!f2.features.shaderClipDistance) missing += " clip distance;";
                     return false;
                 }
                 vkGetPhysicalDeviceQueueFamilyProperties(device, &count, nullptr);
@@ -1763,7 +1764,10 @@ namespace rhi
                 std::fprintf(stderr, "[rhi] Vulkan: dual-source blend %s\n",
                              m_dualSrcBlend ? "present" : "absent: the GS renderer blends single-source (ps2xRuntime gs_blend.h)");
                 f2.features.depthClamp = VK_TRUE;
-                f2.features.shaderClipDistance = VK_TRUE;
+                f2.features.shaderClipDistance = supported.shaderClipDistance; // [android] only when present (Mali: not)
+                m_clipDistance = supported.shaderClipDistance == VK_TRUE;
+                std::fprintf(stderr, "[rhi] Vulkan: clip distances %s\n",
+                             m_clipDistance ? "present" : "absent: the GS renderer clips in the pixel shader (gs_draw.hlsl NO_CLIP_DISTANCE)");
                 f2.features.samplerAnisotropy = supported.samplerAnisotropy;
                 std::vector<const char *> extensions{VK_KHR_PUSH_DESCRIPTOR_EXTENSION_NAME};
                 if (!m_offscreen)
@@ -3380,6 +3384,7 @@ namespace rhi
             uint32_t m_surfaceCheck = 0; // [android] frames since the surface's size was looked at (acquire)
             bool m_calibration = false; // VK_KHR_calibrated_timestamps on (noteInputDelay)
             bool m_dualSrcBlend = false; // [android] dualSrcBlend enabled (the GPU has it; optional since 2026-11-21)
+            bool m_clipDistance = false; // [android] shaderClipDistance enabled (the GPU has it; optional since 2026-12-03, #28)
 #include "rhi/vulkan/framegen_present.inl" // [android] LSFG frame generation's members (VCS_LSFG; empty without)
 
             bool deviceHas(const char *name)

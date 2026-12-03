@@ -17,6 +17,12 @@
 #ifndef SHADER_DEPTH
 #define SHADER_DEPTH 1
 #endif
+// [android] NO_CLIP_DISTANCE=1 (vertex shaders): no SV_ClipDistance output, for GPUs without clip distances (Arm Mali).
+// The clip planes then go out as the clipv varying and ps_main discards the pixels behind them. The default vertex
+// shaders write clipv = 1 (never discards) and clip in hardware as before (the reference).
+#ifndef NO_CLIP_DISTANCE
+#define NO_CLIP_DISTANCE 0
+#endif
 
 cbuffer Draw : register(b0)
 {
@@ -68,13 +74,40 @@ struct VSOut
     nointerpolation float4 colFlat : COLOR1; // the recorder gives flat primitives one colour on every vertex
     noperspective float fog : TEXCOORD1;
     noperspective float depth : TEXCOORD2;
+    float2 clipv : TEXCOORD3; // [android] the clip planes for ps_main's discard (NO_CLIP_DISTANCE); 1 otherwise
+#if !NO_CLIP_DISTANCE
     float2 clip : SV_ClipDistance0; // native draws: the PS2 clip test's near / far planes
+#endif
 #if VCS_POINT_SIZE
     // Vulkan and Metal points need one (D3D11's are always 1 pixel). Metal: the vertex stage's output only - a pixel
     // shader input the vertex shader doesn't write ([[point_size]] is not a varying) fails the pipeline
     [[vk::builtin("PointSize")]] float psize : PSIZE;
 #endif
 };
+
+// [android] the pixel shader's input: VSOut without the clip distances (a fragment shader reading them needs the clip
+// distance feature too) and the point size
+struct PSIn
+{
+    float4 pos : SV_Position;
+    noperspective float3 stq : TEXCOORD0;
+    noperspective float4 col : COLOR0;
+    nointerpolation float4 colFlat : COLOR1;
+    noperspective float fog : TEXCOORD1;
+    noperspective float depth : TEXCOORD2;
+    float2 clipv : TEXCOORD3;
+};
+
+// [android] the clip planes (>= 0 inside): clip distances, or the clipv varying without them (NO_CLIP_DISTANCE)
+void setClip(inout VSOut o, float2 c)
+{
+#if NO_CLIP_DISTANCE
+    o.clipv = c;
+#else
+    o.clip = c;
+    o.clipv = float2(1.0, 1.0);
+#endif
+}
 
 VSOut vs_main(VSIn i)
 {
@@ -86,7 +119,7 @@ VSOut vs_main(VSIn i)
     o.col = i.col;
     o.colFlat = i.col;
     o.fog = i.fog;
-    o.clip = float2(1.0, 1.0);
+    setClip(o, float2(1.0, 1.0));
 #if VCS_POINT_SIZE
     o.psize = 1.0;
 #endif
@@ -118,7 +151,7 @@ void nativePosition(float4 S, float4 C, float3 st, inout VSOut o)
     const float2 p = (xy + rtOrigin.z) / targetRtFix.xy;
     o.pos = float4((p.x * 2.0 - 1.0) * S.w, (1.0 - p.y * 2.0) * S.w, depth * S.w, S.w);
     o.depth = depth;
-    o.clip = float2(C.z + C.w, C.w - C.z); // the PS2 clip test's near / far planes
+    setClip(o, float2(C.z + C.w, C.w - C.z)); // the PS2 clip test's near / far planes
     o.stq = st * q;
 #if VCS_POINT_SIZE
     o.psize = 1.0;
@@ -381,9 +414,11 @@ struct PSOut
 #endif
 };
 
-PSOut ps_main(VSOut i)
+PSOut ps_main(PSIn i)
 {
     PSOut o;
+    if (any(i.clipv < 0.0)) // [android] behind a clip plane (NO_CLIP_DISTANCE vertex shaders; never otherwise)
+        discard;
     g_pixel = i.pos.xy;
     // GS Z is Z24/Z32 / 2^n: written directly (going through GL's NDC rounded near values and collapsed far ones; with
     // D3D / Vulkan's 0..1 depth the rasterised value is the same: SHADER_DEPTH 0)

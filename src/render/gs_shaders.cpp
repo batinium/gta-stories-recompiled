@@ -66,6 +66,10 @@ using BYTE = unsigned char; // fxc's /Fh headers declare `const BYTE name[]`
 #include "spirv/gs_draw_point_vs.h"
 #include "spirv/gs_world_vs.h"
 #include "spirv/gs_lit_vs.h"
+#include "spirv/gs_draw_vs_noclip.h"       // [android] no clip distances (Mali)
+#include "spirv/gs_draw_point_vs_noclip.h" // [android]
+#include "spirv/gs_world_vs_noclip.h"      // [android]
+#include "spirv/gs_lit_vs_noclip.h"        // [android]
 #include "spirv/gs_draw_ps0.h"
 #include "spirv/gs_draw_ps0_dual.h"
 #include "spirv/gs_draw_ps0_ca.h" // [android]
@@ -256,6 +260,10 @@ namespace render
             {kGsDwFogSlicePS_spv, sizeof(kGsDwFogSlicePS_spv)},
             {kGsDwUnfogPS_spv, sizeof(kGsDwUnfogPS_spv)},
             {kGsDrawPointVS_spv, sizeof(kGsDrawPointVS_spv)}, // [android] the only vertex shader with a point size output
+            {kGsDrawVSNoClip_spv, sizeof(kGsDrawVSNoClip_spv)},           // [android] no clip distances (Mali)
+            {kGsDrawPointVSNoClip_spv, sizeof(kGsDrawPointVSNoClip_spv)},
+            {kGsWorldVSNoClip_spv, sizeof(kGsWorldVSNoClip_spv)},
+            {kGsLitVSNoClip_spv, sizeof(kGsLitVSNoClip_spv)},
         };
         if (backend == rhi::Backend::Vulkan)
             return spirv;

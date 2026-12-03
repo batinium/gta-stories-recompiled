@@ -1067,6 +1067,16 @@ namespace
                          m_dualSource ? "dual-source (reference)"
                          : forced     ? "single-source (PS2X_NO_DUAL_SOURCE=1; As > 0x80 stored as 0x80 where C = As)"
                                       : "single-source (the GPU has no dual-source blend; As > 0x80 stored as 0x80 where C = As)");
+            // [android] clip distances when the device has them, unless PS2X_NO_CLIP_DISTANCE=1: else the NO_CLIP_DISTANCE
+            // vertex shaders, the pixel shader discarding behind the clip planes (Arm Mali, #28)
+            const char *noClip = std::getenv("PS2X_NO_CLIP_DISTANCE");
+            const bool clipForced = noClip && *noClip && *noClip != '0';
+            const render::GsShaders &shc = render::gsShaders(m_dev.backend());
+            m_clipDistance = (m_dev.clipDistance() && !clipForced) || !shc.drawVSNoClip.size;
+            std::fprintf(stderr, "[gs-hw] clip path: %s\n",
+                         m_clipDistance ? "clip distances (reference)"
+                         : clipForced   ? "pixel shader discard (PS2X_NO_CLIP_DISTANCE=1)"
+                                        : "pixel shader discard (the GPU has no clip distances)");
         }
 
         bool ready() const { return m_ready; }
@@ -2380,7 +2390,7 @@ namespace
                 if (mode == 4)
                 {
                     // [gta-recomp] native VCS lit model (GSNativeDraw::VcsLit): skinned on the CPU, lit / transformed here
-                    d.vertex = sh.litVS;
+                    d.vertex = m_clipDistance ? sh.litVS : sh.litVSNoClip; // [android]
                     d.attributes = {
                         {"POSITION", 0, rhi::VertexFormat::Float3, 0},
                         {"TEXCOORD", 0, rhi::VertexFormat::Float3, 12},
@@ -2393,7 +2403,7 @@ namespace
                 else if (mode == 3)
                 {
                     // [gta-recomp] native VCS world draw (GSNativeDraw::VcsWorld): 32-byte vertices, transformed on the GPU
-                    d.vertex = sh.worldVS;
+                    d.vertex = m_clipDistance ? sh.worldVS : sh.worldVSNoClip; // [android]
                     d.attributes = {
                         {"POSITION", 0, rhi::VertexFormat::Float3, 0},
                         {"TEXCOORD", 0, rhi::VertexFormat::Float3, 12},
@@ -2407,7 +2417,8 @@ namespace
                 {
                     // [android] Vulkan: points take the vertex shader with a point size output, the others have none (the
                     // stock Adreno 840 driver refuses a pipeline whose vertex shader writes PointSize, gs_draw.hlsl)
-                    d.vertex = mode == 2 && sh.drawPointVS.size ? sh.drawPointVS : sh.drawVS;
+                    d.vertex = mode == 2 && sh.drawPointVS.size ? (m_clipDistance ? sh.drawPointVS : sh.drawPointVSNoClip)
+                                                                : (m_clipDistance ? sh.drawVS : sh.drawVSNoClip); // [android] Mali
                     d.attributes = {
                         {"POSITION", 0, rhi::VertexFormat::Float3, static_cast<uint32_t>(offsetof(HwVertex, x))},
                         {"TEXCOORD", 0, rhi::VertexFormat::Float3, static_cast<uint32_t>(offsetof(HwVertex, s))},
@@ -3514,6 +3525,7 @@ namespace
         // without (Mali), or with PS2X_NO_DUAL_SOURCE=1 (to compare on a device that has it), the single-source form
         // (gs_blend.h)
         bool m_dualSource = true;
+        bool m_clipDistance = true; // [android] the vertex shaders write clip distances (false: NO_CLIP_DISTANCE ones, Mali)
         std::unique_ptr<rhi::Buffer> m_vb, m_drawCb, m_quadCb, m_worldCb;
         std::vector<uint8_t> m_drawCbLast, m_worldCbLast; // [gta-recomp] updateConstants: what the two buffers hold
         std::unordered_map<uint64_t, std::unique_ptr<rhi::Buffer>> m_meshes; // native draws' vertex data

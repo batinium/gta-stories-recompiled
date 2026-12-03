@@ -30,6 +30,12 @@ namespace render
         rhi::ShaderCode dwFogSlicePS; // [tone] the background game's far fog as alpha: one slice of it (gs_util.hlsl)
         rhi::ShaderCode dwUnfogPS;    // [tone] the picture with its fog colour taken out where the alpha says fog
         rhi::ShaderCode drawPointVS;  // [android] drawVS with a point size output (Vulkan; empty elsewhere: use drawVS)
+        // [android] the vertex shaders without clip distances (NO_CLIP_DISTANCE, gs_draw.hlsl): for a GPU without them
+        // (Arm Mali); the pixel shader discards behind the clip planes instead. Vulkan only, empty elsewhere
+        rhi::ShaderCode drawVSNoClip;
+        rhi::ShaderCode drawPointVSNoClip;
+        rhi::ShaderCode worldVSNoClip;
+        rhi::ShaderCode litVSNoClip;
     };
 
     // The backend's shaders (empty for the null backend, which never runs them).

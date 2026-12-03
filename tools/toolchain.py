@@ -16,6 +16,10 @@ import shutil
 import subprocess
 import sys
 import threading
+
+# [android] Python's Windows embeddable build (the old bundle's python\) does not put the script's folder on sys.path (#27)
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

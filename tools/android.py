@@ -60,6 +60,8 @@ import shutil
 import subprocess
 import sys
 
+# [android] Python's Windows embeddable build (the old bundle's python\) does not put the script's folder on sys.path (#27)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "android")
 OUT = os.path.join(ROOT, "build", "android")
