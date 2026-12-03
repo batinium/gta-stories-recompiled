@@ -115,7 +115,7 @@ def main():
         check(code != 0 and lines and "No disc" in lines[0] and lines[-1].startswith("Pick your"), "no disc: nonzero, plain words last: %r" % (lines[-1:],))
         check(not os.path.exists(marker), "no disc: no marker")
 
-        # no disc, no launcher (the windows-source bundle added with no disc): the launcher is built, then no disc
+        # no disc, no launcher (a fresh source folder, no disc yet): the launcher is built, then no disc
         code, lines = run(["--data", data], tmp, launcher=False)
         check(code != 0 and "launcher chatter" in "\n".join(lines) and lines[-1].startswith("Pick your")
               and not os.path.exists(marker), "no disc, no launcher: launcher built, then no disc: %r" % (lines[-1:],))
@@ -165,7 +165,7 @@ def main():
         code, lines = run(["--vcs-iso", iso, "--data", data], tmp, mode="crash")
         check(code != 0 and any("stopped with code 3." in l for l in lines), "crashed build: its exit code: %r" % lines[-3:])
 
-        # the launcher is missing (the windows-source bundle): built first, then the game; the bar never goes back
+        # the launcher is missing (a fresh source folder): built first, then the game; the bar never goes back
         if os.path.exists(marker):
             os.remove(marker)
         code, lines = run(["--vcs-iso", iso, "--data", data], tmp, launcher=False)
@@ -207,12 +207,13 @@ def main():
         fake_root = _t.mkdtemp()
         os.makedirs(os.path.join(fake_root, "launcher"))
         src = os.path.join(fake_root, "launcher", "a.cpp")
-        exe = os.path.join(fake_root, prepare.tc.exe("GTAStoriesLauncher"))
         old_root = prepare.tc.ROOT
         prepare.tc.ROOT = fake_root
+        exe = prepare.launcher_program()  # on a Mac the program inside GTAStoriesLauncher.app
         try:
             open(src, "w").close()
             check(not prepare.launcher_current(), "launcher_current: no exe -> False")
+            os.makedirs(os.path.dirname(exe), exist_ok=True)
             open(exe, "w").close()
             os.utime(src, (1000, 1000)); os.utime(exe, (2000, 2000))
             check(prepare.launcher_current(), "launcher_current: exe newer than the source -> True")
@@ -232,6 +233,29 @@ def main():
         last = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else ""
         check(p.returncode != 0 and "Traceback" not in p.stderr and bool(last), "prepare.py %s: exit %d, last line %r" % (argv[:1], p.returncode, last))
         check(want in p.stdout, "prepare.py %s: says %r" % (argv[:1], want))
+
+    # recomplauncher.json: one file for Windows, macOS and Linux. RecompLauncher runs the first program entry that is a
+    # file in the install folder (no PATH lookup), so the Windows wrapper is named with a backslash: a path only on Windows.
+    root = os.path.dirname(HERE)
+    with open(os.path.join(root, "recomplauncher.json"), encoding="utf-8") as f:
+        rl = json.load(f)
+    programs = rl["prepare"]["program"]
+    check(programs == ["tools\\prepare.cmd", "tools/prepare.sh"], "recomplauncher.json: prepare.program %r" % programs)
+    picked = next((p for p in programs if os.path.isfile(os.path.join(root, p))), None)  # as RecompLauncher looks
+    want = "tools\\prepare.cmd" if os.name == "nt" else "tools/prepare.sh"
+    check(picked == want, "recomplauncher.json: this system runs %r (want %r)" % (picked, want))
+    check(not any("{install}" in a or "prepare.py" in a for a in rl["prepare"]["args"]), "recomplauncher.json: args are prepare.py's own")
+    check(rl["prepare"].get("done") == ["{data}/prepare-done.json"], "recomplauncher.json: done is the marker only (no per-system exe)")
+    check(prepare.launcher_name() in rl["start"]["program"], "recomplauncher.json: start.program names %s" % prepare.launcher_name())
+    check(set(rl.get("system", {})) == {"windows", "macos", "linux"}, "recomplauncher.json: system for all three")
+    with open(os.path.join(HERE, "prepare.cmd"), "rb") as f:
+        cmd = f.read()
+    check(b"\r\n" in cmd and b"\n" not in cmd.replace(b"\r\n", b""), "prepare.cmd has CRLF line ends")
+    if os.name != "nt":
+        sh = os.path.join(HERE, "prepare.sh")
+        check(os.access(sh, os.X_OK), "prepare.sh is executable (the zip keeps the mode)")
+        p = subprocess.run([sh, "--help"], capture_output=True, text=True, timeout=60)
+        check(p.returncode == 0 and "--vcs-iso" in p.stdout, "prepare.sh --help runs prepare.py with python3: exit %d" % p.returncode)
 
     # RECOMPLAUNCHER=1: the self-update is off (tools/update.py)
     env = dict(os.environ, RECOMPLAUNCHER="1", VCS_PROGRESS="json")

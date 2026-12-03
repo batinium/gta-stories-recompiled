@@ -19,14 +19,14 @@
     }
   ],
   "start": {
-    "program": ["GTAStoriesLauncher.exe"],
+    "program": ["GTAStoriesLauncher.exe", "GTAStoriesLauncher.app", "GTAStoriesLauncher"],
     "args": ["--play"]
   },
   "prepare": {
-    "program": ["py"],
-    "args": ["-3", "-I","{install}/tools/prepare.py", "--lcs-iso={input:disc-lcs}", "--vcs-iso={input:disc-vcs}"],
+    "program": ["tools\\prepare.cmd", "tools/prepare.sh"],
+    "args": ["--lcs-iso={input:disc-lcs}", "--vcs-iso={input:disc-vcs}"],
     "label": "Building the launcher and the game from your disc",
-    "done": ["{install}/GTAStoriesLauncher.exe", "{data}/prepare-done.json"]
+    "done": ["{data}/prepare-done.json"]
   },
   "games": [
     {
@@ -51,5 +51,10 @@
   },
   "actions": [
     { "id": "saves", "label": "Saves", "help": "The memory cards of both games, and their settings and caches.", "open": "saves" }
-  ]
+  ],
+  "system": {
+    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
+    "macos": { "version": "13", "graphics": { "metal": "3" } },
+    "linux": { "graphics": { "vulkan": "1.3" } }
+  }
 }

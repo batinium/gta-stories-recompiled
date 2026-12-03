@@ -349,9 +349,7 @@ python3 tools/android.py build --release
 
 ## Releases and updates
 
-**Since 2026-12-03** a release may carry one optional file, the runtime-only APK signed with the maintainer's own release key
-(`~/.config/gta-stories-recompiled/release.jks`, password in the macOS Keychain: tools/android_keys.py; never in the
-repository), named `GTA-Stories-Recompiled-<v>-android.apk` with a `.sha256`, attached **by hand** (rule 5; CI never builds
+**Since 2026-12-03** a release may carry one optional file, the runtime-only APK signed with the project's release key, the same key every earlier release APK was signed with (cert SHA-256 `3b2bc668caec71674cad65dc0502446aa403b2d355ab86663a3d709bfa2bb73f`; the password stays with the maintainer and never goes into the repository, a log or a message). **Never sign a release APK with a newly made key:** Android refuses to update an app signed by another key, so players could not update, named `GTA-Stories-Recompiled-<v>-android.apk` with a `.sha256`, attached **by hand** (rule 5; CI never builds
 or signs it; `tools/update.py` and the PC launcher never download it). The maintainer builds it with
 `python3 tools/android.py build --release` (or `internal/publish.py artifacts`), which refuses an APK holding game code, and
 `tools/prepublish_check.py --apk`. A personal build is never shared. Players who build their own app (Mobile page) update by
@@ -378,10 +376,11 @@ updater ignores them.
 1. On `android`, all committed (the build tag must not say `+dirty`). Bump `android/BUILD_NUMBER` (or set it back to
    `1` after a merge that changed `VERSION`) and commit that.
 2. Build the release APK, signed with the release key ("Release signing" above):
-   `python3 tools/android.py build --release` -> `build/android/gradle/outputs/apk/release/app-release.apk`. Never
+   `source internal/release_env.sh && python3 tools/android.py build --release` (the maintainer's key, never
+   `keygen`) -> `build/android/gradle/outputs/apk/release/app-release.apk`. Never
    attach a debug build (another key: it won't install over a release, nor a release over it) and **never a personal
    build** (`--personal`: the game is inside it).
-3. Check it: `apksigner verify --print-certs` shows the release key; `aapt2 dump badging` (or the launcher's About
+3. Check it: `apksigner verify --print-certs` must show `3b2bc668...` (stop if not); `aapt2 dump badging` (or the launcher's About
    line once installed) shows `versionName` `X.Y.Z-N`.
 4. `shasum -a 256 app-release.apk`.
 5. Tag `android-vX.Y.Z-N` on that commit, push the tag, and create the GitHub release from it with the APK attached

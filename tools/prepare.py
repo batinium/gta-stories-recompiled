@@ -4,15 +4,18 @@
     python tools/prepare.py [--lcs-iso PATH] [--vcs-iso PATH] [--data DIR]
     GTAStoriesLauncher.exe --prepare [--lcs-iso=PATH] [--vcs-iso=PATH] [--data=DIR]    (the same, launcher/main.cpp)
 
-recomplauncher.json runs this script with the PC's own Python through Windows' `py` launcher (`py -3 -I`, python.org's
-installer puts it in), because the release (the plain -source.zip, decision 2026-12-03) carries no launcher program and no
-Python: the first step builds the launcher. RecompLauncher players need Python 3.8+ installed (and git: the first build
-fetches the libraries with it). Not yet tried with a real RecompLauncher (docs/RELEASING.md).
+recomplauncher.json runs this script through a small wrapper in this folder, because the release (the plain -source.zip,
+decision 2026-12-03) carries no launcher program and no Python, and RecompLauncher only runs programs inside the release:
+tools/prepare.cmd on Windows (the PC's Python through Windows' `py` launcher, else `python`) and tools/prepare.sh on
+macOS and Linux (`python3`). The first step builds the launcher. RecompLauncher players need Python 3.8+ installed (and
+git: the first build fetches the libraries with it; on a Mac both come with Apple's Command Line Tools). Not yet tried
+with a real RecompLauncher (docs/RELEASING.md).
 
 Never opens a window and never asks anything: everything comes from the arguments. A game whose disc was not given is
 left alone (the player chose one game). For each disc given:
-  - GTAStoriesLauncher(.exe) is built first (`tools/build.py --launcher`) when it is missing or older than the launcher's
-    source (launcher/, VERSION); a release folder that brings its exe skips this;
+  - the launcher (GTAStoriesLauncher.exe; GTAStoriesLauncher.app on a Mac, GTAStoriesLauncher on Linux) is built first
+    (`tools/build.py --launcher`) when it is missing or older than the launcher's source (launcher/, VERSION); a
+    folder that brings a current one skips this;
   - the disc is checked (tools/vcs_disc.py: Vice City Stories SLUS_215.90, Liberty City Stories SLUS_214.23);
   - when the game in the build folder is current (tools/doctor.py's build check: source, generated code, CPU), nothing
     is built;
@@ -149,10 +152,22 @@ def is_current(game, iso):
     return bool(build.get("built") and build.get("current"))
 
 
+def launcher_name():
+    """The launcher as tools/build.py --launcher leaves it in the repository root (recomplauncher.json: start.program)."""
+    return "GTAStoriesLauncher.app" if tc.IS_MACOS else tc.exe("GTAStoriesLauncher")
+
+
+def launcher_program():
+    """The launcher's program file: on a Mac the one inside the .app (the bundle folder's own date says little)."""
+    if tc.IS_MACOS:
+        return os.path.join(tc.ROOT, "GTAStoriesLauncher.app", "Contents", "MacOS", "GTAStoriesLauncher")
+    return os.path.join(tc.ROOT, launcher_name())
+
+
 def launcher_current():
-    """True when GTAStoriesLauncher(.exe) is there and not older than any file in launcher/ or VERSION (an update that
-    replaced the source leaves it older: the files' dates change when their bytes do)."""
-    exe = os.path.join(tc.ROOT, tc.exe("GTAStoriesLauncher"))
+    """True when the launcher (launcher_program) is there and not older than any file in launcher/ or VERSION (an update
+    that replaced the source leaves it older: the files' dates change when their bytes do)."""
+    exe = launcher_program()
     if not os.path.exists(exe):
         return False
     newest = 0.0
@@ -244,8 +259,8 @@ def reason(game, error, tail, code):
         lines.append("%s: the build stopped with code %s." % (name, code))
         lines.append("Open the full log, or copy it for a bug report, then press Set Up again.")
     if game == "launcher":
-        lines.append("Building your own launcher on this PC failed (the log is build\\build_launcher.log). Open the full log, "
-                     "or copy it for a bug report, then press Set Up again.")
+        lines.append("Building your own launcher on this PC failed (the log is %s). Open the full log, "
+                     "or copy it for a bug report, then press Set Up again." % os.path.join("build", "build_launcher.log"))
     return lines
 
 
@@ -299,7 +314,7 @@ def main(argv=None):
         built[game] = {"built": time.strftime("%Y-%m-%dT%H:%M:%S%z")}
         progress_line(bar.hi, "%s: built" % GAME_NAMES[game])
         if game == "launcher" and not launcher_current():
-            fail("The launcher was built, but %s is not there." % tc.exe("GTAStoriesLauncher"),
+            fail("The launcher was built, but %s is not there." % launcher_name(),
                  "Open the full log, or copy it for a bug report, then press Set Up again.")
     if not todo:
         progress_line(1, "Already built")

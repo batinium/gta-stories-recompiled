@@ -49,12 +49,11 @@ find one: that is the point. If the release has the APK, the notes say it is run
 ### The Android APK (optional second file, decision 2026-12-03)
 
 - **What it is:** the runtime shell (launcher, PS2Recomp runtime, our code), built without `generated/`, signed with the
-  maintainer's release key (`~/.config/gta-stories-recompiled/release.jks`; the password is in the macOS Keychain and never
-  goes into the repository, a log or a message). Named `GTA-Stories-Recompiled-<version>-android.apk`, with a `.sha256` next
+  the project's release key, the same key every earlier release APK was signed with (cert SHA-256 `3b2bc668caec71674cad65dc0502446aa403b2d355ab86663a3d709bfa2bb73f`; the password stays with the maintainer and never goes into the repository, a log or a message). **Never sign a release APK with a newly made key:** Android refuses to update an app signed by another key, so players could not update. Named `GTA-Stories-Recompiled-<version>-android.apk`, with a `.sha256` next
   to it (`<digest>  <file name>`). Never attach a personal build (`--personal`, `generated/` present) or a debug-signed one.
 - **How it is made and attached:** `python3 internal/publish.py artifacts --only apk` (or the steps in
   [ANDROID.md](ANDROID.md) "Making a release"), then `python3 tools/prepublish_check.py --apk <file>`, `apksigner verify
-  --print-certs` (the release key) and `shasum -a 256`. The maintainer attaches it **by hand** on the release page; no script
+  --print-certs` (must show `3b2bc668...`) and `shasum -a 256`. The maintainer attaches it **by hand** on the release page; no script
   posts or uploads it, CI never builds it, and `tools/update.py` and the PC launcher never fetch it.
 - **How a player installs it** (the notes say this in a few lines): download it from the release page, compare its sha256 with
   the notes, open it on the phone and allow "Install unknown apps" for the app that opened it (the browser or the file
@@ -67,26 +66,54 @@ find one: that is the point. If the release has the APK, the notes say it is run
 
 ### RecompLauncher and the source archive
 
-`recomplauncher.json` sits at the top of the source archive, which has no `GTAStoriesLauncher.exe` until it is built and
-(since 2026-12-03) no Python of its own. The file therefore does not run the exe for setup: `prepare.program` is Windows'
-`py` launcher (`py -3 -I {install}/tools/prepare.py ...`), which python.org's Python installer puts on the PC, and
-`tools/prepare.py` first builds the launcher (`tools/build.py --launcher`) when the exe is missing or older than
-`launcher/`, then builds the games from the discs. **So a RecompLauncher player needs Python 3.8+ installed (python.org or
-`winget install Python.Python.3.12`) and git (the first build fetches the libraries with it)**; RecompLauncher's setup step
-runs without a window and cannot offer them the way `start-windows.bat` does. (Until 2026-12-03 `prepare.program` was the
-Windows bundle's own `python/python.exe`; the bundle is no longer a release file.) `start.program` stays
-`GTAStoriesLauncher.exe` (it exists once prepare is done), and `prepare.done` lists the exe as well as
-`{data}/prepare-done.json`, so RecompLauncher treats the step as finished only when both exist. The exe's own `--prepare`
-switch still works in folders that have an exe.
+`recomplauncher.json` sits at the top of the source archive, which has no launcher until it is built and (since
+2026-12-03) no Python of its own. One file serves Windows, macOS and Linux. RecompLauncher runs only programs inside the
+release (`{install}`; it never looks on the PATH) and picks the first `program` entry that is a file there, so the setup
+step is a small wrapper that starts `tools/prepare.py` with the computer's own Python:
 
-Not verified (needs a real RecompLauncher run, which has not been done): that RecompLauncher accepts the
-`...-source.zip` asset as the release to install, that it finds `py` on the PATH as `prepare.program` and passes the
-`{install}` path in `args`, and the whole step on a PC without the bundle's Python and libraries. None of it is checked by a
-test; the JSON is valid against RecompLauncher's published schema and `python tools/prepare_check.py` covers the
-launcher-build step with a fake build. The prepare command itself, run by hand the way the old JSON said (the bundle's
-Python, `{install}` and `{data}` filled in, `RECOMPLAUNCHER=1`), worked on Windows from the 0.3.3 bundle (2026-12-01): both
-discs, exit 0 in 9 minutes, both games built, `prepare-done.json` written. Until a RecompLauncher run confirms the rest,
-treat RecompLauncher support as unproven. RecompLauncher is Windows only.
+| | `prepare.program` entry | runs | `start.program` entry it builds |
+|---|---|---|---|
+| Windows | `tools\prepare.cmd` | `py -3 -I tools\prepare.py ...`, else `python -I ...` | `GTAStoriesLauncher.exe` |
+| macOS | `tools/prepare.sh` | `python3 -I tools/prepare.py ...` (after checking Apple's Command Line Tools) | `GTAStoriesLauncher.app` (RecompLauncher runs the program its Info.plist names) |
+| Linux | `tools/prepare.sh` | `python3 -I tools/prepare.py ...` | `GTAStoriesLauncher` |
+
+The Windows entry is written with a backslash on purpose: on Windows it is the path to `tools\prepare.cmd`, on macOS and
+Linux it is a file name that does not exist, so they go on to `tools/prepare.sh`. (Written `tools/prepare.cmd`, it would
+be found on Linux too and run through Proton, because RecompLauncher sends `.exe`, `.bat` and `.cmd` there; and
+`tools/prepare.sh` listed first would be found on Windows, which cannot run it.) `tools/prepare.sh` must keep its
+executable bit (git mode 100755; `tools/release.py` keeps file modes in the zip and RecompLauncher restores them) and
+`tools/prepare.cmd` its CRLF line ends (`.gitattributes`). Until 2026-12-03 `prepare.program` was `py` (bare, so
+RecompLauncher would have looked for `{install}/py` and reported the setup program missing) and before that the Windows
+bundle's own `python/python.exe`.
+
+`tools/prepare.py` first builds the launcher (`tools/build.py --launcher`) when it is missing or older than `launcher/`,
+then builds the games from the discs. **So a RecompLauncher player needs Python 3.8+ and git**: on Windows python.org's
+installer or `winget install Python.Python.3.12`, plus git; on a Mac Apple's Command Line Tools (`xcode-select
+--install`, which bring both); on Linux the distribution's `python3` and `git`, and the build packages `tools/doctor.py`
+lists (the setup step cannot ask for a password, so it stops with the list). RecompLauncher's setup step runs without a
+window and cannot offer them the way `start-windows.bat` and `./start.sh` do. `prepare.done` is
+`{data}/prepare-done.json` alone (the exe's name differs per system and `done` needs every file): prepare.py writes that
+marker only after the launcher and every chosen game are built and current. `system` gives Windows 10 (Direct3D 11),
+macOS 13 (Metal 3) and, for Linux, Vulkan 1.3 only (no `glibc`: the player's own PC builds everything). The launcher's
+own `--prepare` switch still works in folders that have a launcher.
+
+Not verified (needs a real RecompLauncher run on each system, which has not been done):
+
+- all systems: that RecompLauncher accepts the `...-source.zip` asset as the release to install, the whole setup step on a
+  PC without a bundled Python, and Play starting the launcher with `--play --game lcs|vcs --iso=...`;
+- Windows: that the backslash entry is found and RecompLauncher runs `tools\prepare.cmd` (through `cmd.exe`) with the
+  disc paths intact (spaces, `%`, non-ASCII);
+- macOS: that it picks `tools/prepare.sh` (not the backslash entry), that the script keeps its executable bit after the
+  install, and that it then starts `GTAStoriesLauncher.app` (an Apple Silicon build made on the player's Mac);
+- Linux: the same for `tools/prepare.sh` and `GTAStoriesLauncher`, and that the `.cmd` is not run through Proton.
+
+None of it is checked by a test against RecompLauncher itself. The JSON is valid against RecompLauncher's published
+schema, and `python3 tools/prepare_check.py` covers the launcher-build step with a fake build, checks which wrapper this
+system would run, and runs `tools/prepare.sh --help` on macOS and Linux. The prepare command itself, run by hand the way
+the old JSON said (the bundle's Python, `{install}` and `{data}` filled in, `RECOMPLAUNCHER=1`), worked on Windows from
+the 0.3.3 bundle (2026-12-01): both discs, exit 0 in 9 minutes, both games built, `prepare-done.json` written. Until
+RecompLauncher runs confirm the rest, treat RecompLauncher support as unproven on every system. iOS and Android are not
+RecompLauncher targets.
 
 ## What the update checks read
 
