@@ -4,8 +4,9 @@ rem
 rem     tools\build-android-pack.bat [vcs|lcs] ["C:\path\to\your game.iso"]
 rem
 rem Without a disc it asks for one (drag the .iso into the window). Runs tools\android_pack.py, the same script as the
-rem launcher's "Prepare for Android" button and tools/build-android-pack.command on macOS (the same steps and messages;
-rem docs/ANDROID.md "PC builder: Windows vs macOS"): it checks the tools, offers to download the missing ones (it lists
+rem launcher's "Play on a phone" Mobile page (step 4, Game pack) and tools/build-android-pack.command on macOS (the same
+rem steps and messages; docs/ANDROID.md "PC builder: Windows vs macOS"). The game library holds code from your disc: it is
+rem for your own phone only. The app itself is built by you on the Mobile page (nothing built is shared). It checks the tools, offers to download the missing ones (it lists
 rem them with their sizes and asks y/N; tools\android.py setup), recompiles the game from your disc, builds the library
 rem with the Android NDK and copies it to android-export\<game>\. The game is read from the disc when not given.
 rem Python: the release's python\ folder if there is one, else the py launcher, else python on PATH.

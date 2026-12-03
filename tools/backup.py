@@ -48,6 +48,8 @@ def data_dir():
     GTAStoriesRecomp/LCS (a folder per game; upstream's VCSRecomp is never touched)."""
     if os.environ.get("VCS_DATA_DIR"):
         return os.environ["VCS_DATA_DIR"]
+    if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder holds each game's folder (VCS, LCS)
+        return os.path.join(os.environ["RECOMPLAUNCHER_DATA"], tc.GAME.upper())
     if tc.IS_WINDOWS:
         base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
     elif tc.IS_MACOS:

@@ -36,6 +36,9 @@ namespace launcher
     void openFolder(const std::filesystem::path &dir);   // the file manager at the folder
     void revealFile(const std::filesystem::path &file);  // the file manager with the file selected
     void openUrl(const std::string &url);
+    // [offline] the text onto the system clipboard (Manual setup's "Copy address"). Linux: through wl-copy, xclip or xsel,
+    // false when none is installed (the page then shows the text to select)
+    bool copyText(const std::string &utf8);
     void openFile(const std::filesystem::path &file);     // its default program (a log in a text editor)
     // Windows: a .lnk at `link`. Linux: a .desktop entry at `link` (its folder: the Desktop) and in the applications
     // menu, with the launcher's icon

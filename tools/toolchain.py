@@ -361,13 +361,17 @@ class Progress:
 
     def _text(self):
         elapsed = time.time() - self.start
+        # a note that is the count's unit (a download's "MB") goes next to the count: "82/181 MB 45%", not "... 0m03s  MB"
+        unit = self.note if self.note == "MB" else ""
+        note = "" if unit else self.note
         if self.total:
-            text = "%s %d/%d %d%%  %s" % (self.label, self.done, self.total, 100 * self.done // self.total, _duration(elapsed))
+            text = "%s %d/%d%s %d%%  %s" % (self.label, self.done, self.total, " " + unit if unit else "",
+                                             100 * self.done // self.total, _duration(elapsed))
             if 0 < self.done < self.total and elapsed > 10 and self.step_eta:
                 text += ", ~%s left" % _duration(elapsed * (self.total - self.done) / self.done)
         else:
             text = "%s %s" % (self.label, _duration(elapsed))
-        return text + ("  " + self.note if self.note else "")
+        return text + ("  " + note if note else "")
 
     def _clear(self):
         if self.tty and self.shown:
@@ -1004,24 +1008,28 @@ def long_path(path):
     return "\\\\?\\UNC\\" + path[2:] if path.startswith("\\\\") else "\\\\?\\" + path
 
 
-def _download_tool(title, downloads, probe, minimum, names, hint=CMAKE_HINT, code="no_cmake", need=None):
-    """Unpacks this platform's build from `downloads` into TOOLS_DIR (once) and returns its program; fails (`code`,
-    with `hint` on what to do instead) when there is none for this machine or it can't be fetched."""
+def _sha256_file(path):
+    """[offline] The SHA-256 of a file, hex; "" when it can't be read."""
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def _download_archive(title, url, sha256, archive, need, hint, code):
+    """Downloads `url` to `archive` (SHA-256 checked, through archive.part); fails (`code`) with a text that also names
+    the manual route (tools/offline_kit.py, the launcher's Manual setup page, docs/OFFLINE_SETUP.md)."""
     import hashlib
     import http.client
-    import tarfile
     import urllib.request
-    import zipfile
-    key = download_platform()
-    need = need or "%s %s or newer" % (title, _version_text(minimum))
-    if key not in downloads:
-        fail("%s not found and there is no build of it to download for this machine: %s" % (need, hint), code)
-    url, sha256, folder = downloads[key]
-    target = os.path.join(TOOLS_DIR, folder)
-    archive = os.path.join(TOOLS_DIR, url.rsplit("/", 1)[1])
-    unpacked = target + ".unpack"
-    stage("download_" + title.lower(), "Downloading " + title)
     print("[toolchain] no %s found: downloading %s" % (need, url))
+    manual = ("; if an antivirus or proxy blocks it, download %s in a browser and put it in %s (launcher: Help > Manual "
+              "setup; or python tools/offline_kit.py make/install; docs/OFFLINE_SETUP.md)" % (url.rsplit("/", 1)[1], TOOLS_DIR))
     try:
         os.makedirs(TOOLS_DIR, exist_ok=True)
         digest = hashlib.sha256()
@@ -1038,13 +1046,38 @@ def _download_tool(title, downloads, probe, minimum, names, hint=CMAKE_HINT, cod
                 done += len(block)
                 progress.update(done >> 20, total >> 20, "MB")
     except (OSError, http.client.HTTPException) as e:
-        fail("%s not found, and downloading it failed (%s). Check the internet connection, or %s" % (need, e, hint),
+        fail("%s not found, and downloading it failed (%s). Check the internet connection, or %s%s" % (need, e, hint, manual),
              "download_failed" if code != "no_cmake" else code)
     if digest.hexdigest() != sha256:
         os.remove(archive + ".part")
         fail("the %s download is not the file it should be (SHA-256 %s, expected %s): try again; a proxy or antivirus "
-             "may have changed it" % (title, digest.hexdigest(), sha256), "download_failed")
+             "may have changed it%s" % (title, digest.hexdigest(), sha256, manual), "download_failed")
     os.replace(archive + ".part", archive)
+
+
+def _download_tool(title, downloads, probe, minimum, names, hint=CMAKE_HINT, code="no_cmake", need=None):
+    """Unpacks this platform's build from `downloads` into TOOLS_DIR (once) and returns its program; fails (`code`,
+    with `hint` on what to do instead) when there is none for this machine or it can't be fetched."""
+    import tarfile
+    import zipfile
+    key = download_platform()
+    need = need or "%s %s or newer" % (title, _version_text(minimum))
+    if key not in downloads:
+        fail("%s not found and there is no build of it to download for this machine: %s" % (need, hint), code)
+    url, sha256, folder = downloads[key]
+    target = os.path.join(TOOLS_DIR, folder)
+    archive = os.path.join(TOOLS_DIR, url.rsplit("/", 1)[1])
+    unpacked = target + ".unpack"
+    stage("download_" + title.lower(), "Downloading " + title)
+    # [offline] the archive was saved here by hand (the launcher's Manual setup page, tools/offline_kit.py install,
+    # docs/OFFLINE_SETUP.md): used when its SHA-256 is the pinned one, no network at all. A file that does not match is
+    # left alone and the download below runs.
+    if os.path.isfile(archive) and _sha256_file(archive) == sha256:
+        print("[toolchain] %s: using %s that was put here by hand (SHA-256 checked)" % (title, archive))
+    else:
+        if os.path.isfile(archive):
+            print("[toolchain] %s: %s is not the pinned file (SHA-256 differs): ignored" % (title, archive))
+        _download_archive(title, url, sha256, archive, need, hint, code)
     # unpacked into <folder>.unpack\<folder>\...: llvm-mingw's deepest files then pass Windows' 260-character limit
     # below a folder longer than ~86 characters (Quiver's are 105) and the build stopped at a FileNotFoundError with
     # nothing in its logs (issue 69). The \\?\ form has no such limit; the unpacked tree's own paths are shorter.

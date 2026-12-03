@@ -227,14 +227,14 @@ namespace screens
             if (y + px(40) + px(12) <= r.bottom() - px(36) - px(74))
             {
                 pushReveal(since, 4);
-                const char *android = "Prepare for Android";
+                const char *android = "Play on a phone"; // [android] the Mobile page (the old sheet is its pack step)
                 const Rect ab{left + px(4), y - px(4), ui::buttonWidth(android, theme::icon::kDownload), px(34)};
                 if (ui::button(android, ab, ButtonStyle::Ghost, theme::icon::kDownload, !app.busy()))
-                    openSheet(Sheet::Android);
+                    openSheet(Sheet::Mobile);
                 // [android] greyed out while another task runs (the quiet Stories packs before Play are one): say which
                 static std::string androidTip;
-                androidTip = app.busy() ? "Wait: \"" + app.task->title + "\" is running. Prepare for Android starts when it is done."
-                                        : std::string("Build this game for your phone on this PC: one file to copy to it");
+                androidTip = app.busy() ? "Wait: \"" + app.task->title + "\" is running."
+                                        : std::string("Build the app on this PC and install it on your phone with a cable, step by step");
                 ui::tooltip(ui::id(android), ab, androidTip.c_str());
                 popReveal();
                 y += px(40);

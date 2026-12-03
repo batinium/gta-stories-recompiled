@@ -99,8 +99,35 @@ SDK_ARCHIVES = {
                                "macosx": ("cmake-3.31.5-darwin.zip", 42792306),
                                "linux": ("cmake-3.31.5-linux.zip", 30482790)},
 }
+SDK_ARCHIVES["platform-tools"] = {  # adb: platform-tools r37.0.3 (Google's repository2-3.xml, 2026-12-01)
+    "windows": ("platform-tools_r37.0.3-win.zip", 8188601),
+    "macosx": ("platform-tools_r37.0.3-darwin.zip", 16597626),
+    "linux": ("platform-tools_r37.0.3-linux.zip", 9571024)}
+# Google publishes only a SHA-1 for these archives (the repository manifest sdkmanager itself checks). They are what a
+# hand-saved archive is checked against (tools/offline_kit.py, "Phone tools by hand"); Google publishes no SHA-256 for
+# them, and none is invented here. package -> sdk host -> sha1.
+SDK_SHA1 = {
+    "ndk;" + NDK_VERSION: {"windows": "086bba43ff2f5eb0e387b15c8278bb4e0d89ba1d",
+                           "macosx": "fc20a6bf15a30fb3428c9b60a7308793a362dc6d",
+                           "linux": "a7b54a5de87fecd125a17d54f73c446199e72a64"},
+    "cmake;" + CMAKE_VERSION: {"windows": "6a51cf2d1f300edecbf04603087a31b07a0fcdec",
+                               "macosx": "4c28c635f08638494ce563ffa7d26d1c43a50190",
+                               "linux": "823156dfed8f1e4bf1a82bbc9c41a5415546b8ac"},
+    "platform-tools": {"windows": "7fea85bc18d0480bc81d3603952d666f49496e5a",
+                       "macosx": "d48920e2650321710b4d15d3acd9e277d59cd55b",
+                       "linux": "e1579b288a7ae4e9bc28dedec6a154d78b3c04ed"},
+}
+# where a package unpacks inside the SDK (the folder sdkmanager would make)
+SDK_FOLDER = {"ndk;" + NDK_VERSION: ("ndk", NDK_VERSION), "cmake;" + CMAKE_VERSION: ("cmake", CMAKE_VERSION),
+              "platform-tools": ("platform-tools",)}
+# The SDL3 source release (the APK's Java side and the C side are one version: src/platform/CMakeLists.txt's tag; kept in
+# step by tools/android_tools_check.py). The SHA-256 is the one GitHub lists on the release page; tools/android.py unpacks a
+# hand-saved copy instead of `git clone`.
+SDL_TAG = "release-3.4.18"
+SDL_SOURCE = ("https://github.com/libsdl-org/SDL/releases/download/release-3.4.18/SDL3-3.4.18.zip",
+              "9cd42377704398796071b8597cd7e21da254a43bad98c4199739647adc13fa6f", 17094462)
 # about what each needs on disk once unpacked (MB; the download is deleted afterwards)
-UNPACKED_MB = {"jdk": 330, "cmdline-tools": 170, "ndk;" + NDK_VERSION: 2900, "cmake;" + CMAKE_VERSION: 120,
+UNPACKED_MB = {"platform-tools": 30, "jdk": 330, "cmdline-tools": 170, "ndk;" + NDK_VERSION: 2900, "cmake;" + CMAKE_VERSION: 120,
                "glslang": 60, "mingit": 110}
 WIN_TOOLCHAIN_MAX = 80  # the NDK's deepest file is ~180 characters below the folder: keep the folder under 259 - 180
 
@@ -147,7 +174,7 @@ def _download_item(key, title, table, host, dest, why):
     return Item(key, title, size, url=url, sha256=sha256, dest=dest, why=why)
 
 
-def plan(host, apk=False, root=None):
+def plan(host, apk=False, root=None, adb=False):
     """(items to fetch, [(what, how)] that cannot be fetched here). Only what preflight would report missing."""
     paths = preflight.toolchain_paths(host)
     items, manual = [], []
@@ -171,6 +198,8 @@ def plan(host, apk=False, root=None):
             cmake_bin = host.join(tc_sdk, "cmake", CMAKE_VERSION, "bin")
             if not (host.exists(host.join(cmake_bin, "cmake" + exe)) and host.exists(host.join(cmake_bin, "ninja" + exe))):
                 packages.append("cmake;" + CMAKE_VERSION)
+    if adb and not preflight.find_adb(host) and "platform-tools" not in packages:
+        packages.append("platform-tools")  # adb: the install step (tools/phone.py)
     # sdkmanager is a Java program: a JDK 17 is needed to install SDK packages, and for the APK's Gradle
     java = preflight._find_java(host)
     java_ok = bool(java) and (host.java_major(java) or 0) >= preflight.MIN_JDK
@@ -188,7 +217,8 @@ def plan(host, apk=False, root=None):
                                         host, host.join(tc_sdk, "cmdline-tools", "latest"), "installs the NDK and CMake"))
         size = sum(SDK_ARCHIVES[p][sdk_host(host)][1] for p in packages)
         items.append(Item("sdk-packages", "Android NDK %s and CMake %s (through sdkmanager)" % (NDK_VERSION, CMAKE_VERSION)
-                          if len(packages) == 2 else packages[0].replace(";", " ") + " (through sdkmanager)",
+                          if packages == ["ndk;" + NDK_VERSION, "cmake;" + CMAKE_VERSION]
+                          else ", ".join(p.replace(";", " ") for p in packages) + " (through sdkmanager)",
                           size, dest=tc_sdk, packages=packages, why="compile the game library for the phone"))
     if not preflight.find_glslang(host, root):
         item = _download_item("glslang", "glslangValidator (glslang 16.6.0)", GLSLANG, host,
@@ -271,10 +301,20 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+def hash_file(path, expected):
+    """The hash of `path` in the kind `expected` is (40 hex digits: SHA-1, all Google publishes for the SDK archives;
+    otherwise SHA-256)."""
+    h = hashlib.sha1() if len(expected) == 40 else hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
 def download(url, sha256, target, opener=_urlopen, out=print):
-    """`url` -> `target`, checked against `sha256`. Written to target.part (an interrupted run continues from it),
+    """`url` -> `target`, checked against `sha256` (a SHA-1 when it has 40 digits: Google's SDK archives). Written to target.part (an interrupted run continues from it),
     renamed only when the hash matches; a mismatch deletes the part file and raises FetchError."""
-    if os.path.isfile(target) and sha256_file(target) == sha256:
+    if os.path.isfile(target) and hash_file(target, sha256) == sha256:
         return target
     part = target + ".part"
     os.makedirs(os.path.dirname(target), exist_ok=True)
@@ -303,10 +343,10 @@ def download(url, sha256, target, opener=_urlopen, out=print):
                     out("[setup]   %s: %d%% of %s" % (name, pct, _mb(total)))
     except Exception as e:  # noqa: BLE001
         raise FetchError("downloading %s stopped (%s): run setup again, it continues where it stopped" % (url, e))
-    got = sha256_file(part)
+    got = hash_file(part, sha256)
     if got != sha256:
         os.remove(part)
-        raise FetchError("%s is not the file it should be (SHA-256 %s, expected %s): deleted and refused. Try again; a "
+        raise FetchError("%s is not the file it should be (hash %s, expected %s): deleted and refused. Try again; a "
                          "proxy or antivirus may have changed it" % (name, got, sha256))
     os.replace(part, target)
     return target
@@ -350,6 +390,9 @@ def unpack(archive, dest, strip_top=False):
                         raise FetchError("%s holds a path outside its folder: %s" % (archive, m.name))
                 t.extractall(tmp)
     source = tmp
+    if strip_top == "auto":  # one top folder is stripped, several entries are kept as they are (Google's cmake zip)
+        inner = os.listdir(tmp)
+        strip_top = len(inner) == 1 and os.path.isdir(os.path.join(tmp, inner[0]))
     if strip_top:
         inner = os.listdir(tmp)
         if len(inner) != 1 or not os.path.isdir(os.path.join(tmp, inner[0])):
@@ -404,13 +447,46 @@ def install_sdk_packages(item, host, interactive, accept_licenses, java_home, ru
                              "(%s) and add --accept-android-licenses" % (preflight.setup_command(host), LICENSES_URL))
         if not _licenses_accepted(sdk):
             raise FetchError("the Android SDK licence was not accepted: nothing installed (the NDK needs it)")
-    out("[setup] sdkmanager: installing %s (it downloads and checks them itself)" % " ".join(item.packages))
-    r = runner([sdkmanager, "--sdk_root=" + sdk] + list(item.packages), env=env, stdin=subprocess.DEVNULL)
-    if getattr(r, "returncode", 0) != 0:
-        raise FetchError("sdkmanager failed (%s): see its message above, then run setup again" % r.returncode)
-    if not preflight.sdk_complete(host, sdk):
-        raise FetchError("sdkmanager finished but %s has no NDK %s / CMake %s" % (sdk, NDK_VERSION, CMAKE_VERSION))
-    out("[setup] ok: NDK %s and CMake %s in %s" % (NDK_VERSION, CMAKE_VERSION, sdk))
+    # [offline] a package whose archive was saved by hand in <toolchain>/downloads (the SHA-1 Google publishes checked) is
+    # unpacked from it: no network, no sdkmanager for that package (docs/MANUAL_INSTALL.md "Phone tools by hand")
+    rest = [pkg for pkg in item.packages if not _unpack_saved_package(pkg, host, sdk, out)]
+    if rest:
+        out("[setup] sdkmanager: installing %s (it downloads and checks them itself)" % " ".join(rest))
+        r = runner([sdkmanager, "--sdk_root=" + sdk] + rest, env=env, stdin=subprocess.DEVNULL)
+        if getattr(r, "returncode", 0) != 0:
+            raise FetchError("sdkmanager failed (%s): see its message above, then run setup again" % r.returncode)
+    for pkg in item.packages:
+        if not package_present(host, sdk, pkg):
+            raise FetchError("%s was installed but %s is not in %s" % (pkg, "/".join(SDK_FOLDER[pkg]), sdk))
+    out("[setup] ok: %s in %s" % (", ".join(item.packages), sdk))
+
+
+def package_present(host, sdk, package):
+    exe = ".exe" if host.windows else ""
+    if package.startswith("ndk;"):
+        return host.exists(host.join(sdk, "ndk", NDK_VERSION))
+    if package.startswith("cmake;"):
+        return host.exists(host.join(sdk, "cmake", CMAKE_VERSION, "bin", "cmake" + exe))
+    return host.exists(host.join(sdk, "platform-tools", "adb" + exe))
+
+
+def saved_archive(host, package):
+    """(path, sha1) of a hand-saved archive of an SDK package whose hash is right, else None."""
+    name = SDK_ARCHIVES.get(package, {}).get(sdk_host(host), (None,))[0]
+    want = SDK_SHA1.get(package, {}).get(sdk_host(host))
+    path = os.path.join(preflight.toolchain_dir(host), "downloads", name) if name else None
+    if path and want and os.path.isfile(path) and hash_file(path, want) == want:
+        return path, want
+    return None
+
+
+def _unpack_saved_package(package, host, sdk, out):
+    found = saved_archive(host, package) if package in SDK_FOLDER else None
+    if not found:
+        return False
+    out("[setup] %s: using %s, saved by hand (SHA-1 checked, no download)" % (package, os.path.basename(found[0])))
+    unpack(found[0], host.join(sdk, *SDK_FOLDER[package]), strip_top="auto")
+    return True
 
 
 # --------------------------------------------------------------------------------------------- setup
@@ -432,12 +508,12 @@ def is_interactive():
 
 
 def setup(host=None, apk=False, root=None, yes=False, accept_licenses=False, dry_run=False, interactive=None,
-          ask=input, out=print, opener=_urlopen, runner=subprocess.run):
+          adb=False, ask=input, out=print, opener=_urlopen, runner=subprocess.run):
     """Fetch what is missing. Returns 0 (all there), 1 (something still missing or failed), 2 (not confirmed)."""
     host = host or preflight.Host()
     interactive = is_interactive() if interactive is None else interactive
     try:
-        items, manual = plan(host, apk, root)
+        items, manual = plan(host, apk, root, adb)
     except FetchError as e:
         out("[setup] " + str(e))
         return 1

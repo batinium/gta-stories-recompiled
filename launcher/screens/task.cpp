@@ -4,6 +4,7 @@
 // to do; success says so and offers what's next.
 #include "shell.h"
 
+#include "model/offline.h" // [offline]
 #include "model/system.h"
 #include "platform/platform.h"
 
@@ -27,6 +28,9 @@ namespace screens
         {
             if (t.kind == "tools")
                 return t.result["message"].str().empty() ? "The build tools are installed." : t.result["message"].str();
+            if (t.kind == "update" && t.result["rebuild_launcher"].boolean())
+                return "Updated to " + t.result["version"].str() +
+                       ". Run start-windows.bat (or ./start.sh) to rebuild the launcher, then Update the build in the launcher.";
             if (t.kind == "update")
                 return t.result["restart"].boolean()
                            ? "Updated to " + t.result["version"].str() + ". Restart the launcher to use it, then update the build."
@@ -40,6 +44,12 @@ namespace screens
             if (t.kind == "android_pack")
                 return "Done in " + duration(elapsed) + ". Your file: libvcs_game.so.gz (" +
                        std::to_string(std::max(1, int(t.result["size"].num() / (1024 * 1024)))) + " MB), in " + t.result["folder"].str() + ".";
+            if (t.kind == "phone_log" || t.kind == "ios_log")
+                return "That is the log of the " + std::string(t.kind == "phone_log" ? "phone" : "device") + ".";
+            if (t.kind == "android_apk")
+                return "The Android app is built (in " + duration(elapsed) + ").";
+            if (t.kind == "phone_copy")
+                return "Copied.";
             if (t.kind == "restore")
                 return "Saves restored. The card as it was is in a backup too.";
             return "Done in " + duration(elapsed) + "." + (t.kind == "build" ? " The game is ready." : "");
@@ -189,7 +199,8 @@ namespace screens
                 by += ui::paragraph(kFontBody, px(theme::kBody), {box.x + px(56), by, textW - px(24), 0}, theme::kDim, t.errorMessage) + px(8);
             by += ui::paragraph(kFontBody, px(15), {box.x + px(56), by, textW - px(24), 0}, theme::kText, help.fix);
             Rect actions{box.x + px(48), box.bottom() - px(58), box.w - px(72), px(40)};
-            const bool retry = t.kind == "build" || t.kind == "tools" || t.kind == "android_pack"; // [android]
+            const bool mobile = launcher::App::mobileKind(t.kind) && t.kind != "android_pack"; // [android] the Mobile page's tasks
+            const bool retry = t.kind == "build" || t.kind == "tools" || t.kind == "android_pack" || mobile;
             auto cut = [&](std::string_view text, char32_t icon, ButtonStyle style) {
                 const float w = ui::buttonWidth(text, icon);
                 const Rect b = core::cutLeft(actions, w);
@@ -202,6 +213,17 @@ namespace screens
                         (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed());
             if (!t.errorLog.empty() && cut("Open the log", theme::icon::kDocument, ButtonStyle::Secondary))
                 launcher::openFile(app.root / launcher::pathFrom(t.errorLog));
+            const bool manual = launcher::offline::looksBlocked(t.errorCode, t.errorMessage); // [offline]
+            if (manual && cut("Blocked? Manual setup", theme::icon::kFolder, ButtonStyle::Secondary))
+            {
+                app.dismissTask();
+                if (launcher::App::mobileKind(t.kind))
+                    showManualPhone(); // [android] the phone's tools unfolded
+                openSheet(Sheet::Manual);
+                render::popOffset();
+                popReveal();
+                return;
+            }
             report = cut("Make a report", theme::icon::kBug, ButtonStyle::Ghost);
             close = cut(retry ? "Close" : "OK", 0, ButtonStyle::Ghost);
             render::popOffset();
@@ -217,6 +239,8 @@ namespace screens
                     app.startInstallTools();
                 else if (again && kind == "android_pack")
                     app.startAndroidPack(); // [android]
+                else if (again && mobile)
+                    app.retryMobile();
                 else if (report)
                     app.startReport();
                 return; // the task is gone

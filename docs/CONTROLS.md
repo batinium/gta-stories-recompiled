@@ -34,6 +34,8 @@ foot they keep their bindings above (W walks, Space jumps):
 | Handbrake | Space | R1 |
 | Lean forward / nose down (bikes, aircraft) | Keypad 8 | Left stick up |
 | Lean back / nose up | Keypad 5 | Left stick down |
+| Look left / right (with Circle: the driver's drive-by) | - (unbound; 1 / 3 still press L2 / R2) | L2 / R2 |
+| Next radio station | - (unbound; Q still presses L1) | L1 |
 
 Steering stays on A / D (the left stick); Shift still accelerates and E / the right mouse button is still R1. The
 game's own PS2 controls apply on top. Start or Cross (Escape / Shift) skips the intro movie; the Rockstar logos before
@@ -101,6 +103,9 @@ as with L1). It does nothing of this while a control is bound to the wheel or wh
   a tilt, which keys can't do otherwise.
 - **A driving key** may share its key with an on-foot control (W is Move forward on foot and Accelerate in a car); within
   the Driving section a key does one thing, and the menu keys stay out of both.
+- **Hold the camera on foot** (on by default, Vice City Stories): for a second after the mouse turns the camera on
+  foot, the camera does not turn by itself - no swing behind Vic, no drag while he runs sideways (issue #10) - and the
+  movement keys still go where it looks; then the game's own camera carries on. Off: the game's camera, as on the PS2.
 - **Mouse camera** (on by default): the mouse turns the camera, and the mouse is held in the window while playing (free
   in the menus and when the window is in the background). **On foot** it turns the camera itself, as in a PC game:
   every movement turns it by the same angle at any speed and frame rate (100%: 400 counts - half an inch at 800 DPI -
@@ -127,6 +132,21 @@ as with L1). It does nothing of this while a control is bound to the wheel or wh
   counts), **Camera speed** (the right stick's tilt scaled), **Trigger press point** (LT / RT are L2 / R2 buttons),
   **Swap sticks**, **Invert camera** left / right and up / down, **Free aim** (above; to aim with the left trigger,
   give R1 the LT and move L2 to another button).
+- **Triggers as pedals** (on by default, both games): in a vehicle RT accelerates and LT brakes / reverses (they press
+  Cross / Square), as in a PC driving game, whatever LT / RT are bound to; on foot they stay L2 / R2 (weapons, and the
+  next target while locked on). In Vice City Stories past the **Trigger press point** is a full press; in Liberty City
+  Stories, with **Analog trigger pressure**, the trigger's travel goes along as the button's pressure. With the pedals
+  on, the gamepad has a driving layout in a vehicle (Gamepad > **Driving (with Triggers as pedals)**, each rebindable):
+
+  | In a vehicle | Gamepad | PS2 |
+  |---|---|---|
+  | Accelerate / brake, reverse | RT / LT | Cross / Square |
+  | Look left / right (with Circle (B): the driver's drive-by) | LB / RB | L2 / R2 |
+  | Handbrake | A | R1 |
+  | Next radio station | X | L1 |
+
+  A button given to a driving control does only that while driving. Off: the PS2's layout in vehicles too (A
+  accelerates, X brakes, LB radio, RB handbrake, LT / RT look).
 - **Vibration**: the DualShock 2's motors on the gamepad's rumble, 0-200% (100% as on the PS2, 0% off). The game
   drives them itself (crashes, explosions, gunfire; game-internals.md 12a).
 

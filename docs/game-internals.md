@@ -174,6 +174,9 @@ disassembly with names from `game/vcs/functions.csv`), `tools/vudis.py` (VU micr
   `lwc1 -0x2EF0(...)` (the step) next to a `lui 0x3F00` and a compare. Patched like the ped one
   (game/vcs/overrides.toml: 0.001). The scan's other hits are not this pattern: FUN_001f4bf0 / FUN_0033bb2c use
   `max(step, 0.5)` (below), FUN_00348128 compares `step * 0.5` with 0.05, FUN_002f4960 is CTimer itself.
+  **LCS has the same function** (FUN_002B7428, the 0.5 at 0x2B75A8, the same +0x200 / +0x210 offsets) and missed the
+  patch until GitHub issue 24 (2026-12-01: characters on the ceiling / missing / too tall in Biker Heat, Overdose of
+  Trouble and Contra-Banned above 100 fps); patched in game/lcs/overrides.toml, details in LCS.md "High frame rates".
 - **Audit results in the supported range** (`tools/framerate_audit.py`, steps 1/15 .. 1/100, per simulated second,
   2026-10-24): game clock exact (1/15 gets 60 ms a frame: the +60 ms cap, below ~17 fps the game slows, as on the
   PS2); car acceleration the same within 3% (speed at 2 / 3 / 4 s, distance in 4 s); running / sprinting the same
@@ -544,9 +547,22 @@ disassembly with names from `game/vcs/functions.csv`), `tools/vudis.py` (VU micr
       they expire - all the PS2's own. A sheet is at the camera's height for ~1.5 s of its 4 s (8 m up, -12 m/s),
       then under the ground.
     - **Pulsing above 30 fps (fixed 2026-11-14)**: the start roll is per frame. At 30 fps the slots' 1-in-16 waits
-      (~0.5 s each) spread the streaks out within ~20 s of rain starting (until then the PS2's rain pulses too: all 35
-      start together); at 144 fps the waits are ~0.1 s, so they stay together for minutes - ~1.5 s of rain, ~3 s of
+      are ~0.5 s each; at 144 fps ~0.1 s, so the streaks stayed together for minutes - ~1.5 s of rain, ~3 s of
       none. `vcs_effects_timing.cpp` 13: the roll fails between PS2 frame ticks (PROGRESS.md has the numbers).
+    - **Pulsing at 30 fps too (issue 8, fixed 2026-12-01)**: when every slot is free at once - rain starting (the
+      amount has no ramp), and after anything that skips RenderRainStreaks (pause, m_CodePause, a cutscene, the time
+      cycle's +0x3378, the camera's `0x6F4DEC`) - the 35 slots all start within ~0.5 s, fall together and expire
+      together, and the next round starts together again. The 1-in-16 waits (sd ~0.5 s a round, a round ~4.5 s) undo
+      that only slowly: measured standing in rain at 30 fps (`VCS_TIMING=0`, the PS2's timing) the rain's cover swung
+      on a ~4.5 s cycle for the whole of a 60 s run, as at 100 fps. The measure (`build/rainprobe8.py`, `raincov8.py`:
+      the slots every 0.1 s): each live streak weighted by its fade and by how far its centre is from the camera's
+      height (a sheet spans +-11 m along its fall: 1 at the camera, 0 at 11 m), summed. The slot keeps its start
+      point: now = start + (0, 0, -12) x age / 1024. 30 fps, the PS2's behaviour: mean 6.5, sd 2.8-3.5, down to 0;
+      31 slots live. A 3-minute run at 100 fps: sd 3.1 in the first 30 s, ~2 after a minute. This is the issue's
+      "rain shows, then vanishes for a moment, then comes back, often". `vcs_effects_timing.cpp` 13b: at most one
+      streak starts per 60 ms of game time (with the 1/30 s ticks one every other tick), so a burst is laid out over
+      ~2.3 s of the 4 s life. Now at 30 / 100 fps: mean 5.9 / 6.0, sd 1.4 / 1.1, never under 2.4; 29 slots live (7%
+      fewer than the PS2's, the price of the spacing; 100 ms gave sd 0.6-0.9 but 27). `VCS_RAIN_SPREAD=0`: the PS2's.
   - **Fine** (time-based): the Purple Haze drift (`0x481CE0` / `E4` are sin / cos of the ms clock, FUN_001676C8),
     coronas (CCoronas::Update `FUN_0027C308`, CRegisteredCorona::Update `FUN_0027BFF8`: step-scaled; only a 3-frame
     snap after the look direction changes), the sun and moon, camera and music fades (`FUN_0037B620` / `0037B778`), bullet
@@ -2615,6 +2631,20 @@ Read in MAIN.SCM (script-space offsets; file offset = space + 8; globals by deci
   safehouse. Checked: quick save at (1000, -400) -> quick load -> g1116 0, the door and the save icon work, every
   global equal except the spawn g7..9 / g537..539, entity handles and a few timers (g467 0 -> 1: the help it gates now
   shows).
+- **The radar after such a load** (2026-12-01, issue 23: no minimap after loading a trainer save made outside). The
+  set-up 0x2C24F starts by calling 0x2C24A, a three-instruction subroutine: `0586 0` (DISPLAY_RADAR off), RETURN -
+  whatever g211 is (inside a safehouse there is no radar). The only `0586 1` in INTERIO is its way out (0x2CFA6, then
+  the leave subroutine 0x2CF0C). A save made outside never walks out of a safehouse, so the radar stays off for good.
+  - Opcode 0x0586: case 9 of the 0x57D..0x5D8 switch in 0x24DD28 (table 0x3BA140), handler 0x24E220: false -> the
+    words 0x3DA048 and 0x3D9E08 (gp 0x3D6EF0 + 0x2F18) = 1; true -> 0x3D9E08 = 0 (0x3DA048 stays).
+  - CHud::Draw's radar part (0x241E00): skipped when the frontend's radar mode (0x3462C0: gp + 0x1CB8) is 2 or
+    0x3D9E08 != 0; with the halfword 0x3D9C58 == 8 it flashes (frame counter bit 3).
+  - `lcs_save.cpp` clears 0x3D9E08 together with g1116 (the same conditions, after any load), as the way out would.
+    This also brings the radar back for saves already made with 0.3.2. Checked in hidden runs (a copy of a player's
+    card whose "Home Sweet Home" save was itself made outside): before, 0x3D9E08 = 1 after the load and still 30 s
+    later, no radar on screen, and the same after a quick save at (1000, -400) and its reload; after, 0x3D9E08 = 0
+    and the radar drawn. A save at the Portland save point (g211 = 1) loads inside with 0x3D9E08 = 1 as before (the
+    fix does not fire); walking out clears it (the game's own `0586 1`).
 - **Mission 111 `DONH4` "No Money, Mo' Problems"** is a payment: LOAD_SPECIAL_CHARACTER 1 'EIGHT', the 8-Ball
   cutscene, then (+0x2D9) IS_SCORE_GREATER (0x010F) player 19999. With $20,000: (+0x87B) ADD_SCORE -20000, "8-ball will
   let you know when the hardware is ready", passed. Without: (+0x6C3) "8-ball won't budge unless you pay him $20000"
@@ -3034,6 +3064,22 @@ hidden run (rig `peek` / `poke`, snapshots diffed).
   user's report and the fists' lock-on checked elsewhere).
 - **Weapon changes on foot**: R2 the next weapon, L2 the previous (one step a press); locked on they change the target.
   The current slot is the s8 at ped **+0x789**; slot n's weapon at +0x578 + n x 0x1C (type first).
+- **How the gun is pointed: CPedIK at CPed +0x330** (VC's, the code shape of LCS's at +0x310; found 2026-12-01 for
+  issue 8 from the limb table): limb infos (degrees: max, min, step a call, for yaw then pitch) head `0x4881A8` (+-90,
+  +-45), `0x4881C0`, torso `0x4881D8` (+-50 step 8, +-45 step 5), upper arm `0x4881F0` (5 .. -120, +-70, step 20),
+  forearm `0x488208`. CPed::PointGunAt `FUN_001F1438` (skipped while the ped's clump plays animation 0xAC or 0xDA) ->
+  PointGunAtPosition `FUN_002EE5C8` (from the ped's x, y and bone 4's height; with weapon types 22 / 23 from his
+  position) -> PointGunInDirection `FUN_002EE6F0` (yaw less m_fRotationCur +0x8E0; MoveLimb `FUN_002EDF98`, UsingArm
+  `FUN_002EEA28`); with no target yaw +0x6B8 and the player's pitch +0xCAC. **Which guns aim with the arm**: the IK's
+  flag 4 (+0x2C), set by SetAimFlag `FUN_001F1298` from the weapon info's byte 0 bit 7 (= "moves while aiming":
+  pistol 19, Micro SMG 24, Mac 10 26); every other gun turns the torso (ped +0x2C0's bone) instead. Bones (ped frame
+  pointers, LCS's + 0x20): +0x2C0 torso, +0x2CC upper arm R, +0x2D4 hand R, +0x2F4 forearm R, +0x2FC clavicle R.
+- **The pose in free aim, measured (issue 8, 2026-12-01; `build/aimprobe8.py`: the right hand bone's X axis against the
+  line from the hand to the dummy)**: the arm guns within 1-5 deg of the aim; the torso guns a steady 8-11 deg below
+  and ~7 deg to the left (the hand's X is not a two-handed gun's barrel), for aims from 45 deg down to 40 up,
+  standing, walking (state 22) and firing, at 30 and at 100 fps; the minigun and flame-thrower 25 deg below (held at
+  the hip). The PS2's own free aim (`VCS_FREEAIM=0`, the gamepad's R1 + L3) gave the same offsets for the SMG, the
+  rifle and the M249 (-10 deg, +7 deg). The issue's "gun pointed at the bottom" (an M4) was not reproduced.
 - **Scopes and first-person weapon cameras** (FUN_00297CB8: modes 7 sniper, 8 rocket launcher, 34 M16, 45, 46 camera, 47
   binoculars): the stick's speed is added to alpha / beta (+0x78 / +0x7C) and alpha clamped to the limits of
   FUN_00297BC8, so writing them before the update turns the scope directly (vcs_input.cpp: exact, 400 counts a radian at

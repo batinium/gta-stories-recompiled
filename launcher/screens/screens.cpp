@@ -325,7 +325,11 @@ namespace screens
     bool takesOver(const launcher::Task &t)
     {
         return t.kind == "build" || t.kind == "tools" || t.kind == "update" || t.kind == "rip" || t.kind == "report" ||
-               t.kind == "restore" || t.kind == "install" || t.kind == "android_pack" || (t.finished && !t.ok() && !t.cancelled);
+               t.kind == "restore" || t.kind == "install" || t.kind == "android_pack" ||
+               // [android] the Mobile page's long tasks (its quick ones show on the page; a failure of any shows its card)
+               t.kind == "android_apk" || t.kind == "android_setup" || t.kind == "phone_install" || t.kind == "phone_copy" ||
+               t.kind == "phone_log" || t.kind == "ios_build" || t.kind == "ios_install" || t.kind == "ios_run" ||
+               t.kind == "ios_disc" || t.kind == "ios_log" || (t.finished && !t.ok() && !t.cancelled && !App::mobileQuiet(t.kind));
     }
 
     std::string duration(double seconds)
@@ -680,9 +684,24 @@ namespace screens
                 showGameSettingsGroup(which.substr(5));
             openSheet(Sheet::Game);
         }
+        else if (kind == "sheet" && which.rfind("mobile", 0) == 0)
+        {
+            // sheet:mobile[:android|ios][:<step id>]: the Mobile page, its words for the page to read (mobile.cpp)
+            std::string words;
+            for (size_t at = which.find(':'); at != std::string::npos; at = which.find(':', at + 1))
+            {
+                const size_t end = which.find(':', at + 1);
+                const std::string part = which.substr(at + 1, end == std::string::npos ? std::string::npos : end - at - 1);
+                words += (words.empty() ? "" : " ") + (part == "ios" || part == "android" ? part : "step:" + part);
+            }
+            app.mobileOpen += (app.mobileOpen.empty() || words.empty() ? "" : " ") + words;
+            openSheet(Sheet::Mobile);
+        }
         else if (kind == "sheet")
             openSheet(which == "saves" ? Sheet::Saves : which == "settings" ? Sheet::Settings : which == "help" ? Sheet::Help
-                      : which == "mods" ? Sheet::Mods : which == "android" ? Sheet::Android : Sheet::Folder); // [mods] sheet:mods
+                      : which == "mods" ? Sheet::Mods : which == "android" ? Sheet::Android
+                      : which.rfind("mobile", 0) == 0 ? Sheet::Mobile
+                      : which == "manual" ? Sheet::Manual : Sheet::Folder); // [mods] sheet:mods, [offline] sheet:manual
         else if (kind == "dialog")
         {
             if (which == "restore")
@@ -704,6 +723,7 @@ namespace screens
     }
 
     bool closing() { return shell.quitNow; }
+    bool mobileOpen() { return shell.sheet == Sheet::Mobile; }
 
     void runPending()
     {
@@ -817,6 +837,27 @@ namespace screens
                 openDialog(Dialog::BuildDir);
         }
         keyboard(app);
+        // [android] the Mobile page: a long task it started takes the window; when it is gone the page comes back, on its step
+        {
+            static bool taskOver = false;
+            const bool takeover = app.task && takesOver(*app.task);
+            if (takeover && app.mobileReturn && App::mobileKind(app.task->kind))
+            {
+                taskOver = true;
+                if (shell.sheet == Sheet::Mobile)
+                    shell.sheet = Sheet::None;
+            }
+            else if (taskOver && !takeover)
+            {
+                taskOver = false;
+                openSheet(Sheet::Mobile);
+            }
+            else if (!taskOver && shell.sheet != Sheet::Mobile)
+            {
+                app.mobileReturn = false;
+                mobileClosed();
+            }
+        }
         // --demo count: the sample build gains 1% every 0.8 s (the rolling percentage, frame by frame)
         if (shell.options.demo == "count" && app.task && !app.task->finished)
         {

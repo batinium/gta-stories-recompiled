@@ -32,5 +32,6 @@ namespace screens
     void runPending();                        // file dialogs asked for during the frame: between frames only
     core::Color clearColor();
     void storiesBuild(launcher::App &app, bool thenPlay); // [storiesbuild] the GTA Stories tab's "Build and play" (--action storiesplay)
+    bool mobileOpen(); // [android] the Mobile sheet is showing (--fake-task waits for the page to come back)
     bool gameSettingsLoading(); // the Game settings sheet is still asking the game (a screenshot waits for it)
 }

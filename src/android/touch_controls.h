@@ -2,6 +2,10 @@
 // (io.github.batinium.vcsrecomp.TouchControls) decides what each touch holds and sends the result here through JNI as a
 // virtual PS2 pad and camera drags. The platform layer (platform_sdl3.cpp) merges them into its input snapshot: the pad
 // with a real gamepad's state (both work at once), the drags with the mouse's motion (takeMouseMotion: the mouse camera).
+//
+// [ios] This state is shared with iOS (src/ios/ios_touch.mm: the UIKit overlay; docs/IOS.md "Touch controls"): the file
+// keeps its place and its `vcs_android` namespace so the Android build stays as it was; the JNI half of
+// touch_controls.cpp is Android-only, and the plain setters below (declared at the end) are what iOS calls.
 #pragma once
 
 #include "platform/platform.h"
@@ -77,4 +81,16 @@ namespace vcs_android
     // The game's vibration as last asked for (platform::gamepadRumble): low << 16 | high, 0..65535 each, for the phone's
     // vibrator (Rumble.java).
     void noteRumble(uint32_t packed);
+
+    // ---- [ios] the plain forms of what the JNI entry points set and read (any thread; the iOS overlay's side) ----
+    // The overlay's pad (as nativeSetPad): `on` false reads as no pad; buttons 1 << GamepadButton; axes as TouchPad's.
+    void setTouchPad(bool on, uint32_t buttons, const float axes[platform::AXIS_COUNT]);
+    // A camera drag in mouse counts (nativeLook).
+    void addTouchLook(float dx, float dy);
+    bool lookWanted();           // nativeLookWanted: playing, no menu open
+    bool realGamepadConnected(); // nativeRealGamepad
+    void requestMenuToggle();    // nativeToggleMenu
+    void requestTrainerToggle(); // nativeToggleTrainer
+    int gameState();             // nativeGameState: GameStateBits
+    uint32_t rumbleLevel();      // the game's vibration as noteRumble was given it
 }

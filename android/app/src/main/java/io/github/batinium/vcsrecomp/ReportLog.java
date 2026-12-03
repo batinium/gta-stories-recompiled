@@ -88,6 +88,30 @@ final class ReportLog {
         return n;
     }
 
+    /** How many slow stretches the game logged ("[slow] episode 1 begins ...": the frame rate under 10 for 3 s while in front;
+     *  the watchdog above sees only a run with no frame at all) */
+    static int slowEpisodes(String log) {
+        int n = 0;
+        for (String line : log.split("\n"))
+            if (line.startsWith("[slow] episode ") && line.contains(" begins"))
+                n++;
+        return n;
+    }
+
+    /** The lines of an older run that say how it went (heartbeats, power, slow stretches, the render worker, stalls, GPU
+     *  and device lines, the start and the exit), without the game's chatter: a report carries several runs this way */
+    static String keyLines(String log) {
+        StringBuilder out = new StringBuilder();
+        for (String line : log.split("\n")) {
+            if (line.startsWith("[hb") || line.startsWith("[slow") || line.startsWith("[watchdog") || line.startsWith("[power]")
+                    || line.startsWith("[render-worker]") || line.startsWith("[log]") || line.startsWith("[android]")
+                    || line.startsWith("[gpu-driver]") || line.startsWith("[rhi]") || line.startsWith("[rhi-spike]") ||line.startsWith("[framerate]")
+                    || line.startsWith("[java crash]") || line.startsWith("[run]") || line.startsWith("[input] window in the background"))
+                out.append(line, 0, Math.min(line.length(), 400)).append('\n');
+        }
+        return out.toString();
+    }
+
     /** How many times the graphics device was lost ("[rhi] vkQueueSubmit: VK_ERROR_DEVICE_LOST ..."): once per run at most */
     static int deviceLost(String log) {
         int n = 0;

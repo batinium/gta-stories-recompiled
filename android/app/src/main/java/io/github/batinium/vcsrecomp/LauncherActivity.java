@@ -23,9 +23,11 @@ import android.provider.OpenableColumns;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.WindowInsets;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -456,6 +458,13 @@ public class LauncherActivity extends Activity implements MenuView.Host {
                         CompatMode.setOn(this, i == 1);
                     refresh();
                 }));
+        set.add(new MenuView.Item("Troubleshooting switches…") // [troubleshoot] Troubleshoot.java
+                .value(() -> Troubleshoot.summary(this))
+                .help("For when the game freezes or drops to a few frames a second. Each switch turns one part of the game "
+                        + "off or changes it, so you can find which part the problem is in. Turn on one, play, then send the "
+                        + "report (About > Log and crash report): it names the switches that were on.")
+                .enabled(() -> !gameRunning)
+                .action(this::troubleshootDialog));
         set.add(new MenuView.Item("Stats overlay")
                 .value(() -> StatsOverlay.summary(this))
                 .help("The phone's numbers over the game: frame rate and frame time, GPU time, CPU clock caps, heat, "
@@ -1290,6 +1299,43 @@ public class LauncherActivity extends Activity implements MenuView.Host {
         d.setOnShowListener(x -> d.getButton(AlertDialog.BUTTON_NEGATIVE).requestFocus()); // a stray A press keeps it
         d.show();
         Dialogs.fit(d);
+    }
+
+    // [troubleshoot] one check box per switch (Troubleshoot.ALL); each change is written to files/env.txt at once
+    private void troubleshootDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(16 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+        TextView intro = new TextView(this);
+        intro.setText("Turn on ONE switch at a time, play for a while, then send the report. The report lists which "
+                + "switches were on. They take effect at the next start of the game.");
+        box.addView(intro);
+        for (Troubleshoot.Switch sw : Troubleshoot.ALL) {
+            CheckBox b = new CheckBox(this);
+            b.setText(sw.label);
+            b.setChecked(Troubleshoot.on(this, sw.key));
+            b.setOnCheckedChangeListener((v, on) -> Troubleshoot.set(this, sw.key, on));
+            box.addView(b);
+            TextView h = new TextView(this);
+            h.setText(sw.help);
+            h.setTextSize(12);
+            h.setAlpha(0.7f);
+            h.setPadding(Math.round(32 * getResources().getDisplayMetrics().density), 0, 0, pad / 2);
+            box.addView(h);
+        }
+        ScrollView s = new ScrollView(this);
+        s.addView(box);
+        Dialogs.fit(new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+                .setTitle("Troubleshooting switches")
+                .setView(s)
+                .setPositiveButton("Close", null)
+                .setNeutralButton("All off", (d, w) -> {
+                    Troubleshoot.clear(this);
+                    refresh();
+                })
+                .setOnDismissListener(d -> refresh())
+                .show());
     }
 
     private void statsItems() {

@@ -21,6 +21,13 @@ if(ANDROID)
     set(VCS_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
 endif()
 
+# [ios] iPhone / iPad (docs/IOS.md, tools/ios.py: CMAKE_SYSTEM_NAME=iOS): no host tools either. VCS_IOS marks the iOS-only
+# code (src/ios, and a few guarded lines elsewhere); the desktop, Android and Windows builds are unchanged.
+if(IOS)
+    set(VCS_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+    add_compile_definitions(VCS_IOS=1)
+endif()
+
 set(PS2X_BUILD_RECOMP ${VCS_BUILD_TOOLS} CACHE BOOL "" FORCE)
 set(PS2X_BUILD_ANALYZER ${VCS_BUILD_TOOLS} CACHE BOOL "" FORCE)
 set(PS2X_BUILD_TEST OFF CACHE BOOL "" FORCE)
@@ -97,6 +104,19 @@ if(ANDROID AND VCS_ANDROID_STORIES_GUEST)
     if(VCS_ANDROID_BUNDLE_GAME OR VCS_ANDROID_GAME_LIBRARY)
         message(FATAL_ERROR "VCS_ANDROID_STORIES_GUEST is a build of its own (not with the personal build or a game library)")
     endif()
+elseif(IOS)
+    # [ios] The runtime / game split on iOS (docs/IOS.md): ONE app (the runtime: SDL, the PS2 runtime, our code, no generated
+    # code) hosts both games. Each game is a dylib built from the player's own disc's generated code on the player's Mac
+    # (VCS_IOS_GAME_LIBRARY, in a tree of its own per game: tools/ios.py build), embedded in the app's Frameworks/ and
+    # signed with the app; the runtime dlopens it by path at Play (src/ios/ios_game_library.cpp).
+    option(VCS_IOS_GAME_LIBRARY "iOS: build the game library (libvcs_game_<game>.dylib) from generated/, not the app" OFF)
+    set(VCS_SPLIT ON)
+    set(VCS_BUILD_GAME_RUNNER ON)
+    include("${CMAKE_SOURCE_DIR}/src/android/game_abi.cmake")
+    if(VCS_IOS_GAME_LIBRARY AND NOT VCS_HAVE_GENERATED)
+        message(FATAL_ERROR "VCS_IOS_GAME_LIBRARY: no generated code in ${VCS_GENERATED_DIR} "
+                            "(python3 tools/recompile.py <your iso> first)")
+    endif()
 elseif(ANDROID)
     if(VCS_ANDROID_BUNDLE_GAME)
         if(NOT VCS_HAVE_GENERATED)
@@ -134,6 +154,8 @@ list(REMOVE_ITEM VCS_SOURCES "${CMAKE_SOURCE_DIR}/src/main.cpp")
 list(FILTER VCS_SOURCES EXCLUDE REGEX "/src/(platform|rhi|render)/")
 # [android] src/android: the Android-only pieces (logcat, the smoke test), added below for Android builds only
 list(FILTER VCS_SOURCES EXCLUDE REGEX "/src/android/")
+# [ios] src/ios: the iOS app shell (Objective-C++), added below for iOS builds only
+list(FILTER VCS_SOURCES EXCLUDE REGEX "/src/ios/")
 # [stories] src/stories: the one-process host (its own target) and the game DLL's entry, added below with VCS_GAME_DLL only
 list(FILTER VCS_SOURCES EXCLUDE REGEX "/src/stories/")
 # VU1 microprograms compiled to C++ by tools/vu1_recomp.py (from the user's ELF; see game/vcs/vu1_uploads.txt)
@@ -151,12 +173,16 @@ if(VCS_SPLIT)
     set(PS2X_RUNNER_SOURCE_DIR "${_vcs_no_generated}" CACHE PATH "" FORCE)
     # the game library: every generated file, the compiled VU1 code and its interface stamp
     set(_vcs_game_sources "")
-    if(VCS_ANDROID_GAME_LIBRARY)
+    if(VCS_ANDROID_GAME_LIBRARY OR VCS_IOS_GAME_LIBRARY)
         file(GLOB _vcs_game_sources CONFIGURE_DEPENDS "${VCS_GENERATED_DIR}/*.cpp")
         if(EXISTS "${VCS_VU1_COMPILED}")
             list(APPEND _vcs_game_sources "${VCS_VU1_COMPILED}")
         endif()
-        list(APPEND _vcs_game_sources "${CMAKE_SOURCE_DIR}/src/android/game_library_stamp.cpp")
+        if(IOS) # [ios] the stamp is a symbol (Mach-O has no ELF section to read from the file), src/ios/ios_game_stamp.cpp
+            list(APPEND _vcs_game_sources "${CMAKE_SOURCE_DIR}/src/ios/ios_game_stamp.cpp")
+        else()
+            list(APPEND _vcs_game_sources "${CMAKE_SOURCE_DIR}/src/android/game_library_stamp.cpp")
+        endif()
     endif()
     set(PS2X_GAME_LIBRARY_SOURCES "${_vcs_game_sources}" CACHE STRING "" FORCE)
     set(PS2X_GAME_LIBRARY_SOURCE_DIR "${VCS_GENERATED_DIR}" CACHE PATH "" FORCE)
@@ -285,6 +311,13 @@ if(VCS_BUILD_GAME_RUNNER)
                                             COMPILE_DEFINITIONS "VCS_GAME_HEADERS_HASH=\"${VCS_GAME_HEADERS_HASH}\";VCS_GAME_ID=\"${VCS_GAME}\"")
             endif()
         endif()
+    endif()
+    # [ios] the app bundle (docs/IOS.md): the runtime without game code; each game's code is a dylib in the bundle's
+    # Frameworks/, built here and signed with the app (iOS runs only code signed together with the app).
+    # src/ios/ios_main.mm is the entry point (SDL's UIKit app delegate calls it); main.cpp's main is renamed vcs_game_main
+    # there, as on Android. tools/ios.py builds both and signs the bundle.
+    if(IOS)
+        include("${CMAKE_SOURCE_DIR}/src/ios/ios.cmake")
     endif()
     # another game's bring-up (VCS_GAME): main.cpp boots its ELF (appended: Android sets main.cpp's definitions above)
     if(NOT VCS_GAME STREQUAL "vcs")

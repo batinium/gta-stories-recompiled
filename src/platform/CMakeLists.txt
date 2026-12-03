@@ -75,3 +75,8 @@ if(ANDROID AND NOT VCS_ANDROID_STORIES_GUEST)
                                         "${CMAKE_SOURCE_DIR}/src/android/gamepads.cpp" # [android] the controller chooser
                                         "${CMAKE_SOURCE_DIR}/src/android/power.cpp")
 endif()
+# [ios] The same virtual-pad state without the JNI half (touch_controls.cpp guards it): the UIKit overlay
+# (src/ios/ios_touch.mm) sets it, platform_sdl3.cpp merges it (docs/IOS.md "Touch controls")
+if(IOS)
+    target_sources(vcs_platform PRIVATE "${CMAKE_SOURCE_DIR}/src/android/touch_controls.cpp")
+endif()

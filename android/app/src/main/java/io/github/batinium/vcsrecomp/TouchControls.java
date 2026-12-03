@@ -198,6 +198,7 @@ final class TouchControls extends View {
     // the game's state (polled): the layout in a vehicle, a menu open; the latches
     private int gameState;
     private boolean vehicleLayout, relayoutPending, sprintLatched, cruiseOn;
+    private boolean trigPedals = true; // [android] pad.pedals from vcs.ini, read at each layout
     private int toggleId = -1;
     private boolean toggleLong;
     private final Runnable longPress = () -> {
@@ -557,6 +558,7 @@ final class TouchControls extends View {
             selGroup = -1;
         }
         vehicleLayout = contextLayouts && (editing ? editVehicle : (gameState & STATE_IN_VEHICLE) != 0);
+        trigPedals = VcsIni.read(getContext()).flag("pad.pedals", true);
         placeFrame(w, h);
         n = 0;
         float d = portraitLayout ? layoutPortrait(w, h, u) : layoutLandscape(w, h, u);
@@ -640,23 +642,17 @@ final class TouchControls extends View {
         return d;
     }
 
-    /** The face buttons around (fx, fy): the PS2's diamond on foot, Gas / Brake pedals and the lock in a vehicle */
+    /** The face buttons around (fx, fy): the PS2's diamond, and in a vehicle the accelerator lock below it. [android] The diamond
+     *  keeps its shape in a vehicle: with Triggers as pedals (pad.pedals, on by default) the game takes Cross / Square as the
+     *  handbrake / radio there and RT / LT as the pedals, so send() turns the Cross / Square presses into R2 / L2 (trigPedals). */
     private void addFace(float fx, float fy, float rFace, float off, float rSmall) {
         cruiseIndex = -1;
         add(BUTTON, TRIANGLE, ROUND, 2, fx, fy - off, rFace, "△", "TRIANGLE");
         add(BUTTON, CIRCLE, ROUND, 2, fx + off, fy, rFace, "○", "CIRCLE");
-        if (vehicleLayout) {
-            // in a vehicle: Cross (accelerate) and Square (brake / reverse) as two pedals under the other two, the
-            // accelerator lock beside Triangle (docs/ANDROID.md "Controls extras")
-            float rp = rFace * 1.25f;
-            crossIndex = add(BUTTON, CROSS, PEDAL, 2, fx + off * 0.6f, fy + off * 1.55f, rp, "GAS", "GAS");
-            add(BUTTON, SQUARE, PEDAL, 2, fx - off * 1.2f, fy + off * 1.55f + rp * 0.2f, rp, "BRAKE", "BRAKE");
-            if (cruiseButton)
-                cruiseIndex = add(BUTTON, 0, ROUND, 2, fx - off * 1.1f, fy - off * 0.75f, rSmall, "LOCK", "LOCK");
-        } else {
-            crossIndex = add(BUTTON, CROSS, ROUND, 2, fx, fy + off, rFace, "✕", "CROSS");
-            add(BUTTON, SQUARE, ROUND, 2, fx - off, fy, rFace, "□", "SQUARE");
-        }
+        crossIndex = add(BUTTON, CROSS, ROUND, 2, fx, fy + off, rFace, "✕", "CROSS");
+        add(BUTTON, SQUARE, ROUND, 2, fx - off, fy, rFace, "□", "SQUARE");
+        if (vehicleLayout && cruiseButton) // the accelerator lock (docs/ANDROID.md "Controls extras")
+            cruiseIndex = add(BUTTON, 0, ROUND, 2, fx, fy + off * 2.1f, rSmall, "LOCK", "LOCK");
     }
 
     /** The default layout for an upright phone (the picture at the top, presenter.cpp): a handheld's, in the space below
@@ -1532,6 +1528,14 @@ final class TouchControls extends View {
                 if ((b & 1 << bit) != 0)
                     out |= 1 << remap[bit];
             b = out;
+        }
+        if (on && trigPedals && (gameState & STATE_IN_VEHICLE) != 0 && !menuOpen() && (gameState & STATE_PAUSE_MENU) == 0) {
+            // [android] Triggers as pedals: in a vehicle the game's accelerator is RT and its brake LT (Cross / Square there are
+            // the handbrake / radio), so the on-screen ✕ / □ (and the accelerator lock) press R2 / L2; menus keep the plain pad
+            if ((b & CROSS) != 0)
+                b = (b & ~CROSS) | R2;
+            if ((b & SQUARE) != 0)
+                b = (b & ~SQUARE) | L2;
         }
         if (on) { // the gestures' own presses, after the remap: the game's real buttons
             if (gestFire)

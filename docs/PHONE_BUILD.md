@@ -1,7 +1,8 @@
 # Building the code pack on the phone (design record, 2026-11-18)
 
 Today a player needs a PC: `tools/android.py build-game` turns their disc into the code pack (`libvcs_game.so`, one per
-game) that the runtime-only APK imports. Many phone players have no PC. This is the plan, with measurements and a
+game) that the runtime-only app imports (the app is one each player builds on their own PC from the source, via the launcher's
+Mobile page: no APK is released; "APK" below means that self-built app). Many phone players have no PC. This is the plan, with measurements and a
 working proof, for a **"Build on this phone"** path: the same pipeline, run by the app on the player's phone, from the
 player's disc. We still never distribute game code: we ship tools only, and everything made from the disc stays in the
 app's private storage.
@@ -18,7 +19,7 @@ What the app does (`PhoneBuild.java` on `BuildService`'s thread, a `dataSync` fo
 
 | Step | How | Where |
 |---|---|---|
-| Compiler | Termux's `clang`, `lld`, `libllvm`, `libc++` + `zlib`, `zstd`, `libxml2`, `libiconv`, `liblzma`, `libandroid-glob`, `libffi` (`tools/phonebuild/termux_packages.txt` -> `assets/phonebuild/termux.txt`: version, size, SHA-256, licence; refresh with `tools/phonebuild/termux_pins.py`), downloaded once from `packages-cf.termux.dev`, checked, `data.tar.xz` unpacked (XZ for Java, 0BSD), only `bin/clang-21`, `bin/lld`, `lib/*.so*`, clang's headers | `files/builder/<aarch64|x86_64>/` (~275 MB) |
+| Compiler | Termux's `clang`, `lld`, `libllvm`, `libc++` + `zlib`, `zstd`, `libxml2`, `libiconv`, `liblzma`, `libandroid-glob`, `libffi` (`tools/phonebuild/termux_packages.txt` -> `assets/phonebuild/termux.txt`: version, size, SHA-256, licence; refresh with `tools/phonebuild/termux_pins.py`; a pin Termux has replaced: its current version, checked against Termux's index, "When Termux updates a package"), downloaded once from `packages-cf.termux.dev`, checked, `data.tar.xz` unpacked (XZ for Java, 0BSD), only `bin/clang-21`, `bin/lld`, `lib/*.so*`, clang's headers | `files/builder/<aarch64|x86_64>/` (~275 MB) |
 | Headers / sysroot | `assets/phonebuild/runtime.zip` (the runtime headers, `game_abi.h`, `game_library_stamp.cpp`, sse2neon.h), `sysroot.zip` (the NDK r28 sysroot's headers, `crt*_so.o`, `libc/libm/libdl/liblog` stubs, `libunwind.a`, compiler-rt builtins), `headers_hash.txt` (the APK's `VCS_GAME_HEADERS_HASH`, computed by `tools/android.py` as CMake does) | `files/builder/kit/` |
 | ELF | `DiscCheck.readExecutable` from the chosen disc (sha1 checked) | `files/build/<game>/` |
 | Recompile | `libps2recomp.so` (ps2xRecomp for arm64, in the APK, run from `nativeLibraryDir`) with `assets/phonebuild/game/<id>/<id>.toml` + `functions.csv` | `gen/ee` |
@@ -56,10 +57,44 @@ Before the VU1 split, VCS's single VU1 unit got the app killed by the low-memory
 each time, but the unit never finished). A kill during the build was also tested on purpose (`kill -9` of the app
 mid-compile): the service restarted by itself and went on with 281 of 325 units left.
 
-Rough edges: the compiler is clang 21 (the PC builds with the NDK's clang 19): same flags, different code; the
-Termux pins break when Termux updates clang (its pool keeps only current versions: the download then fails with
-"update the app"); ~275 MB stays in `files/builder/` until *Delete the code pack compiler*; libiconv is LGPL-2.1
+Rough edges: the compiler is clang 21 (the PC builds with the NDK's clang 19): same flags, different code; a new
+LLVM major version in Termux (clang 22) stops the phone build until a new app (below); ~275 MB stays in `files/builder/` until *Delete the code pack compiler*; libiconv is LGPL-2.1
 (dynamically linked, unmodified, from Termux's published sources); no real-phone timing yet.
+
+### When Termux updates a package (issue #19, 2026-12-01)
+
+Termux's pool keeps only the current version of each package. The pins of 2026-11-18 lasted ten days: zstd went
+1.5.7-1 -> 1.6.0 and libffi 3.8.1 -> 3.8.2, the pinned files answered 404, and 0.3.2-1 stopped with "Couldn't download
+.../zstd_1.5.7-1_aarch64.deb (HTTP 404)". zstd is not used by the build itself: libLLVM is linked against
+`libzstd.so.1` (and libffi), so the app downloads them with clang.
+
+Since 0.3.3 the app first tries the pinned file (SHA-256 from `termux.txt`, as before). If Termux has replaced it
+(404 / 410), the app reads Termux's index once (`dists/stable/main/binary-<arch>/Packages.gz`, ~0.7 MB) and takes the
+package's current version, checked against the SHA-256 in that index; the log says
+`(pinned 1.5.7-1 is gone from Termux: its current version)`. That is the set `pkg install clang` installs today:
+libllvm depends on zlib, zstd, libffi, libxml2, ... without a version (zstd 1.6.0 keeps the `libzstd.so.1` soname).
+Limits:
+
+- clang, lld and libllvm come as one version (clang needs `libllvm (= its version)`): all pinned or all current; a
+  mix (Termux part way through an update) stops with "try again later". They must keep the pinned LLVM major version:
+  the app runs `bin/clang-21` with flags measured on it, so clang 22 in Termux stops the phone build until an app
+  with new pins (`tools/phonebuild/termux_pins.py`).
+- A current-version file is trusted through HTTPS to `packages-cf.termux.dev` and Termux's index, not through a hash
+  in the APK (the app does not check the index's signature as `apt` does).
+- Not run on a phone or the emulator yet: the index parsing and version rule were checked on the desktop JVM
+  against Termux's live index (zstd 1.5.7-1 -> 1.6.0, libffi 3.8.1 -> 3.8.2, clang 20 pin refused).
+
+Every error of the download step now ends with the supported route: the PC launcher's "Prepare for Android", then
+*Disc > Import game library*.
+
+Other ways, if the phone build has to survive an LLVM major update too (not done; the maintainer's choice):
+
+| Way | APK / hosting | Robust against | Effort |
+|---|---|---|---|
+| Bundle only the small libraries (zstd, libffi, zlib, libxml2, libiconv, liblzma, libandroid-glob, libc++) | +~2 MB APK | nothing new: clang / lld / libllvm (~64 MB) rotate the same way | half a day |
+| Bundle the whole Termux compiler in the APK | APK ~67 MB bigger (table below: 67 MB / 211 MB extracted), every player pays for it | any Termux change | a day; libiconv LGPL-2.1 source offer |
+| Mirror the pinned `.deb`s as release assets of this project, the app's second address | ~64 MB per CPU per release on GitHub, APK unchanged | any Termux change, exact pins kept | half a day + a release step; same licence duties (redistributing Termux's binaries) |
+| Own LLVM (NDK r28's revision, static, AArch64) | 25-35 MB download (table below) | any Termux change, same compiler as the PC | days ("Compiler" below) |
 
 ## Recommendation (summary)
 

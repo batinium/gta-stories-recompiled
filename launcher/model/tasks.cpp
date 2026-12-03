@@ -111,6 +111,79 @@ namespace launcher
                                "Run the setup command the message gives, in a terminal in this folder (or the "
                                "build-android-pack script in tools): it lists the downloads, asks first and fetches "
                                "them. Then try again."}},
+            // [android] the Mobile page (tools/phone.py, android.py, ios.py: the codes they stop with)
+            {"no_android_sdk", {"The Android SDK isn't installed",
+                                "On the Mobile page, set up the Android tools: it downloads what is missing into this program's own "
+                                "folder. Or install Android Studio and set ANDROID_HOME if it isn't in the usual place."}},
+            {"no_android_ndk", {"The Android NDK or its CMake is missing",
+                                "On the Mobile page, set up the Android tools again, or in Android Studio's SDK Manager add NDK "
+                                "28.2.13676358 and CMake 3.31.5."}},
+            {"no_glslang", {"glslangValidator isn't installed",
+                            "The build compiles the Vulkan shaders with it. Set up the Android tools on the Mobile page, or install "
+                            "glslang (brew install glslang on a Mac)."}},
+            {"android_failed", {"Building for Android failed", "Open the log to see why, or make a report to get help."}},
+            {"pack_mismatch", {"The app and the game pack don't fit together",
+                               "They come from different versions. Prepare the game pack again, or build the app again."}},
+            {"stale_generated", {"The game's code is out of date",
+                                 "The code made from your disc is older than this version of the program. Prepare the game pack "
+                                 "again: it recompiles first."}},
+            {"device_unauthorized", {"The phone hasn't allowed this computer",
+                                     "Look at the phone's screen and tap Allow on the USB debugging question (tick Always allow), "
+                                     "then try again."}},
+            {"device_offline", {"The phone isn't answering", "Unplug the cable, unlock the phone, plug it in again and try again."}},
+            {"device_no_permissions", {"This computer may not use the phone",
+                                       "Check the cable and set the phone's USB mode to File transfer, then try again."}},
+            {"device_recovery", {"The phone is not started normally", "It is in recovery mode. Restart it normally, then try again."}},
+            {"device_bootloader", {"The phone is not started normally", "It is in its bootloader. Restart it normally, then try again."}},
+            {"device_authorizing", {"The phone is waiting for you",
+                                    "Look at the phone's screen and accept the USB debugging question, then try again."}},
+            {"device_connecting", {"The phone is still connecting", "Wait a moment and try again."}},
+            {"device_unsupported", {"The game can't run on this phone",
+                                    "It needs a 64-bit ARM phone with Android 10 or newer and Vulkan 1.3. Use another phone."}},
+            {"no_device", {"No phone or tablet found",
+                           "Connect it with a cable and unlock it. Android: turn on USB debugging and allow this computer. "
+                           "iPhone / iPad: tap Trust and turn on Developer Mode (Settings > Privacy & Security)."}},
+            {"many_devices", {"More than one device is connected",
+                              "Choose the one to use on the Mobile page (Use ...), or leave only that one connected."}},
+            {"licences_pending", {"Google's licences aren't accepted yet",
+                                  "Choose Set up the Android tools again and accept the licences first."}},
+            {"licences_failed", {"The licences couldn't be accepted", "Open the log to see why, or make a report to get help."}},
+            {"sdk_package_failed", {"An Android tool didn't install",
+                                    "Try again: setup carries on where it stopped. Check the internet connection and the free space."}},
+            {"dependency_failed", {"A source library couldn't be fetched",
+                                   "Check the internet connection and try again, or use Manual setup."}},
+            {"key_error", {"The signing key step failed", "Open the log to see why. Nothing was changed on an existing key."}},
+            {"no_apk", {"The app isn't built yet", "Choose Build the app on the Mobile page first, or use an APK you already have."}},
+            {"no_pack", {"There is no game pack yet", "Choose Prepare the game pack on the Mobile page: it is made from your disc."}},
+            {"no_adb", {"The phone tool (adb) isn't installed", "Set up the Android tools on the Mobile page: adb comes with them."}},
+            {"adb_failed", {"The phone didn't accept that", "Open the log to see what the phone said, then try again."}},
+            {"push_incomplete", {"The game pack didn't arrive whole",
+                                 "The copy to the phone stopped early. Try again with the cable plugged in firmly."}},
+            {"no_app_folder", {"The app has no folder on the phone yet", "Install the app first and open it once, then copy the pack."}},
+            {"no_space", {"Not enough free space", "Free some space on the computer or the phone, then try again."}},
+            {"no_profile", {"No provisioning profile for this app",
+                            "Choose Create the provisioning profile on the Mobile page, then build again."}},
+            {"is_simulator", {"That is a simulator, not a device", "Choose a connected iPhone or iPad instead."}},
+            {"no_xcode", {"Xcode isn't installed",
+                          "Install Xcode from the App Store, open it once so it finishes installing, then check again."}},
+            {"no_ios_sdk", {"Xcode has no iOS platform", "In Xcode, go to Settings > Components and install iOS, then check again."}},
+            {"xcode_licence", {"You haven't accepted Xcode's licence yet",
+                               "Open Xcode once and accept its licence (or in Terminal: sudo xcodebuild -license), then try again."}},
+            {"not_set_up", {"Signing isn't set up yet",
+                            "Add your Apple ID in Xcode > Settings > Accounts, then choose Check again on the Mobile page."}},
+            {"provision_failed", {"Xcode couldn't create the profile",
+                                  "Check that your Apple ID is signed in (Xcode > Settings > Accounts) and the device is connected "
+                                  "and unlocked, then try again."}},
+            {"no_app", {"The app isn't built yet", "Choose Build for iPhone / iPad first."}},
+            {"ios_developer_mode", {"Developer Mode is off on the device",
+                                    "On the iPhone / iPad, go to Settings > Privacy & Security > Developer Mode and turn it on. It "
+                                    "restarts. Then install again."}},
+            {"ios_untrusted", {"The device doesn't trust your certificate yet",
+                               "On the iPhone / iPad, go to Settings > General > VPN & Device Management, choose your Apple ID and "
+                               "tap Trust. Then open the game again."}},
+            {"ios_locked", {"The device is locked", "Unlock it and keep it unlocked while installing, then try again."}},
+            {"ios_failed", {"The iPhone / iPad step failed", "Open the log to see why, or make a report to get help."}},
+            {"not_macos", {"iOS builds need a Mac", "The iPhone / iPad app is built and signed with Xcode, on a Mac."}},
             {"build_failed", {"The build failed", "Open the log for the details, or copy a report for help."}},
             {"recompiler_failed", {"Recompiling the game failed", "Open the log for the details, or copy a report for help."}},
             {"cpu_unsupported", {"This processor is too old for the game",
@@ -130,6 +203,7 @@ namespace launcher
                                 "for Windows\"."}},
             {"reboot_needed", {"Restart Windows to finish", "The installer needs a restart before the tools work."}},
             {"python_failed", {"A tool could not run", "Python stopped with an error: open the log."}},
+            {"managed", {"RecompLauncher keeps this up to date", "Update it from RecompLauncher, not from here."}},
             {"git_checkout", {"This is a git checkout", "Update it with git pull, then build again."}},
             {"build_dir_refused", {"That folder can't be used", "Choose another folder for the build."}},
             {"network", {"No connection", "Check the internet connection and try again."}},
@@ -366,6 +440,15 @@ namespace launcher
             else if (sourceVersion.empty())
                 sourceVersion = "development";
         }
+        // a source archive's folder: RELEASE.json says so (a clone has .git and updates with git pull)
+        sourceInstall = false;
+        if (!fs::exists(root / ".git"))
+        {
+            bool releaseOk = false;
+            const Json release = Json::parse(readFile(root / "RELEASE.json"), &releaseOk);
+            const std::string platform = release["platform"].str(); // "windows-source": the old Windows bundle / a self-made folder (python/, deps/, no exe; not a release file since 2026-12-03)
+            sourceInstall = releaseOk && (platform == "source" || platform == "windows-source");
+        }
         loadSettings();
         m_games.clear();
         loadGame();
@@ -504,8 +587,18 @@ namespace launcher
         refresh();
     }
 
+    bool App::managed()
+    {
+        const char *value = std::getenv("RECOMPLAUNCHER");
+        return value && std::string(value) == "1";
+    }
+
     bool App::canUpdate() const
     {
+        if (managed())
+            return false;
+        if (sourceInstall)
+            return true;
 #ifdef _WIN32
         return true;
 #else
@@ -726,6 +819,8 @@ namespace launcher
             t.errorCode = t.kind == "install" ? "install_failed" : "python_failed";
             t.errorMessage = t.title + " stopped (exit code " + std::to_string(t.exitCode) + ")";
         }
+        if (finishMobileTask(t)) // [android] the Mobile page's tasks (tasks_mobile.cpp)
+            return;
         if (t.kind == "install" && t.ok())
         {
             task.reset(); // the files are in place: the folder opens as if they had always been there
@@ -758,7 +853,7 @@ namespace launcher
             return;
         }
         // [android] the game library is ready: open the file manager with it selected (the done card has "Show the folder" too)
-        if (t.kind == "android_pack" && t.ok() && !t.cancelled && t.result["file"].str().size())
+        if (t.kind == "android_pack" && t.ok() && !t.cancelled && t.result["file"].str().size() && !mobileReturn)
             revealFile(pathFrom(t.result["file"].str()));
         // [stories] the packs before Play: a failure is said, never a stop (the game plays without that pack)
         if (t.kind == "packs")
@@ -828,6 +923,12 @@ namespace launcher
             drives = t.result["drives"];
         if ((t.kind == "update_check") && t.ok())
             updateInfo = t.result;
+        if (t.kind == "update" && t.ok() && t.result["rebuild_launcher"].boolean())
+        {
+            updatedTo = t.result["version"].str(); // a source install: the launcher is built again by start-windows.bat / ./start.sh
+            updateNeedsRebuild = true;
+            updateInfo = Json();
+        }
         if (t.kind == "update" && t.ok() && t.result["restart"].boolean())
         {
             updatedTo = t.result["version"].str(); // in place: this launcher is the old one until it restarts
@@ -1127,11 +1228,18 @@ namespace launcher
 
     void App::startUpdateCheck(bool quiet)
     {
+        if (managed()) // [recomplauncher] it keeps this up to date
+            return;
         updateQuiet = quiet;
         runTool("update_check", "Checking for updates", {toolPath(root, "update.py"), "check"});
     }
 
-    void App::startUpdate() { runTool("update", "Updating", {toolPath(root, "update.py"), "apply"}); }
+    void App::startUpdate()
+    {
+        if (managed()) // [recomplauncher]
+            return;
+        runTool("update", "Updating", {toolPath(root, "update.py"), "apply"});
+    }
 
     void App::startBuildDirCheck(const fs::path &path)
     {
@@ -1457,6 +1565,9 @@ namespace launcher
     {
         if (const char *dir = std::getenv("VCS_DATA_DIR"); dir && *dir)
             return pathFrom(dir);
+        // [recomplauncher] RecompLauncher's {data} folder holds each game's folder (src/main.cpp)
+        if (const char *managed = std::getenv("RECOMPLAUNCHER_DATA"); managed && *managed)
+            return pathFrom(managed) / (gameId == "vcs" ? "VCS" : "LCS");
         // [separate] each game's own folder (src/main.cpp): GTAStoriesRecomp/VCS and GTAStoriesRecomp/LCS
         return knownFolder(Folder::LocalAppData) / "GTAStoriesRecomp" / (gameId == "vcs" ? "VCS" : "LCS");
     }

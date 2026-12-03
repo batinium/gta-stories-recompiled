@@ -84,7 +84,7 @@ namespace vcs_android
             }
         }
 
-        // files/logs/game.log (VCS_APP_DIR, set by VCSActivity); the run before is kept as game.prev.log
+        // files/logs/game.log (VCS_APP_DIR, set by VCSActivity); the runs before are kept as game.prev.log, game.prev2.log ... game.prev5.log
         void openFile()
         {
             const char *app = std::getenv("VCS_APP_DIR");
@@ -93,6 +93,11 @@ namespace vcs_android
             const std::string dir = std::string(app) + "/logs";
             mkdir(dir.c_str(), 0700);
             const std::string path = dir + "/game.log";
+            // [diag] the last five runs are kept (game.prev.log ... game.prev5.log): a player who restarts a few times after
+            // a slow run no longer wipes the log that shows it before a report is made
+            for (int i = 5; i >= 2; --i)
+                std::rename((dir + "/game.prev" + (i > 2 ? std::to_string(i - 1) : std::string("")) + ".log").c_str(),
+                            (dir + "/game.prev" + std::to_string(i) + ".log").c_str());
             std::rename(path.c_str(), (dir + "/game.prev.log").c_str());
             g_file = std::fopen(path.c_str(), "w");
             if (!g_file)

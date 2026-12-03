@@ -1,9 +1,13 @@
 // [android] The JNI bridge of the on-screen controls (touch_controls.h): the Java view's virtual pad and camera drags in,
 // the game's state the view needs (camera drag wanted, a real gamepad) out. Atomics and one small lock: the view calls
 // from Android's UI thread, the platform layer reads on the main thread, the game thread reads the pad.
+// [ios] Everything but the JNI half at the end is portable and shared with iOS (src/ios/ios_touch.mm drives the same state
+// through the plain setters below; docs/IOS.md "Touch controls"): the JNI entry points are compiled for Android only.
 #include "android/touch_controls.h"
 
+#if defined(__ANDROID__)
 #include <jni.h>
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -156,7 +160,31 @@ namespace vcs_android
 
     void noteGameState(int bits) { g_gameState.store(bits, std::memory_order_relaxed); }
     void noteRumble(uint32_t packed) { g_rumble.store(packed, std::memory_order_relaxed); }
+
+    // [ios] the plain setters / getters the JNI entry points below (and the iOS overlay) share
+    void setTouchPad(bool on, uint32_t buttons, const float axes[platform::AXIS_COUNT])
+    {
+        for (int a = 0; a < platform::AXIS_COUNT; ++a)
+            g_axes[a].store(std::clamp(axes[a], a >= platform::AXIS_LEFT_TRIGGER ? 0.0f : -1.0f, 1.0f), std::memory_order_relaxed);
+        g_buttons.store(on ? buttons & ((1u << platform::GAMEPAD_BUTTON_COUNT) - 1u) : 0u, std::memory_order_relaxed);
+        if (g_on.exchange(on, std::memory_order_relaxed) != on)
+            std::fprintf(stderr, "[touch] on-screen controls %s\n", on ? "shown" : "hidden");
+    }
+    void addTouchLook(float dx, float dy)
+    {
+        std::lock_guard<std::mutex> lock(g_lookMutex);
+        g_lookX += dx;
+        g_lookY += dy;
+    }
+    bool lookWanted() { return g_lookWanted.load(std::memory_order_relaxed); }
+    bool realGamepadConnected() { return g_realGamepad.load(std::memory_order_relaxed); }
+    void requestMenuToggle() { g_menuToggle.store(true, std::memory_order_relaxed); }
+    void requestTrainerToggle() { g_trainerToggle.store(true, std::memory_order_relaxed); }
+    int gameState() { return g_gameState.load(std::memory_order_relaxed); }
+    uint32_t rumbleLevel() { return g_rumble.load(std::memory_order_relaxed); }
 }
+
+#if defined(__ANDROID__)
 
 using namespace vcs_android;
 
@@ -169,20 +197,13 @@ extern "C"
                                                                                        jfloat lt, jfloat rt)
     {
         const float axes[platform::AXIS_COUNT] = {lx, ly, rx, ry, lt, rt};
-        for (int a = 0; a < platform::AXIS_COUNT; ++a)
-            g_axes[a].store(std::clamp(axes[a], a >= platform::AXIS_LEFT_TRIGGER ? 0.0f : -1.0f, 1.0f), std::memory_order_relaxed);
-        g_buttons.store(on ? static_cast<uint32_t>(buttons) & ((1u << platform::GAMEPAD_BUTTON_COUNT) - 1u) : 0u,
-                        std::memory_order_relaxed);
-        if (g_on.exchange(on != JNI_FALSE, std::memory_order_relaxed) != (on != JNI_FALSE))
-            std::fprintf(stderr, "[touch] on-screen controls %s\n", on ? "shown" : "hidden");
+        setTouchPad(on != JNI_FALSE, static_cast<uint32_t>(buttons), axes);
     }
 
     // a camera drag, in mouse counts (the view scales the finger's movement)
     JNIEXPORT void JNICALL Java_io_github_batinium_vcsrecomp_TouchControls_nativeLook(JNIEnv *, jclass, jfloat dx, jfloat dy)
     {
-        std::lock_guard<std::mutex> lock(g_lookMutex);
-        g_lookX += dx;
-        g_lookY += dy;
+        addTouchLook(dx, dy);
     }
 
     JNIEXPORT jboolean JNICALL Java_io_github_batinium_vcsrecomp_TouchControls_nativeLookWanted(JNIEnv *, jclass)
@@ -219,3 +240,4 @@ extern "C"
         return static_cast<jint>(g_rumble.load(std::memory_order_relaxed));
     }
 }
+#endif // __ANDROID__

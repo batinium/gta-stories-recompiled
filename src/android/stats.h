@@ -21,4 +21,7 @@ namespace vcs_android
     // two frames since the last call (ns; resets it). Atomics, any thread.
     uint64_t hostFrameTotal();
     int64_t takeMaxFrameGapNs();
+    // [diag] The game's own frame counter as last noted (0 and gameFramesSeen() false until a game runs).
+    uint64_t gameFrameTotal();
+    bool gameFramesSeen();
 }

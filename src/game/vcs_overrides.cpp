@@ -33,6 +33,7 @@
 #include "game/vcs_stream.h"
 #include "game/vcs_aim.h"
 #include "game/vcs_carcam.h"
+#include "game/vcs_foothold.h"
 #include "game/vcs_freecam.h"
 #include "game/vcs_frontend.h"
 #include "game/vcs_hud.h"
@@ -1206,6 +1207,7 @@ namespace
         dualworld::install(runtime);       // [dualworld] STORIES_DUALWORLD only: two games shown as one world (game/dualworld.h)
         vcs::aim::install(runtime);        // free aim with the mouse / right stick (game/vcs_aim.h)
         vcs::carcam::install(runtime);     // the mouse on the camera behind a vehicle (game/vcs_carcam.h)
+        vcs::foothold::install(runtime);   // the mouse's on-foot camera held (test, mouse.foot_hold; game/vcs_foothold.h)
         vcs::world::install(runtime);      // density and draw distance (game/vcs_world_detail.h)
         vcs::driveby::install(runtime);    // the NPC drive-by's fire rate (game/vcs_driveby.h)
         vcs::installFrameRateHooks(runtime); // 30 / 60 fps (game/vcs_framerate.h)

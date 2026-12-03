@@ -81,6 +81,16 @@ stubs = [
 address = "0x001D5978"
 value = "0x3C013A83"
 
+# FUN_002B7428 (CCutsceneObject::ProcessControl, VCS FUN_0031AE38) turns the frame's animation movement into a move
+# speed (+0x70): `if (ms_fTimeStep < 0.5) speed *= 2; else speed *= 1 / ms_fTimeStep;`, then adds step * speed to the
+# object's offset (+0x210; its position is +0x200 + +0x210). Below the floor a cutscene character kept only 2 * step of
+# each frame's root movement and drifted off its animation - on the ceiling, out of view or taller than the others
+# above 100 fps (GitHub issue 24: Biker Heat, Overdose of Trouble, Contra-Banned). The step is $f1 (loaded at
+# 0x2B74A8); the 0.5 ($f0, 0x2B75AC) is the compare's only - both paths load $f0 again before reading it.
+[[patches]]
+address = "0x002B75A8"
+value = "0x3C013A83"
+
 # FUN_001D6F30 (LCS only; no VCS patch): a ped's stuck test counts frames (+0x348) against `50 / (max(step, 0.5) * 4)`
 # and `50 / (max(step, 0.5) * 2)` - 1/4 s and 1/2 s of frames; below the floor too few frames, so it gave up sooner.
 # Each 0.5 is the max.s operand only ($f2 at 0x1D938C, $f0 at 0x1D9484 / 0x1D99D8, rewritten before any other read).

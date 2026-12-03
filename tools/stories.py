@@ -243,6 +243,8 @@ LCS_SLOT_FILE = re.compile(r"^[1-8](%3A|:| )")  # "8%3A Home Sweet Home": the ca
 
 def data_base():
     """src/main.cpp defaultDataDirectory: the folder holding each game's data folder (VCS, LCS)."""
+    if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder
+        return os.environ["RECOMPLAUNCHER_DATA"]
     if tc.IS_WINDOWS:
         return os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
     if tc.IS_MACOS:

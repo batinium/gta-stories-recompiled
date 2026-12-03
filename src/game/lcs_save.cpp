@@ -180,9 +180,15 @@ namespace lcs::save
         //   and nothing ever clears g1116: the doors never open again (no safehouse save any more) and the phone-call
         //   scripts never get their condition. Checked in runs (slot 8 of the shared free-roam card: g1116 1 after the
         //   load, the Portland door does nothing; poked 0: the door opens, the save icon opens the save menu).
+        //   The radar (issue 23): the set-up 0x2C24F first calls 0x2C24A, `0586 0` (DISPLAY_RADAR off: handler case
+        //   0x24E220 in the 0x57D.. switch 0x24DD28 sets the radar-hidden word 0x3D9E08 and 0x3DA048 to 1), whatever g211
+        //   is: inside, the safehouse shows no radar. Only INTERIO's way out turns it back on (0x2CFA6: `0586 1` clears
+        //   0x3D9E08, then the leave subroutine 0x2CF0C). A save made outside never goes through it: no radar for good
+        //   (CHud::Draw skips the radar while 0x3D9E08 != 0, 0x241E18). Cleared with g1116 below, as that way out does.
         //   g505 / g506 (0x1F9 / 0x1FA) are only "help text shown" flags (HELP28 / HELP21, main loop 0x2FF22 /
         //   0x2FF35 -> 0x302BC / 0x30332): nothing to do.
         constexpr uint32_t gSavedSafehouse = 211u, gInSafehouse = 1116u, gSafehouseOpen = 1131u; // + 0..2
+        constexpr uint32_t kRadarHidden = 0x003D9E08u; // gp 0x3D6EF0 + 0x2F18
         constexpr uint32_t kSafehouseWatchFrames = 900; // frames after a load the g1116 fix is applied in
 
         // g230's value before our save set it (restored once the save is written)
@@ -501,7 +507,8 @@ namespace lcs::save
                     global(gSafehouseOpen + 1) == 0 && global(gSafehouseOpen + 2) == 0)
                 {
                     wr32(ram, space + gInSafehouse * 4u, 0);
-                    log("loaded a save made outside a safehouse: 'inside a safehouse' (global 1116) cleared");
+                    wr32(ram, kRadarHidden, 0); // the radar back (DISPLAY_RADAR 1, as the safehouse's way out)
+                    log("loaded a save made outside a safehouse: 'inside a safehouse' (global 1116) cleared, radar on");
                 }
             }
 

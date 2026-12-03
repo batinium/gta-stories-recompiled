@@ -56,6 +56,9 @@
 #include "android/side_panel.h" // [android] the side panel: settings, actions, the game's state
 #include "android/cooling.h"    // [android] power and heat: Display > Phone heat, the step-down to 30 fps
 #endif
+#if defined(VCS_IOS)
+#include "ios/ios_touch.h" // [ios] the on-screen controls: the game's state for their layout, the overlay
+#endif
 
 #if defined(__APPLE__)
 #include <mach-o/dyld.h> // _NSGetExecutablePath
@@ -161,8 +164,9 @@ namespace
 
     fs::path exeDirectory()
     {
-#if defined(__ANDROID__)
-        // [android] /proc/self/exe is the system's app_process: the app's own folder instead (VCSActivity sets it)
+#if defined(__ANDROID__) || defined(VCS_IOS)
+        // [android] /proc/self/exe is the system's app_process: the app's own folder instead (VCSActivity sets it).
+        // [ios] the app bundle is read-only: its Documents folder (src/ios/ios_main.mm sets it)
         if (const char *app = std::getenv("VCS_APP_DIR"); app && *app)
             return fs::path(app);
 #endif
@@ -213,6 +217,10 @@ namespace
 
     fs::path defaultDataDirectory()
     {
+        // [recomplauncher] RecompLauncher's {data} folder (RECOMPLAUNCHER_DATA, set when it starts the game) holds each
+        // game's folder (VCS, LCS), so saves and caches stay inside the install it manages; unset: nothing changes
+        if (const char *managed = std::getenv("RECOMPLAUNCHER_DATA"); managed && *managed)
+            return fs::path(managed);
 #if defined(_WIN32)
         if (const char *local = std::getenv("LOCALAPPDATA"))
             return fs::path(local) / "GTAStoriesRecomp";
@@ -805,8 +813,8 @@ namespace
                  "silently, or pauses until you come back.";
         s.type = Type::Choice;
         s.choices = {{"Keep running", 0}, {"Mute", 1}, {"Pause", 2}};
-#if defined(__ANDROID__)
-        s.defaultValue = 2; // [android] a phone game stops when it is left (power: nothing runs unseen)
+#if defined(__ANDROID__) || defined(VCS_IOS)
+        s.defaultValue = 2; // [android] [ios] a phone game stops when it is left (power: nothing runs unseen)
 #else
         s.defaultValue = 0;
 #endif
@@ -1191,6 +1199,10 @@ int main(int argc, char *argv[])
                                         vcs_android::panelHostFrame(); // [android] the side panel's requests
                                         vcs_android::coolingHostFrame(); // [android] the step-down to 30 fps when hot
                                         }
+#endif
+#if defined(VCS_IOS)
+                                        if (!platform::windowHidden())
+                                            vcs_ios::touchHostFrame(); // [ios] the on-screen controls' game state (and the overlay, once)
 #endif
                                     },
                                     nullptr, nullptr);

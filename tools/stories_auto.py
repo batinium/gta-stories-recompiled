@@ -121,6 +121,8 @@ def data_dir(game):
     """the data folder a game started by the launcher uses (the game's rule: VCS_DATA_DIR, else GTAStoriesRecomp/<GAME>)"""
     if os.environ.get("VCS_DATA_DIR"):
         return os.environ["VCS_DATA_DIR"]
+    if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder holds each game's folder (VCS, LCS)
+        return os.path.join(os.environ["RECOMPLAUNCHER_DATA"], game.upper())
     if tc.IS_WINDOWS:
         base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
     elif tc.IS_MACOS:

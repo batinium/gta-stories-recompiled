@@ -59,7 +59,7 @@ the layout from before (one library at `files/game/libvcs_game.so`, an LCS disc 
 - **Saves**: *Import a save…* (.max, .cbs, .psu, .psv or a .zip; US PS2 saves only, asks before replacing the card's
   save and backs it up to `files/userdata/backups/<date-time>/`), *Export as .psu…* and *Export as .zip…* (system
   save dialog). Greyed out while the game runs. Its state line lists the slots on the card, or the last result.
-- **Settings**: *Custom GPU driver (Adreno only)* first (below), the game's settings (table below), *Compatibility mode* (below), the stats overlay switch and its *items…* dialog.
+- **Settings**: *Custom GPU driver (Adreno only)* first (below), the game's settings (table below), *Compatibility mode* (below), *Troubleshooting switches…* (below), the stats overlay switch and its *items…* dialog.
 - **Controls**: *Controller* (Auto / a connected pad / Touch only, the list read again each time it opens:
   `MenuView.Item.choice(Supplier, ...)`; ANDROID.md "Controllers"), on-screen controls mode, opacity, size, button
   haptics, camera, the three touch gestures (*Double-tap fires*, *Two-finger aim*, *Weapon swipe*, all on; ANDROID.md "Controls extras"), *L3 / R3 buttons* (Hidden / R3 in vehicles / L3 and R3), gyro (shown only when the phone has a gyroscope), phone rumble, controller vibration and the layout
@@ -67,7 +67,7 @@ the layout from before (one library at `files/game/libvcs_game.so`, an LCS disc 
 - **Frame generation**: on / off, multiplier, flow scale, *Find Lossless.dll in a folder…*, *Search the folder again*
   and *Choose the file…* (the old picker, kept as a fallback).
 - **About**: version and build tag (also faint in the bottom-right corner), bring your own disc, licence, where your
-  data is; the updater (`UpdateMenu.java`, ANDROID.md "Releases and updates"): *Check for updates*, *What's new* and
+  data is; the updater (`UpdateMenu.java`, ANDROID.md "Releases and updates", legacy: no APK is released any more, so it finds nothing; you update by building from the new source and installing over the old app): *Check for updates*, *What's new* and
   *Update* (shown when a newer release is found), *Check at start* (off by default).
 
 A choice item opens its options in the same column. The current option has a teal dot. Picking one writes it and
@@ -135,6 +135,30 @@ starts):
 | `stats_overlay` | `on`, `compact`, `item_*` | `StatsOverlay` |
 | `lsfg` | `on`, `mult`, `flow`, `tree` (the granted folder's URI; launcher only) | `Lsfg.env` → `VCS_LSFG*` |
 | `vcs` | `game` (the switch), each game's disc keys (above) | `GameFiles`; `VCSActivity` gets the game in its intent (`game`) |
+
+## Troubleshooting switches
+
+*Settings > Troubleshooting switches…* (`Troubleshoot.java`, SharedPreferences `troubleshoot`; greyed while the game runs)
+is a dialog of check boxes, one per switch, for a player who has a freeze or a crawl and cannot edit `files/env.txt` (no
+file access on a stock phone). Each change writes a managed block to `files/env.txt` between
+`# >>> troubleshooting switches ... >>>` and `# <<< troubleshooting switches <<<` (its own markers: it never touches the
+compatibility block or a developer's lines); *All off* removes it. An environment value wins over the saved setting
+(`settings.cpp`), so a switch holds whatever `vcs.ini` says. The crash report has a line `Troubleshooting switches: a, b`
+and the `env.txt` listing, so a report always says what was on. Ask the player to turn on **one** switch, play, report.
+
+| Key | Line(s) | What it tests |
+|---|---|---|
+| `no_workers` | `PS2X_RENDER_THREAD=0`, `PS2X_GS_THREAD=0` | the render worker / GS stage threads (compatibility mode includes this) |
+| `no_gs_stage` | `PS2X_GS_THREAD=0` | the GS stage thread alone |
+| `no_even_pace` | `VCS_EVEN_PACE=0` | the 60, 30, 15 ladder of even frame pacing |
+| `orig_timing` | `VCS_TIMING=0` | the independent-timing frame limiter (original paces on the PS2's VBlank) |
+| `vsync_on` | `VCS_VSYNC=1` | the present mode (Android's buffer queue) |
+| `no_adpf` | `VCS_ADPF=0` | the ADPF performance hint session |
+| `no_cooling` | `VCS_COOLING=0` | the 30 fps heat step-down (a firmware that says `severe` when cool) |
+
+Add a switch: one `Switch` in `Troubleshoot.ALL` (key, label, help, env lines). Also on by default in the game's log
+now: the render worker's counters (`PS2X_RENDER_THREAD_LOG`) and the audio output's (`PS2X_AUDIO_STATS`: queued ms,
+underruns, dropped frames every 5 s), set in `diagnostics.cpp` without overriding `env.txt`.
 
 ## Compatibility mode
 

@@ -1524,3 +1524,49 @@ takes a zip given by hand). Choices:
   had. The sniper scope, the camera and binoculars get black above and below their 4:3 overlays the same way.
 - **Not done**: the native bloom / trails buffers are not made taller (their blur is stretched up and down by up to
   1.78 at 3:4); a separate field-of-view setting.
+
+## 2026-12-01 - The gamepad's driving layout with the pedals (the user's choices)
+
+- **Triggers as pedals on by default**, both games (issue #21: it did nothing in VCS; issue #25: it took the driver's
+  look left / right). In a vehicle RT / LT accelerate and brake whatever they are bound to; on foot they stay L2 / R2.
+- **In a vehicle with the pedals, L1 / R1 (LB / RB) look left / right** (the user: "L1 R1 should look left right, L2 R2
+  should be pedals"). What the game has on L1 / R1 there moves to the face buttons the pedals free: the handbrake (R1)
+  to A, the next radio station (L1) to X (Claude's choice). Each is a Driving control on the Gamepad page, rebindable;
+  a button given to one does only that while driving. Pedals off: the PS2's layout in vehicles too.
+
+## 2026-12-01 - Issue #10: the mouse's on-foot camera held, as a test to play (the user's go-ahead)
+
+Running sideways with the mouse, the game's camera turns after the player (its string) and behind him (its swing)
+and fights the mouse. After the 2026-11-11 rounds above, the smallest version was built to be played before anything
+ships: for 1 s of game time after the mouse turns the on-foot camera, the camera does not turn by itself (the
+reverted module's mechanism (2): source points moved with the player, the table's +0x2C at 0, the speeds cleared);
+the movement keys still go where the camera looks (round 1's "disconnected" keys are not repeated); after the second
+the game's camera carries on from where it is (no return of our own); the gamepad's right stick or L1 ends it.
+`src/game/vcs_foothold.cpp`, setting `mouse.foot_hold` (hidden, off; `VCS_FOOT_HOLD=1`), VCS only. Measured in a
+hidden run, D held 3 s with the mouse moving: 0.92 rad of the camera's own turn without it, 0.000 with it.
+Then the same day the user: "make all fixes on by default" - so it is on by default, with a row of its own (Keyboard >
+Mouse > Hold the camera on foot) to turn it off. Not decided: its length (1 s), LCS.
+
+## 2026-12-01 - Issue #19: the phone build takes Termux's current version of a package Termux replaced (Claude's; to confirm)
+
+0.3.2-1's "Build the library here" stopped with HTTP 404 on `zstd_1.5.7-1_aarch64.deb`: Termux keeps only current
+versions in its pool and had moved zstd to 1.6.0 (and libffi to 3.8.2) ten days after the pins. zstd is a library
+libLLVM links against (`libzstd.so.1`), not something the build runs. Chosen: pinned file first; if it is gone, the
+package's current version from Termux's index (`Packages.gz`), checked against the index's SHA-256; clang, lld and
+libllvm all pinned or all current, and only within the pinned LLVM major (the app runs `clang-21`); every download
+error names the PC launcher's "Prepare for Android". Pins refreshed for 0.3.3. Why not bundling: the small libraries
+(~2 MB) alone don't help, clang / lld / libllvm (~64 MB) rotate the same way; bundling or mirroring all of it, or our
+own LLVM, are written up in PHONE_BUILD.md ("When Termux updates a package") for the maintainer to pick if a clang
+major update has to be survived too. Cost: a current-version file is trusted through HTTPS and Termux's index, not a
+hash in the APK. Checked on the desktop JVM against the live index; not run on a phone.
+
+## 2026-12-01 - Issue #8: the rain's streaks start spaced out, unlike the PS2
+
+The rain's 35 streak sheets all start within ~0.5 s whenever rain starts or comes back (after a pause, a cutscene,
+cover), so they fall and vanish together and the rain comes and goes every ~4.5 s for a minute or more - measured the
+same at the PS2's 30 fps, so it is the PS2's own behaviour, and the reporter's "rain shows, vanishes, comes back,
+often" in both games. Fixed on by default (fixes are on by default): at most one streak starts per 60 ms of game time
+(VCS `vcs_effects_timing.cpp` 13b, LCS `lcs_effects_timing.cpp` 11b; with Reduce Post Processing Effects or
+`VCS_EFFECTS_TIMING=0` it is off with the rest of the effects timing). The cost: ~7% fewer streaks at a time than the
+PS2's average (29 of 35 live against 31); 100 ms was steadier still but 13% thinner. `VCS_RAIN_SPREAD=0` gives the
+PS2's bursts. Not watched by eye; game-internals.md 4 "Rain" has the numbers.

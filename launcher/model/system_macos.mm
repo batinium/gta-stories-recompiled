@@ -79,6 +79,16 @@ namespace launcher
         }
     }
 
+    bool copyText(const std::string &utf8)
+    {
+        @autoreleasepool
+        {
+            NSPasteboard *board = [NSPasteboard generalPasteboard];
+            [board clearContents];
+            return [board setString:[NSString stringWithUTF8String:utf8.c_str()] forType:NSPasteboardTypeString];
+        }
+    }
+
     void openUrl(const std::string &url)
     {
         @autoreleasepool

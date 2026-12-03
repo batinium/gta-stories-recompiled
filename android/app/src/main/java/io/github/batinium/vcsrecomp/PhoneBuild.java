@@ -2,7 +2,8 @@
 // (libvcs_game.so), on the phone, with tools only: the recompiler and the VU1 translator from the APK
 // (libps2recomp.so, libvu1recomp.so in nativeLibraryDir), the runtime headers / NDK sysroot / game configs from its
 // assets, and Termux's clang + lld downloaded on first use (official packages, SHA-256 pinned in assets/phonebuild/
-// termux.txt), unpacked into files/builder/<arch>/ and run through /system/bin/linker64 (an app may not exec() its own
+// termux.txt; a pinned file Termux has replaced is taken at its current version, checked against Termux's index),
+// unpacked into files/builder/<arch>/ and run through /system/bin/linker64 (an app may not exec() its own
 // files; the linker maps them as dlopen does). Every step leaves a marker in files/build/<game>/: a build killed at any
 // point goes on where it stopped. Runs on BuildService's thread.
 package io.github.batinium.vcsrecomp;
@@ -176,31 +177,121 @@ final class PhoneBuild {
         long total = 0, done = 0;
         for (String[] p : pkgs)
             total += Long.parseLong(p[2]);
-        for (String[] p : pkgs) {
+        java.util.Map<String, String[]> index = null; // Termux's current index, read once a pinned file is gone
+        String llvmVersion = null;
+        for (String[] pin : pkgs) {
             check();
+            String[] p = pin;
+            boolean llvm = LLVM.contains(p[0]);
+            if (index != null && llvm)
+                p = current(index, pin); // clang, lld and libllvm come as one version: all pinned or all current
             progress.update("Downloading the compiler: " + p[0] + " " + p[1], (int) (done >> 20), (int) (total >> 20));
             byte[] deb = download(TERMUX + p[4], Long.parseLong(p[2]));
+            if (deb == null && p == pin) {
+                // Termux's pool keeps only current versions (issue #19: zstd 1.5.7-1 -> 1.6.0 ten days after the
+                // pins). Take the version Termux ships today, checked against the SHA-256 in its index: libllvm
+                // depends on the libraries without a version, so this is the set `pkg install clang` installs.
+                if (index == null)
+                    index = termuxIndex();
+                p = current(index, pin);
+                deb = download(TERMUX + p[4], Long.parseLong(p[2]));
+            }
+            if (deb == null)
+                throw new IOException("Couldn't download " + p[0] + " " + p[1] + " from Termux (" + TERMUX + p[4]
+                        + " is gone). " + PC_ROUTE);
+            if (llvm) {
+                if (llvmVersion == null)
+                    llvmVersion = p[1];
+                else if (!llvmVersion.equals(p[1])) // clang needs libllvm (= its version): Termux mid-update
+                    throw new IOException("Termux is updating its compiler (" + p[0] + " " + p[1] + ", clang "
+                            + llvmVersion + "): try again later. " + PC_ROUTE);
+            }
             String sha = hex(MessageDigest256(deb));
             if (!sha.equals(p[3]))
-                throw new IOException("The download of " + p[0] + " doesn't match its pinned SHA-256 (got " + sha
-                        + "): try again, or update the app.");
+                throw new IOException("The download of " + p[0] + " doesn't match its SHA-256 (got " + sha
+                        + "): try again. " + PC_ROUTE);
             unpackDeb(deb);
             done += deb.length;
-            logLine("[tools] " + p[0] + " " + p[1] + " " + (deb.length >> 10) + " KB ok");
+            logLine("[tools] " + p[0] + " " + p[1] + " " + (deb.length >> 10) + " KB ok"
+                    + (p == pin ? "" : " (pinned " + pin[1] + " is gone from Termux: its current version)"));
         }
         if (!new File(tools, "bin/clang-21").isFile() && clangBinary() == null)
             throw new IOException("The compiler package has no clang.");
         write(ok, want);
     }
 
+    static final String PC_ROUTE = "The supported way is the PC launcher's \"Prepare for Android\" button: it builds "
+            + "the game library on the PC; then import it here (Disc > Import game library).";
+    private static final List<String> LLVM = Arrays.asList("clang", "lld", "libllvm");
+
+    /** Termux's current index for this CPU (dists/stable/main/binary-<arch>/Packages.gz, ~0.7 MB): name ->
+     *  {name, version, size, sha256, path} */
+    private java.util.Map<String, String[]> termuxIndex() throws IOException {
+        String url = TERMUX + "dists/stable/main/binary-" + hostArch() + "/Packages.gz";
+        progress.update("Reading Termux's package index", 0, 0);
+        byte[] gz = download(url, 1 << 20);
+        if (gz == null)
+            throw new IOException("Couldn't read Termux's package index (" + url + "). " + PC_ROUTE);
+        String text;
+        try (InputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(gz))) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream(gz.length * 3);
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) > 0; )
+                out.write(buf, 0, n);
+            text = out.toString("UTF-8");
+        }
+        java.util.Map<String, String[]> map = parseIndex(text);
+        logLine("[tools] Termux index: " + map.size() + " packages");
+        return map;
+    }
+
+    static java.util.Map<String, String[]> parseIndex(String text) {
+        java.util.Map<String, String[]> map = new java.util.HashMap<>();
+        for (String block : text.split("\n\n")) {
+            String name = null, version = null, size = null, sha = null, path = null;
+            for (String line : block.split("\n")) {
+                int colon = line.indexOf(": ");
+                if (colon < 0)
+                    continue;
+                String k = line.substring(0, colon), v = line.substring(colon + 2).trim();
+                if (k.equals("Package")) name = v;
+                else if (k.equals("Version")) version = v;
+                else if (k.equals("Size")) size = v;
+                else if (k.equals("SHA256")) sha = v;
+                else if (k.equals("Filename")) path = v;
+            }
+            if (name != null && version != null && size != null && sha != null && path != null)
+                map.put(name, new String[]{name, version, size, sha, path});
+        }
+        return map;
+    }
+
+    /** The package as Termux ships it today. clang, lld and libllvm must keep the pinned LLVM major version (the
+     *  build runs bin/clang-21 with flags measured on it): a new major needs a new app. */
+    static String[] current(java.util.Map<String, String[]> index, String[] pin) throws IOException {
+        String[] now = index.get(pin[0]);
+        if (now == null || !now[4].startsWith("pool/") || now[4].contains(".."))
+            throw new IOException("Termux no longer has " + pin[0] + ". " + PC_ROUTE);
+        if (LLVM.contains(pin[0]) && !now[1].split("\\.")[0].equals(pin[1].split("\\.")[0]))
+            throw new IOException("Termux now has " + pin[0] + " " + now[1] + "; this app knows LLVM " + pin[1]
+                    + " and needs an update for it. " + PC_ROUTE);
+        return now;
+    }
+
+    /** The file, or null if the server says it is gone (404 / 410) */
     private byte[] download(String url, long size) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
         h.setRequestProperty("User-Agent", "GTAStoriesRecomp-phonebuild"); // the CDN refuses some default agents
         h.setConnectTimeout(20000);
         h.setReadTimeout(60000);
-        if (h.getResponseCode() != 200)
-            throw new IOException("Couldn't download " + url + " (HTTP " + h.getResponseCode()
-                    + "): Termux may have updated it; update the app.");
+        int code = h.getResponseCode();
+        if (code == 404 || code == 410) {
+            h.disconnect();
+            return null;
+        }
+        if (code != 200)
+            throw new IOException("Couldn't download " + url + " (HTTP " + code + "): check the connection and "
+                    + "try again. " + PC_ROUTE);
         try (InputStream in = new BufferedInputStream(h.getInputStream())) {
             ByteArrayOutputStream out = new ByteArrayOutputStream((int) Math.max(size, 1 << 16));
             byte[] buf = new byte[1 << 16];

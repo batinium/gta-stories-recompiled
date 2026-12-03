@@ -245,7 +245,11 @@ namespace rhi
             bool init(const DeviceDesc &desc, std::string &error)
             {
                 id<MTLDevice> device = nil;
+#if defined(VCS_IOS) // [ios] MTLCopyAllDevices is iOS 18+ (the app runs on iOS 16+): the one GPU
+                NSArray<id<MTLDevice>> *all = MTLCreateSystemDefaultDevice() ? @[ MTLCreateSystemDefaultDevice() ] : @[];
+#else
                 NSArray<id<MTLDevice>> *all = MTLCopyAllDevices();
+#endif
                 for (id<MTLDevice> d in all)
                     if (desc.gpu && gpuIdOf(d) == desc.gpu)
                         device = d;
@@ -273,7 +277,9 @@ namespace rhi
                     m_layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
                     m_layer.framebufferOnly = YES;
                     m_layer.maximumDrawableCount = 3;
+#if !defined(VCS_IOS) // [ios] iOS always presents in step with the display (no displaySyncEnabled there)
                     m_layer.displaySyncEnabled = YES;
+#endif
                     m_layer.drawableSize = CGSizeMake(m_width, m_height);
                     CGColorSpaceRef srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
                     m_layer.colorspace = srgb; // the values as they are, shown as sRGB: as D3D11's and Vulkan's UNORM swapchains
@@ -604,7 +610,7 @@ namespace rhi
                                                           encoding:NSUTF8StringEncoding];
                 MTLCompileOptions *options = [MTLCompileOptions new];
                 // the PS2's numbers, not fast math's (it reassociates, flushes and ignores NaN / infinity)
-                if (@available(macOS 15.0, *))
+                if (@available(macOS 15.0, iOS 18.0, *))
                     options.mathMode = MTLMathModeSafe;
                 else
                 {
@@ -916,12 +922,20 @@ namespace rhi
                 if (m_layer)
                 {
                     const BOOL sync = mode == PresentMode::Vsync;
+#if defined(VCS_IOS)
+                    if (!m_syncReported) // [ios] always in step with the display: the setting's Off has no effect
+                    {
+                        m_syncReported = true;
+                        std::fprintf(stderr, "[rhi] metal: vertical sync on (iOS)%s\n", sync ? "" : ", the setting's Off ignored");
+                    }
+#else
                     if (m_layer.displaySyncEnabled != sync || !m_syncReported)
                     {
                         m_layer.displaySyncEnabled = sync;
                         m_syncReported = true;
                         std::fprintf(stderr, "[rhi] metal: vertical sync %s\n", sync ? "on" : "off");
                     }
+#endif
                     if (m_drawable)
                         [m_cmd presentDrawable:m_drawable];
                 }
@@ -1348,7 +1362,12 @@ namespace rhi
         std::vector<Gpu> gpus;
         @autoreleasepool
         {
-            for (id<MTLDevice> d in MTLCopyAllDevices())
+#if defined(VCS_IOS) // [ios] MTLCopyAllDevices is iOS 18+: the one GPU
+            NSArray<id<MTLDevice>> *devices = MTLCreateSystemDefaultDevice() ? @[ MTLCreateSystemDefaultDevice() ] : @[];
+#else
+            NSArray<id<MTLDevice>> *devices = MTLCopyAllDevices();
+#endif
+            for (id<MTLDevice> d in devices)
             {
                 Gpu g;
                 g.name = [[d name] UTF8String];

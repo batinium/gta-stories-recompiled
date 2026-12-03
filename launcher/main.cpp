@@ -5,6 +5,12 @@
 //   GTAStoriesLauncher.exe --build [--iso X]   tools/build.py --recompile-if-needed, output in the terminal
 //   GTAStoriesLauncher.exe --play [--iso X]    start the game and wait for it; its exit code
 //   GTAStoriesLauncher.exe --self-test [--iso X]   the launcher's own checks (CI): repository, Python, doctor, disc check
+//   GTAStoriesLauncher.exe --prepare [--lcs-iso=X] [--vcs-iso=X] [--data=DIR]
+//                                       [recomplauncher] the windowless setup step RecompLauncher runs (recomplauncher.json,
+//                                       docs/LAUNCHER.md): tools/prepare.py builds each game whose disc is given, printing
+//                                       `progress 0.4 Text` lines and, on failure, the reason in words last; never a window,
+//                                       never a question; the output is the caller's own (no console is attached). Opt-in:
+//                                       nothing else changes without it
 //   ... --out FILE                      the output to a file instead (scripts, CI)
 //   ... --game vcs|lcs|stories          [lcs] the game (else launcher.ini's game=, or the disc's: --iso X of either game);
 //                                       [stories] stories: the GTA Stories tab (both cities; Liberty City underneath)
@@ -33,6 +39,7 @@
 // uses no CPU or GPU.
 #include "core/png.h"
 #include "model/disc_check.h"
+#include "model/mobile_flow.h"
 #include "model/system.h"
 #include "model/tasks.h"
 #include "platform/platform.h"
@@ -46,6 +53,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <string>
 #include <vector>
 
@@ -56,9 +64,14 @@ namespace
 {
     std::string argValue(const std::vector<std::string> &args, const char *name)
     {
-        for (size_t i = 0; i + 1 < args.size(); ++i)
-            if (args[i] == name)
+        const std::string eq = std::string(name) + "="; // [recomplauncher] --iso=X too (it passes optional files that way)
+        for (size_t i = 0; i < args.size(); ++i)
+        {
+            if (args[i] == name && i + 1 < args.size())
                 return args[i + 1];
+            if (args[i].rfind(eq, 0) == 0)
+                return args[i].substr(eq.size());
+        }
         return {};
     }
 
@@ -86,11 +99,87 @@ namespace
         return p.wait();
     }
 
+    // [android] --mobile-flow FILE: the Mobile page's state machine on a fixture (the tools' answers in a file: status, doctor, key,
+    // ios_*, disc, installed, chosen, pack_file; see App::loadMobileFixture), as one JSON line. No window, no tool, no App.
+    std::string jsonText(const std::string &s)
+    {
+        std::string out = "\"";
+        for (const unsigned char ch : s)
+        {
+            if (ch == '"' || ch == '\\')
+                out += std::string("\\") + char(ch);
+            else if (ch < 0x20)
+                out += ' ';
+            else
+                out += char(ch);
+        }
+        return out + "\"";
+    }
+
+    int mobileFlowCommand(const std::string &file)
+    {
+        std::ifstream in(pathFrom(file), std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        bool ok = false;
+        const Json j = Json::parse(text, &ok);
+        if (!in || !ok || !j.isObject())
+        {
+            std::fprintf(stderr, "error: cannot read the fixture %s\n", file.c_str());
+            return 1;
+        }
+        namespace mob = launcher::mobile;
+        static const char *dos[] = {"setup_tools", "choose_disc", "build_app", "prepare_pack", "find_phone", "install", "open_app"};
+        const mob::Flow f = mob::evaluate({j["status"], j["doctor"], j["key"], j["disc"].boolean(), j["installed"].boolean(), j["chosen"].str(),
+                                           j["pack_file"].str()});
+        const mob::Wizard w = mob::androidWizard(f, j["disc"].boolean());
+        auto steps = [](const mob::Wizard &wiz) {
+            std::string s = "[";
+            for (size_t i = 0; i < wiz.steps.size(); ++i)
+                s += std::string(i ? "," : "") + "{\"id\":" + jsonText(wiz.steps[i].id) + ",\"done\":" + (wiz.steps[i].done ? "true" : "false") +
+                     ",\"detail\":" + jsonText(wiz.steps[i].detail) + "}";
+            return s + "]";
+        };
+        std::string out = "{\"android\":{\"steps\":" + steps(w) + ",\"first\":" + std::to_string(w.first) + ",\"next\":\"" +
+                          dos[int(f.next)] + "\",\"label\":" + jsonText(f.label) + ",\"tools_ok\":" + (f.toolsOk ? "true" : "false") +
+                          ",\"tools_needed\":" + (f.toolsNeeded ? "true" : "false") + ",\"app_ok\":" + (f.appOk ? "true" : "false") +
+                          ",\"pack_ok\":" + (f.packOk ? "true" : "false") + ",\"mismatch\":" + (f.mismatch ? "true" : "false") +
+                          ",\"phone_ok\":" + (f.phoneOk ? "true" : "false") + ",\"ready\":" + std::to_string(f.ready) +
+                          ",\"installed\":" + (f.installed ? "true" : "false") + ",\"key_known\":" + (f.key.known ? "true" : "false") +
+                          ",\"key_present\":" + (f.key.present ? "true" : "false") + ",\"licences_pending\":" + std::to_string(f.licencesPending) +
+                          ",\"install_blocked\":" + jsonText(f.installBlocked) + ",\"install_fix\":\"" + dos[int(f.installFix)] + "\"}";
+        if (j.has("ios_devices") || j.has("ios_setup"))
+        {
+            std::vector<std::string> lines;
+            for (size_t i = 0; i < j["ios_lines"].size(); ++i)
+                lines.push_back(j["ios_lines"][i].str());
+            bool discVcs = false, discLcs = false; // "ios_discs": ["vcs", "lcs"]: the games whose disc is chosen for the one app
+            for (size_t i = 0; i < j["ios_discs"].size(); ++i)
+            {
+                discVcs = discVcs || j["ios_discs"][i].str() == "vcs";
+                discLcs = discLcs || j["ios_discs"][i].str() == "lcs";
+            }
+            const mob::IosFlow x = mob::iosEvaluate({!j["ios_missing"].boolean(), j["ios_setup"].isObject() ? j["ios_setup"] : Json::parse("{\"result\":\"ok\"}"),
+                                                     j["ios_devices"], lines, j["ios_chosen"].str(), discVcs, discLcs, j["ios_built"].boolean(),
+                                                     j["ios_installed"].boolean(), j["ios_disc_done"].boolean()});
+            const mob::Wizard xw = mob::iosWizard(x);
+            out += ",\"ios\":{\"steps\":" + steps(xw) + ",\"first\":" + std::to_string(xw.first) + ",\"usable\":" + std::to_string(x.usable) +
+                   ",\"device_ok\":" + (x.deviceOk ? "true" : "false") + ",\"disc_vcs\":" + (x.discVcs ? "true" : "false") + ",\"disc_lcs\":" + (x.discLcs ? "true" : "false") + ",\"free_account\":" + (x.freeAccount ? "true" : "false") + "}";
+        }
+        std::printf("%s}\n", out.c_str());
+        return 0;
+    }
+
     int commandLine(const std::vector<std::string> &args)
     {
+        if (hasArg(args, "--mobile-flow")) // [android]
+        {
+            if (const std::string out = argValue(args, "--out"); !out.empty())
+                redirectOutput(pathFrom(out));
+            return mobileFlowCommand(argValue(args, "--mobile-flow"));
+        }
         if (const std::string out = argValue(args, "--out"); !out.empty())
             redirectOutput(pathFrom(out));
-        else
+        else if (!hasArg(args, "--prepare")) // --prepare keeps the output of whoever started it (RecompLauncher's pipe)
             attachParentConsole();
         App app;
         std::string error;
@@ -131,6 +220,21 @@ namespace
             argv.insert(argv.end(), {"-I", pathText(app.root / "tools" / name)});
             return argv;
         };
+        // [recomplauncher] the setup step: tools/prepare.py with the disc / data arguments, output inherited, no window
+        if (hasArg(args, "--prepare"))
+        {
+            auto argv = tool("prepare.py");
+            for (size_t i = 0; i < args.size(); ++i)
+                for (const char *name : {"--lcs-iso", "--vcs-iso", "--data"})
+                {
+                    const std::string n = name;
+                    if (args[i] == n && i + 1 < args.size())
+                        argv.insert(argv.end(), {n, args[++i]});
+                    else if (args[i].rfind(n + "=", 0) == 0)
+                        argv.push_back(args[i]);
+                }
+            return runInConsole(argv, app.root);
+        }
         if (hasArg(args, "--check"))
         {
             auto argv = tool("doctor.py");
@@ -269,7 +373,7 @@ namespace
             std::printf("%s\n", failed ? "self-test FAILED" : "self-test ok");
             return failed ? 1 : 0;
         }
-        std::fprintf(stderr, "usage: GTAStoriesLauncher [--check | --build | --play | --self-test] [--iso PATH] [--out FILE]\n");
+        std::fprintf(stderr, "usage: GTAStoriesLauncher [--check | --build | --play | --prepare | --self-test] [--iso PATH] [--out FILE]\n");
         return 1;
     }
 
@@ -278,6 +382,7 @@ namespace
     struct Shots
     {
         std::string path, screen, demo, then, action, iso, pickBuildDir, theme, game;
+        std::string mobileFixture, fakeTask, fakeKind = "task_test"; // [android] --mobile-fixture FILE, --fake-task SCRIPT [--fake-kind K]
         double wait = 3.0, every = 0, at = 1.0, clock = 0, playFor = 20;
         int frames = 0;
         int width = 1100, height = 700;
@@ -444,6 +549,11 @@ namespace
                 app.selectGame(shots->game);
             if (!shots->iso.empty())
                 app.chooseDisc(pathFrom(shots->iso));
+            if (!shots->mobileFixture.empty() && !app.loadMobileFixture(pathFrom(shots->mobileFixture))) // [android]
+            {
+                std::fprintf(stderr, "error: cannot read the fixture %s\n", shots->mobileFixture.c_str());
+                return 1;
+            }
         }
         else if (!platform::init("GTA Stories Recompiled - Launcher", kWidth, kHeight, kMinWidth, kMinHeight, error))
         {
@@ -495,7 +605,7 @@ namespace
         float lastScale = platform::window.dpiScale;
         bool startedAction = false, switched = false;
         int shotIndex = 0, framesSaved = 0;
-        double lastShot = -1e9, framesFrom = 0, playSince = -1;
+        double lastShot = -1e9, framesFrom = 0, playSince = -1, mobileSince = -1;
         bool stopAsked = false;
         while (!screens::closing())
         {
@@ -506,6 +616,14 @@ namespace
                 {
                     startedAction = true; // as if the folder dialog had answered
                     app.startBuildDirCheck(pathFrom(shots->pickBuildDir));
+                }
+                // [android] --fake-task: a script runs as a task of the given kind over the Mobile page (as the page's own buttons start
+                // one), so the page can be seen coming back from a task that went well or badly (tools/launcher_mobile_page_check.py)
+                if (!shots->fakeTask.empty() && !startedAction && app.doctorDone && !app.doctorCached && !app.busy() && t > 0.5)
+                {
+                    startedAction = true;
+                    app.mobileReturn = true;
+                    app.startTaskTest(shots->fakeTask, shots->fakeKind);
                 }
                 if (shots->action == "build" && !startedAction && app.doctorDone && !app.doctorCached)
                 {
@@ -574,11 +692,15 @@ namespace
                         break;
                     continue;
                 }
+                if (screens::mobileOpen() && mobileSince < 0 && startedAction && !app.busy() && !app.task)
+                    mobileSince = now; // [android] the page is back: a second for its sheet to settle
                 const bool settled = app.doctorDone && !app.doctorRunning && now >= shots->wait && (shots->then.empty() || switched) &&
                                      !screens::gameSettingsLoading() && // the Game settings sheet's answer from the game
                                      !app.modsBusy() &&                  // the Mods sheet's list (mods.py list)
                                      !app.storiesVcsRunning;             // [stories] Vice City's answer for the GTA Stories tab
-                const bool actionDone = shots->action.empty() ? settled
+                const bool actionDone = !shots->fakeTask.empty() ? startedAction && !app.busy() && settled && now > shots->wait + 0.5 &&
+                                                                        (app.task || (mobileSince >= 0 && now - mobileSince > 1.0))
+                                        : shots->action.empty() ? settled
                                         : shots->action == "storiesplay" ? false
                                                                          : startedAction && !app.busy() && settled;
                 const bool periodic = shots->every > 0 && now - lastShot >= shots->every;
@@ -715,6 +837,10 @@ int launcherMain(const std::vector<std::string> &argsIn)
         shots.iso = argValue(args, "--iso");
         shots.pickBuildDir = argValue(args, "--pick-build-dir");
         shots.game = argValue(args, "--game");
+        shots.mobileFixture = argValue(args, "--mobile-fixture"); // [android]
+        shots.fakeTask = argValue(args, "--fake-task");
+        if (const std::string v = argValue(args, "--fake-kind"); !v.empty())
+            shots.fakeKind = v;
         if (const std::string v = argValue(args, "--wait"); !v.empty())
             shots.wait = std::atof(v.c_str());
         if (const std::string v = argValue(args, "--play-for"); !v.empty())

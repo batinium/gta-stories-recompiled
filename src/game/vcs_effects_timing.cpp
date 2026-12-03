@@ -35,7 +35,9 @@
 // 13. Rain streaks (CWeather::RenderRainStreaks FUN_003E52C8): each of the 35 free slots starts a streak on
 //    `(rand & 0xF00) == 0` (0x3E577C), rolled every frame; a streak then lives 4 s on the ms clock. At 144 fps the slots
 //    refill within ~0.1 s of each other, so all 35 fall past the camera together, then none for ~3 s: the rain pulsed
-//    and vanished (on the PS2 the 1-in-16 roll per 1/30 s spreads them out within ~20 s). The roll fails between ticks.
+//    and vanished. The roll fails between ticks. 13b: even at 30 fps (the PS2 too) all free slots start within ~0.5 s
+//    of each other when rain starts or comes back, and the waves take a minute or more to even out; at most one streak
+//    now starts per 60 ms of game time (issue 8).
 //
 // rand (FUN_00408058, Park-Miller: seed 0x48A5B8 x 16807 mod 2^31 - 1) is replaced by the same computation, which
 // does what is said above for the listed return addresses only.
@@ -243,6 +245,32 @@ namespace vcs
             double burstMs = 0.0;
         } g_lightLog;
 
+        // 13b. The rain's streaks start spaced out (issue 8): with every slot free at once - rain starting, or after a
+        // pause, a cutscene, cover, a load - the 1-in-16 rolls start all 35 within ~0.5 s, at 30 fps as at 144, and they
+        // fall and expire together: the rain comes and goes every ~4.5 s (1.5 s of little rain) and the waves even out only
+        // over a minute or more. The PS2 does the same. At most one streak now starts per kRainSpacingMs of game time,
+        // so a burst is laid out over the 4 s a streak lives; in steady rain (~8 starts a second) it hardly ever holds one
+        // back. VCS_RAIN_SPREAD=0: the PS2's bursts.
+        constexpr uint32_t kRainSpacingMs = 60;
+        uint32_t g_rainLastStart = 0;
+        bool rainSpread()
+        {
+            static const bool on = [] {
+                const char *v = std::getenv("VCS_RAIN_SPREAD");
+                return !(v && v[0] == '0');
+            }();
+            return on;
+        }
+        bool rainStartAllowed(uint32_t ms)
+        {
+            if (!rainSpread())
+                return true;
+            if (ms - g_rainLastStart < kRainSpacingMs) // unsigned: a clock that went back (a load) allows it
+                return false;
+            g_rainLastStart = ms;
+            return true;
+        }
+
         PS2_GUEST_CC void rand(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             (void)runtime;
@@ -264,7 +292,11 @@ namespace vcs
                                : ra == kRainSpawn                           ? RainRolls
                                                                             : DashRolls];
                 if (ra == kRainSpawn)
+                {
                     v = c.tick ? nextRand(rdram) : 0xF00;  // & 0xF00 != 0: no streak starts
+                    if ((v & 0xF00) == 0 && !rainStartAllowed(rd<uint32_t>(rdram, kGameClock)))
+                        v |= 0xF00;
+                }
                 else if (ra == kLightningStart)
                     v = c.tick ? nextRand(rdram) : 0xFFFF; // >= 200: no burst starts
                 else if (ra == kLightningEnd)

@@ -35,10 +35,15 @@ set(VCS_LAUNCHER_COMMON
     screens/overlays.cpp
     screens/gallery.cpp
     screens/android_pack.cpp
+    screens/mobile.cpp # [android]
+    screens/offline_page.cpp # [offline]
     model/tasks.cpp
     model/game_settings.cpp
     model/process.cpp
     model/disc_check.cpp
+    model/offline.cpp # [offline]
+    model/mobile_flow.cpp # [android] the Mobile page's flow
+    model/tasks_mobile.cpp # [android] its runners
     model/json.cpp
     "${VCS_ROOT}/src/disc/iso_image.cpp"
 )

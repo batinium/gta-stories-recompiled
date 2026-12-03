@@ -10,6 +10,7 @@
 
 #include "game/vcs_aim.h"
 #include "game/vcs_carcam.h"
+#include "game/vcs_foothold.h"
 #include "game/vcs_freecam.h"
 #include "game/vcs_frontend.h"
 #include "game/game_addrs.h" // [lcs]
@@ -73,6 +74,8 @@ namespace vcs::input
             int key1, key2;       // default keys
             int pad;              // default gamepad source (buttons only)
             bool driving = false; // only while the player drives; its keys then do nothing else
+            bool onPad = false;   // a driving control the Gamepad page binds too (pad.<id>; its button then does nothing
+                                  // else while driving)
         };
 
         using namespace platform;
@@ -106,9 +109,16 @@ namespace vcs::input
             // game), on the keys a PC driving game uses
             {"drive_accelerate", "Accelerate (Cross)", "Driving", Target::Button, kCross, 0, 0, KEY_W, 0, kPadNone, true},
             {"drive_brake", "Brake / reverse (Square)", "Driving", Target::Button, kSquare, 0, 0, KEY_S, 0, kPadNone, true},
-            {"drive_handbrake", "Handbrake (R1)", "Driving", Target::Button, kR1, 0, 0, KEY_SPACE, 0, kPadNone, true},
+            {"drive_handbrake", "Handbrake (R1)", "Driving", Target::Button, kR1, 0, 0, KEY_SPACE, 0, GAMEPAD_SOUTH, true, true},
             {"drive_lean_forward", "Lean forward / nose down", "Driving", Target::Stick, 0, 1, -1, KEY_KP_8, 0, kPadNone, true},
             {"drive_lean_back", "Lean back / nose up", "Driving", Target::Stick, 0, 1, 1, KEY_KP_5, 0, kPadNone, true},
+            // The gamepad's driving layout with Triggers as pedals (pad.pedals; the user's choice 2026-12-01): LT / RT
+            // brake and accelerate, so the driver's look left / right (L2 / R2 in a vehicle; with Circle the drive-by)
+            // go to LB / RB, and what the game has there (L1 the radio, R1 the handbrake) to A and X, which the pedals
+            // free. Without the pedals the PS2's own layout (these pad bindings do nothing)
+            {"drive_look_left", "Look left (L2)", "Driving", Target::Button, kL2, 0, 0, 0, 0, GAMEPAD_LEFT_SHOULDER, true, true},
+            {"drive_look_right", "Look right (R2)", "Driving", Target::Button, kR2, 0, 0, 0, 0, GAMEPAD_RIGHT_SHOULDER, true, true},
+            {"drive_radio", "Next radio station (L1)", "Driving", Target::Button, kL1, 0, 0, 0, 0, GAMEPAD_WEST, true, true},
         };
         constexpr size_t kControlCount = sizeof(kControls) / sizeof(kControls[0]);
 
@@ -230,7 +240,9 @@ namespace vcs::input
             {
                 m.keys[i][0] = settings::value(keyId(kControls[i], 0));
                 m.keys[i][1] = settings::value(keyId(kControls[i], 1));
-                m.pad[i] = kControls[i].target == Target::Button && !kControls[i].driving ? settings::value(padId(kControls[i])) : kPadNone;
+                m.pad[i] = kControls[i].target == Target::Button && (!kControls[i].driving || kControls[i].onPad)
+                               ? settings::value(padId(kControls[i]))
+                               : kPadNone;
             }
             m.mouseCamera = settings::value("mouse.camera") != 0;
             // 100%: a mouse moving 1,500 counts a second (a steady turn at 800 DPI) is a full stick; on foot 400 counts
@@ -240,6 +252,7 @@ namespace vcs::input
             m.carLook = m.mouseLook * settings::value("mouse.car_sensitivity") / 100.0f;
             m.mouseInvertY = settings::value("mouse.invert_y") != 0;
             m.freeAimMouse = settings::value("mouse.free_aim") != 0;
+            foothold::setEnabled(settings::value("mouse.foot_hold") != 0); // [lcs] VCS only: not installed in LCS
             m.freeAimPad = settings::value("pad.free_aim") != 0;
             m.mouseWheel = settings::value("mouse.wheel") != 0;
             platform::setRawMouseInput(settings::value("mouse.raw") != 0);
@@ -420,11 +433,23 @@ namespace vcs::input
                     padUsed = padButton(static_cast<GamepadButton>(b));
                 for (int a = 0; a < AXIS_COUNT && !padUsed; ++a)
                     padUsed = std::fabs(padAxis(static_cast<GamepadAxis>(a))) > 0.5f;
+                // In a vehicle with Triggers as pedals the gamepad has its driving layout: the triggers are the pedals
+                // (below), whatever they are bound to, and a button bound to a driving control (LB / RB look, A the
+                // handbrake, X the radio) does only that there, as the Driving keys do. Without the pedals: the PS2's.
+                const bool pedals = m.pedals && gameState().driving;
+                auto drivingSource = [&](int source) {
+                    for (size_t j = 0; j < kControlCount; ++j)
+                        if (kControls[j].driving && source != kPadNone && m.pad[j] == source)
+                            return true;
+                    return false;
+                };
                 for (size_t i = 0; i < kControlCount; ++i)
-                    if (kControls[i].target == Target::Button && padSource(m.pad[i], m.trigger))
+                    if (kControls[i].target == Target::Button && !(kControls[i].driving && !pedals) &&
+                        !(pedals && (m.pad[i] == kPadLT || m.pad[i] == kPadRT)) &&
+                        !(pedals && !kControls[i].driving && drivingSource(m.pad[i])) && padSource(m.pad[i], m.trigger))
                     {
                         buttons |= kControls[i].mask;
-                        padR1 = padR1 || kControls[i].mask == kR1;
+                        padR1 = padR1 || (kControls[i].mask == kR1 && !kControls[i].driving);
                         if (m.pressure && (m.pad[i] == kPadLT || m.pad[i] == kPadRT))
                         {
                             // [lcs] LT / RT's travel past the press point, 1..255 (the game's own deadzone is its business)
@@ -435,27 +460,26 @@ namespace vcs::input
                                     pressure[bit] = std::max<uint8_t>(pressure[bit], std::max<uint8_t>(v, 1));
                         }
                     }
-                // [lcs] Analog pedals: in a vehicle RT is the accelerator and LT the brake, pressure sensitive. Cross
-                // accelerates and Square brakes / reverses in the game (and it reads their pressure bytes: a half-down
-                // trigger is half throttle); L2 / R2 do nothing there, so the triggers stand in for them.
-                if (m.pressure && m.pedals && gameState().driving)
+                // Pedals: in a vehicle RT is the accelerator and LT the brake, whatever LT / RT are bound to. Cross
+                // accelerates and Square brakes / reverses in both games. With pressure (LCS: it reads the pressure bytes,
+                // a half-down trigger is half throttle) from a light touch; without (VCS, where pressure stays off) a full
+                // press once the trigger passes the press point. The driver's look left / right (L2 / R2 there) are the
+                // Driving section's Look left / right.
+                if (pedals)
                 {
-                    const struct { GamepadAxis axis; uint16_t button, trigger; int source; } pedals[] = {
-                        {AXIS_RIGHT_TRIGGER, kCross, kR2, kPadRT}, {AXIS_LEFT_TRIGGER, kSquare, kL2, kPadLT}};
-                    for (size_t i = 0; i < kControlCount; ++i)
-                        for (const auto &p : pedals)
-                            if (kControls[i].target == Target::Button && kControls[i].mask == p.trigger && m.pad[i] == p.source)
-                            {
-                                const float a = std::clamp(padAxis(p.axis), 0.0f, 1.0f);
-                                const bool held = (buttons & p.button) != 0; // the face button itself is down: full
-                                if (a > 0.04f)
-                                {
-                                    buttons = static_cast<uint16_t>((buttons & ~p.trigger) | p.button);
-                                    for (int bit = 0; bit < 16 && !held; ++bit)
-                                        if (p.button == (1u << bit))
-                                            pressure[bit] = std::max<uint8_t>(pressure[bit], static_cast<uint8_t>(std::max(1.0f, a * 255.0f)));
-                                }
-                            }
+                    const struct { GamepadAxis axis; uint16_t button; } kPedals[] = {{AXIS_RIGHT_TRIGGER, kCross},
+                                                                                     {AXIS_LEFT_TRIGGER, kSquare}};
+                    for (const auto &p : kPedals)
+                    {
+                        const float a = std::clamp(padAxis(p.axis), 0.0f, 1.0f);
+                        if (a <= (m.pressure ? 0.04f : m.trigger))
+                            continue;
+                        const bool held = (buttons & p.button) != 0; // the face button itself is down: full
+                        buttons |= p.button;
+                        for (int bit = 0; bit < 16 && !held && m.pressure; ++bit)
+                            if (p.button == (1u << bit))
+                                pressure[bit] = std::max<uint8_t>(pressure[bit], static_cast<uint8_t>(std::max(1.0f, a * 255.0f)));
+                    }
                 }
                 lx = padAxis(AXIS_LEFT_X);
                 ly = padAxis(AXIS_LEFT_Y);
@@ -682,6 +706,7 @@ namespace vcs::input
                     {
                         g_mouse.footTurn = true;
                         g_mouse.footTurned = clock;
+                        foothold::mouseTurned(); // the hold (test, mouse.foot_hold: game/vcs_foothold.h)
                     }
                     else if (clock - g_mouse.footTurned > kWallTailMs)
                         g_mouse.footTurn = false;
@@ -1026,6 +1051,21 @@ namespace vcs::input
                 s.onChange = onChange;
                 settings::add(s);
 
+                // issue #10 (game/vcs_foothold.h); on by default (the user, 2026-12-01)
+                s = {};
+                s.key = "mouse.foot_hold";
+                s.page = kKeys;
+                s.section = "Mouse";
+                s.label = "Hold the camera on foot";
+                s.help = "For a second after the mouse turns the camera on foot, the camera does not turn by itself (no "
+                         "swing behind you, no drag while you run sideways), so it stays where you put it. Off: the "
+                         "game's own camera, which turns after you. Vice City Stories only.";
+                s.type = Type::Toggle;
+                s.defaultValue = 1;
+                s.env = "VCS_FOOT_HOLD";
+                s.onChange = onChange;
+                settings::add(s);
+
                 s = {};
                 s.key = "mouse.wheel";
                 s.page = kKeys;
@@ -1187,14 +1227,17 @@ namespace vcs::input
         // ---- Gamepad ---------------------------------------------------------------------------------------------
         for (const Control &c : kControls)
         {
-            if (c.target != Target::Button || c.driving)
+            if (c.target != Target::Button || (c.driving && !c.onPad))
                 continue;
             s = {};
             s.key = padId(c);
             s.page = kPad;
-            s.section = "Buttons";
+            s.section = c.driving ? "Driving (with Triggers as pedals)" : "Buttons";
             s.label = c.label;
-            s.help = std::string("The gamepad button for the PS2's ") + c.label + ". Several PS2 buttons can share one.";
+            s.help = c.driving ? std::string("With Triggers as pedals, in a vehicle: the gamepad button for ") + c.label +
+                                     "; there it does nothing else. (Look left / right with Circle: the driver's "
+                                     "drive-by.) Without the pedals the PS2's layout applies and this does nothing."
+                               : std::string("The gamepad button for the PS2's ") + c.label + ". Several PS2 buttons can share one.";
             s.type = Type::Choice;
             s.choices = padChoices();
             s.defaultValue = c.pad;
@@ -1285,11 +1328,12 @@ namespace vcs::input
         s.page = kPad;
         s.section = "Sticks and triggers";
         s.label = "Triggers as pedals";
-        s.help = "In a vehicle RT presses Cross (accelerate) and LT Square (brake / reverse) with the trigger's pressure, "
-                 "instead of R2 / L2. Needs Analog trigger pressure. (LCS's vehicles are not throttle-proportional: measured "
-                 "the same distance from rest at 30% and 100%.)";
+        s.help = "In a vehicle RT accelerates (Cross) and LT brakes / reverses (Square), whatever they are bound to; on foot "
+                 "they stay L2 / R2. In a vehicle LB / RB then look left / right (the drive-by with Circle), A is the "
+                 "handbrake and X the next radio station (Driving, below). Off: the PS2's layout. With Analog trigger pressure (Liberty City Stories) the trigger's pressure "
+                 "goes along; otherwise past the Trigger press point is a full press.";
         s.type = Type::Toggle;
-        s.defaultValue = 0;
+        s.defaultValue = 1;
         s.onChange = onChange;
         settings::add(s);
 

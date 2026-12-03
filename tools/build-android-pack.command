@@ -6,7 +6,9 @@
 #
 # The twin of tools/build-android-pack.bat (the same steps, prompts and messages; docs/ANDROID.md "PC builder: Windows
 # vs macOS", checked by tools/preflight_check.py). Without a disc it asks for one (drag the .iso into the window). Runs
-# tools/android_pack.py, the same script as the launcher's "Prepare for Android" button: it checks the tools, offers to
+# tools/android_pack.py, the same script as the launcher's "Play on a phone" Mobile page (step 4, Game pack). The game
+# library holds code from your disc: for your own phone only. The app itself is built by you on that page (nothing built
+# is shared). It checks the tools, offers to
 # download the missing ones (it lists them with their sizes and asks y/N; tools/android.py setup), recompiles the game
 # from your disc, builds the library with the Android NDK and copies it to android-export/<game>/. The game is read
 # from the disc when not given.

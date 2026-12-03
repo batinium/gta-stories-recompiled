@@ -35,7 +35,9 @@ namespace screens
         Help,
         Folder,
         Mods, // [mods] the shown game's mods (tools/mods.py)
-        Android, // [android] Prepare for Android (android_pack.cpp)
+        Android, // [android] Prepare for Android (android_pack.cpp): the one-page sheet
+        Mobile,  // [android] the Mobile page: build the app and install it on a phone, step by step (mobile.cpp)
+        Manual, // [offline] Manual setup: the files the build downloads, for a blocked network (offline_page.cpp)
         Game, // the shown game's own settings (game_settings.cpp; the game's registry, its vcs.ini)
     };
 
@@ -178,7 +180,11 @@ namespace screens
     void drawDialogs(Rect window);
     void drawToasts(Rect window);
     void drawGallery(Rect r);
+    float drawManualSetup(App &app, Rect r); // [offline] the Manual setup sheet (offline_page.cpp)
     float drawAndroidPack(App &app, Rect r); // [android] the Prepare for Android sheet
+    float drawMobile(App &app, Rect r);      // [android] the Mobile sheet's content (mobile.cpp); returns its bottom
+    void mobileClosed();                     // [android] the Mobile sheet is not open: it opens at the first step not done again
+    void showManualPhone();                  // [android] the Manual setup sheet with the phone's tools unfolded (offline_page.cpp)
     void drawFolderBody(Rect r, float &y);   // the folder step's content, also the Folder sheet's
     float drawGameSettings(App &app, Rect r); // the Game settings sheet's content (game_settings.cpp); returns its bottom
     void showGameSettingsGroup(const std::string &name); // display, world, audio, controls, game (--screen sheet:game:world)

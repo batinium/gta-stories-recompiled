@@ -25,6 +25,21 @@
                                                  # [android] fetch what preflight finds missing (tools/toolchain_fetch.py:
                                                  # asks first, into ~/.vcs-toolchain; --dry-run: URLs and sizes only)
 
+The player's own app (docs/ANDROID.md "Build the app from the launcher"; nothing built is shared, you build and sign yours):
+    python3 tools/android.py apk [--debug-key]   # the runtime-only APK, signed with YOUR key (made for you if you ask:
+                                                 # keygen --auto), else with this machine's debug key: the file says so
+                                                 # (-debugsigned). build/android/out/GTAStoriesRecompiled-<version>[...].apk.
+                                                 # Stops if any game code is inside (the runtime-only guard)
+    python3 tools/android.py keygen --auto [--json]    # your key: random password in the OS keychain, outside every repo
+    python3 tools/android.py key-status [--json]       # is there a key, which certificate, is its password readable
+    python3 tools/android.py key-backup --to DIR [--with-password] [--json]
+    python3 tools/android.py doctor [--json]           # every tool, licence and phone with the command that fixes it
+    python3 tools/android.py licences [--json]         # the Android SDK licences still to accept (texts)
+    python3 tools/android.py accept-licences           # accept them (only after reading; never done silently)
+    python3 tools/android.py setup [--json] [--progress json] [--accept-licences]   # also: fetch the missing tools
+    python3 tools/phone.py install | status | devices | pair | connect     # the phone (tools/phone.py)
+    python3 tools/android_apk.py [--auto-key]          # the launcher's "Build the app" task: stages, @vcs events, result
+
 `setup` fetches whatever of the following is missing (not Python, and git only on Windows).
 Needs the Android SDK (ANDROID_HOME, else ~/Library/Android/sdk, ~/Android/Sdk, %LOCALAPPDATA%\\Android\\Sdk or the
 toolchain folder ~/.vcs-toolchain/android-sdk) with
@@ -38,6 +53,7 @@ Windows, macOS and Linux (x86-64 hosts, as the NDK; Apple Silicon through the ND
 import argparse
 import glob
 import gzip
+import json
 import os
 import re
 import shutil
@@ -47,8 +63,12 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANDROID = os.path.join(ROOT, "android")
 OUT = os.path.join(ROOT, "build", "android")
-PACKAGE = "com.batinium.gtastories"
-ACTIVITY = PACKAGE + "/.LauncherActivity"
+import app_ids  # noqa: E402  (the application id, the file names; checked against build.gradle by android_tools_check.py)
+import android_pins as pins  # noqa: E402
+
+PACKAGE = app_ids.ANDROID_APP_ID  # the application id (com.batinium.gtastories); the Java package is app_ids.JAVA_PACKAGE
+# the activity's class is in the Java package, not under the application id: `am start -n <id>/.X` would look in the wrong one
+ACTIVITY = PACKAGE + "/" + app_ids.JAVA_PACKAGE + "." + app_ids.LAUNCHER_ACTIVITY
 
 
 def fail(message):
@@ -57,7 +77,7 @@ def fail(message):
 
 
 def run(cmd, **kw):
-    print("[android] $ " + " ".join(cmd), flush=True)
+    print("[android] $ " + " ".join(cmd[:6]) + (" ..." if len(cmd) > 6 else ""), flush=True)
     r = subprocess.run(cmd, **kw)
     if r.returncode != 0:
         fail("failed (%d): %s" % (r.returncode, cmd[0]))
@@ -89,6 +109,8 @@ def sdk_dir():
 
 
 def adb():
+    if os.environ.get("VCS_ADB"):
+        return os.environ["VCS_ADB"]
     path = exe(os.path.join(sdk_dir(), "platform-tools", "adb"))
     return path if os.path.exists(path) else (shutil.which("adb") or fail("no adb (platform-tools)"))
 
@@ -103,10 +125,33 @@ def sdl_tag():
     return m.group(1)
 
 
+def saved_sdl_archive(tag):
+    """[offline] SDL3's source release saved by hand in the toolchain folder's downloads/ with the pinned SHA-256
+    (tools/toolchain_fetch.py SDL_SOURCE; docs/MANUAL_INSTALL.md "Phone tools by hand"), else None."""
+    import preflight
+    import toolchain_fetch as tf
+    if tag != tf.SDL_TAG:
+        return None
+    url, sha, _size = tf.SDL_SOURCE
+    path = os.path.join(preflight.toolchain_dir(preflight.Host()), "downloads", url.rsplit("/", 1)[-1])
+    return path if os.path.isfile(path) and tf.hash_file(path, sha) == sha else None
+
+
+def unpack_sdl(archive, dest):
+    import toolchain_fetch as tf
+    tf.unpack(archive, dest, strip_top=True)
+
+
 def fetch_sdl():
     tag = sdl_tag()
     dest = os.path.join(OUT, "SDL-" + tag)
     if not os.path.isdir(os.path.join(dest, "android-project")):
+        saved = saved_sdl_archive(tag)
+        if saved:
+            print("[android] SDL3 %s: using %s, saved by hand (SHA-256 checked, no download)" % (tag, saved))
+            os.makedirs(OUT, exist_ok=True)
+            unpack_sdl(saved, dest)
+            return dest
         os.makedirs(OUT, exist_ok=True)
         run(["git", "clone", "--quiet", "--depth", "1", "-b", tag, "https://github.com/libsdl-org/SDL.git", dest])
     return dest
@@ -126,16 +171,56 @@ def glslang():
 SIGN_VARS = ("VCS_SIGN_STORE", "VCS_SIGN_ALIAS", "VCS_SIGN_PASS")
 
 
+def signing_env(allow_debug=False):
+    """(env for Gradle, "own" | "debug"): the signing key. Yours, named by VCS_SIGN_* in the environment, else the key
+    `keygen --auto` made (kept outside every repository, its password in the system's credential store); with neither, the
+    debug key (allow_debug) or a plain-words stop. The password goes into Gradle's environment only, never a command line."""
+    import android_keys
+    if os.environ.get("VCS_SIGN_STORE"):
+        missing = [v for v in SIGN_VARS if not os.environ.get(v)]
+        if not os.path.isfile(os.environ["VCS_SIGN_STORE"]):
+            missing.append("VCS_SIGN_STORE: no file " + os.environ["VCS_SIGN_STORE"])
+        if missing:
+            fail("your signing key in the environment is incomplete: " + ", ".join(missing) + " (docs/ANDROID.md, Release signing)")
+        return {v: os.environ[v] for v in SIGN_VARS}, "own"
+    try:
+        return android_keys.credentials(), "own"
+    except android_keys.KeyError_ as e:
+        if allow_debug:
+            return {}, "debug"
+        fail(str(e))
+
+
 def check_signing():
-    """The release APK is signed with the user's own key, named by the environment (never kept in the repository);
-    android/app/build.gradle checks it too, this only says so before the long build."""
-    missing = [v for v in SIGN_VARS if not os.environ.get(v)]
-    store = os.environ.get("VCS_SIGN_STORE")
-    if store and not os.path.isfile(store):
-        missing.append("VCS_SIGN_STORE: no file " + store)
-    if missing:
-        fail("--release needs your signing key in the environment: " + ", ".join(missing) +
-             " (docs/ANDROID.md, Release signing; a debug build needs none)")
+    """--release without a key: say so before the long build."""
+    signing_env()
+
+
+RUNTIME_FORBIDDEN = ("libvcs_game.so", "lossless.dll", ".iso", "slus_", "/generated/")
+
+
+def check_runtime(apk):
+    """The runtime-only guard (AGENTS.md rules 1-2): the APK must hold no game code: no game library, no libstories_*.so,
+    no disc, and a libmain.so without recompiled functions (their FUN_00xxxxxx_0x names). Raises SystemExit if it does."""
+    import zipfile
+    problems = []
+    with zipfile.ZipFile(apk) as z:
+        names = z.namelist()
+        for n in names:
+            low = n.lower()
+            if any(low.endswith(f) or f in low for f in RUNTIME_FORBIDDEN) or re.search(r"lib/[^/]+/libstories_\w+\.so$", low):
+                problems.append("%s must not be in the app" % n)
+        libs = [n for n in names if n.startswith("lib/") and n.endswith("/libmain.so")]
+        if not libs:
+            problems.append("no libmain.so: is this the app?")
+        for n in libs:
+            data = z.read(n)
+            hits = len(re.findall(rb"FUN_00[0-9a-f]{6}_0x[0-9a-f]+", data))
+            if hits or b"GeneratedFunctionTableInitializer" in data or b"g_ps2RecompiledFunctionTable[" in data:
+                problems.append("%s holds recompiled game code (%d function names): a personal build" % (n, hits))
+    if problems:
+        fail("the app is not runtime-only, so it was not kept: " + "; ".join(problems))
+    print("[android] runtime-only check: no game code in %s" % os.path.basename(apk))
 
 
 PHONEBUILD = os.path.join(OUT, "phonebuild")  # android/app/build.gradle adds its jniLibs/ and assets/
@@ -230,9 +315,11 @@ def stage_phonebuild():
     print("[android] phone build files staged in " + PHONEBUILD)
 
 
-def build(release, personal=False, game="vcs", generated=None, stories=False):
+def build(release, personal=False, game="vcs", generated=None, stories=False, allow_debug_key=False):
+    key_env, signed = {}, "debug"
     if release:
-        check_signing()
+        key_env, signed = signing_env(allow_debug_key)
+        release = signed == "own"  # no key and --debug-key: the debug build, named -debugsigned
     if stories:  # [stories] both games' libstories_<game>.so packaged: a personal build of its own (build/android-stories)
         missing = [p for p in (stories_library(g) for g in GAMES) if not os.path.isfile(p)]
         if missing:
@@ -257,14 +344,34 @@ def build(release, personal=False, game="vcs", generated=None, stories=False):
     elif stories:
         props += ["-PvcsStoriesLibs=" + cmake_path(STORIES_LIBS), "-PvcsOutDir=" + cmake_path(STORIES_OUT)]
     stage_phonebuild()  # [phonebuild] the on-phone code pack build's tools and files (docs/PHONE_BUILD.md)
-    run([gradlew, "-p", ANDROID, task, "-PvcsSdlDir=" + sdl, "-PvcsGlslang=" + glslang()] + props + ["--console=plain"])
+    # your key goes to Gradle's environment only; another VCS_SIGN_* from this shell is not passed on by accident
+    env = {k: v for k, v in os.environ.items() if k not in SIGN_VARS}
+    env.update(key_env)
+    run([gradlew, "-p", ANDROID, task, "-PvcsSdlDir=" + sdl, "-PvcsGlslang=" + glslang()] + props + ["--console=plain"], env=env)
     print("[android] ok: " + apk_path(release, game, personal, stories))
     if personal or stories:
         print("[android] a PERSONAL build: this APK contains game code from your disc. Never share it.")
+        return None
+    return finish_runtime_apk(apk_path(release, game, personal, stories), "own" if release else "debug")
 
 
-NDK_VERSION = "28.2.13676358"
-CMAKE_VERSION = "3.31.5"
+def finish_runtime_apk(built, signed):
+    """The runtime-only guard, then the file under its own name: build/android/out/GTAStoriesRecompiled-<version>[-debugsigned].apk."""
+    check_runtime(built)
+    dst_dir = os.path.join(OUT, "out")
+    os.makedirs(dst_dir, exist_ok=True)
+    dst = os.path.join(dst_dir, app_ids.apk_file(app_ids.app_version(), signed))
+    shutil.copyfile(built, dst)
+    print("[android] APK: %s (%.1f MB, signed with %s)" % (dst, os.path.getsize(dst) / 1e6,
+                                                         "your key" if signed == "own" else "this machine's debug key"))
+    if signed == "debug":
+        print("[android] debug-signed: fine for your own phone. A later build signed with another key cannot update it "
+              "(python3 tools/android.py keygen --auto makes your key).")
+    return dst
+
+
+NDK_VERSION = pins.NDK_VERSION
+CMAKE_VERSION = pins.CMAKE_VERSION
 GENERATED = os.path.join(ROOT, "generated", "ee")
 GAMES = ("vcs", "lcs")  # [lcs] CMake VCS_GAME; src/disc/known_games.h
 RECOMPILE_HINT = {"vcs": "python3 tools/build.py --recompile <your iso>",
@@ -447,6 +554,11 @@ def install(release, game="vcs", personal=False):
         fail("no %s: build first" % apk)
     # --user 0: the phone's own user, never a work profile (Island / Shelter) that also takes installs
     run([adb(), "install", "-r", "--user", "0", apk])
+    if not personal:  # the runtime-only app: the player's own game library goes along when there is one (tools/phone.py)
+        import phone
+        lib = phone.pack_info(game)
+        if lib["present"]:
+            phone.push_library(phone.pick_device(), lib["path"], game)
 
 
 def set_env(pairs):
@@ -476,9 +588,74 @@ def start():
     log()
 
 
+def say(a, data, text):
+    print(json.dumps(data) if a.json else text)
+
+
+def admin_command(a):
+    """keygen --auto, key-status, key-backup, doctor, licences, accept-licences, setup --json, pins: scriptable, no questions."""
+    import android_keys
+    import mobile_progress
+
+    def stop(msg, code):
+        mobile_progress.die("android.py", msg, code)
+
+    try:
+        if a.command == "keygen":
+            if not a.auto:
+                stop("keygen needs --auto (a random password kept in your system's credential store: nobody has to type or remember it)", "usage")
+            st = android_keys.keygen_auto(a.keystore)
+            st["created_now"] = True
+            say(a, {k: st[k] for k in ("keystore", "alias", "fingerprint_sha256", "backup_hint", "password_store", "created_now")},
+                "Your key was made: %s\nalias %s, certificate SHA-256 %s\nits password is kept in: %s\n%s"
+                % (st["keystore"], st["alias"], st["fingerprint_sha256"], android_keys.password_hint(st["keystore"], st["alias"], st["password_store"]),
+                   st["backup_hint"]))
+        elif a.command == "key-status":
+            st = android_keys.status(a.keystore)
+            say(a, st, "%s: %s\ncertificate SHA-256 %s\npassword: %s" % (
+                st["keystore"], "present" if st["exists"] else "none yet (python3 tools/android.py keygen --auto)", st["fingerprint_sha256"] or "-",
+                "readable (%s)" % st["password_store"] if st["password_available"] else "not available"))
+            return 0 if st["exists"] and st["password_available"] else 1
+        elif a.command == "key-backup":
+            if not a.to:
+                stop("key-backup needs --to DIR (a USB stick or a cloud folder; never inside a repository)", "usage")
+            r = android_keys.backup(a.to, a.with_password)
+            say(a, r, "Copied to %s:\n  %s%s" % (r["backup_dir"], "\n  ".join(r["files"]),
+                                                  "" if r["password_exported"] else "\nThe password is not in the copy: see release-key-README.txt for where it is kept (--with-password to include it)."))
+        elif a.command == "doctor":
+            import android_doctor
+            r = android_doctor.report()
+            if a.json:
+                print(json.dumps(r))
+            else:
+                android_doctor.print_report(r)
+            return 0 if r["ok"] else 1
+        elif a.command == "licences":
+            import android_doctor
+            return android_doctor.main_licences(a.json, a.all_licences)
+        elif a.command == "accept-licences":
+            import android_doctor
+            ok = android_doctor.accept_licences(all_licences=a.all_licences)
+            say(a, {"accepted": ok}, "Android SDK licences accepted." if ok else "The licences could not be accepted.")
+            return 0 if ok else 1
+        elif a.command == "setup":
+            import android_doctor
+            return android_doctor.setup(a.accept_licences, a.dry_run, a.all_licences)
+        elif a.command == "pins":
+            print(json.dumps(pins.as_json(), indent=1))
+    except android_keys.KeyError_ as e:
+        stop(str(e), "key_error")
+    except Exception as e:  # android_env.InstallError
+        if type(e).__name__ == "InstallError":
+            stop(str(e), "install_failed")
+        raise
+    return 0
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("command", choices=["build", "build-game", "push-game", "install", "run", "all", "log", "env", "preflight", "setup"])
+    p.add_argument("command", choices=["build", "apk", "build-game", "push-game", "install", "run", "all", "log", "env", "preflight", "setup",
+                                       "keygen", "key-status", "key-backup", "doctor", "licences", "accept-licences", "pins"])
     p.add_argument("--release", action="store_true", help="the release APK, signed with your key (VCS_SIGN_STORE, VCS_SIGN_ALIAS, VCS_SIGN_PASS)")
     p.add_argument("--personal", action="store_true", help="build: the game inside the APK (a personal build, never shared)")
     p.add_argument("--stories", action="store_true",
@@ -487,13 +664,36 @@ def main():
     p.add_argument("--game", choices=GAMES, default="vcs",
                    help="[lcs] build-game / push-game / --personal: which game (default vcs; lcs = Liberty City Stories)")
     p.add_argument("--generated", help="the game's generated EE code (default generated/ee; generated-lcs/ee for lcs)")
+    p.add_argument("--debug-key", action="store_true",
+                   help="apk: with no key of yours, sign with this machine's debug key (the file is named -debugsigned)")
+    p.add_argument("--auto", action="store_true", help="keygen: no questions: a random password kept in the system's credential store")
+    p.add_argument("--keystore", help="keygen / key-status: the key file (default: your user's config folder, outside every repository)")
+    p.add_argument("--to", help="key-backup: the folder to copy the key into (never inside a repository)")
+    p.add_argument("--with-password", action="store_true", help="key-backup: also write the password (a private file next to the copy)")
+    p.add_argument("--json", action="store_true", help="keygen, key-status, key-backup, doctor, licences, setup: machine-readable output")
+    p.add_argument("--progress", choices=("text", "json"), default="text", help="json: `@vcs` progress events (the launcher)")
+    p.add_argument("--accept-licences", "--accept-licenses", dest="accept_licences", action="store_true",
+                   help="setup: you have read and accept the Android SDK licences (only the ones our packages need)")
+    p.add_argument("--all-licences", "--all-licenses", dest="all_licences", action="store_true",
+                   help="licences / accept-licences / setup: every licence the SDK knows, not only those our packages need")
     p.add_argument("pairs", nargs="*", help="env: NAME=value switches for files/env.txt (none: show it; clear: delete it)")
     import toolchain_fetch  # [android] setup: fetch the missing tools into the toolchain folder
     toolchain_fetch.add_arguments(p)
     a = p.parse_args()
+    if a.progress == "json":
+        os.environ["VCS_PROGRESS"] = "json"
+    if a.accept_licences:
+        a.accept_android_licenses = True
     toolchain_fetch.apply_env()  # [android] a fetched toolchain (JDK, glslang, MinGit) is used without any setting
+    if a.command in ("keygen", "key-status", "key-backup", "doctor", "licences", "accept-licences", "pins") or \
+            (a.command == "setup" and (a.json or a.progress == "json")):
+        sys.exit(admin_command(a) or 0)
     if a.command == "setup":
-        sys.exit(toolchain_fetch.run_from_args(a))
+        root = ROOT
+        sys.exit(toolchain_fetch.setup(root=root, apk=True, adb=True, yes=a.yes, accept_licenses=a.accept_android_licenses, dry_run=a.dry_run))
+    if a.command == "apk":
+        a.command, a.release = "build", True
+        a.debug_key_ok = True
     if a.command in ("preflight", "build", "all", "build-game"):
         # [android] everything missing, in one message, before the long steps (tools/preflight.py); the JDK only
         # matters to the APK
@@ -507,7 +707,7 @@ def main():
                 NDK_VERSION, CMAKE_VERSION, ", JDK" if apk else ""))
             return
     if a.command in ("build", "all"):
-        build(a.release, a.personal, a.game, a.generated, a.stories)
+        build(a.release, a.personal, a.game, a.generated, a.stories, getattr(a, "debug_key_ok", False) or a.debug_key)
     if a.command == "build-game":
         if a.stories:
             build_game_stories(a.game, a.generated)

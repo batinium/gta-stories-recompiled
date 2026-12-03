@@ -26,7 +26,8 @@
 //    the molotov's / grenade's bursts (ra 0x164148 / 0x164344) only on fresh steps, `frame & 1` (coronas, light) on the
 //    PS2 frames' parity until the next call of its caller 0x2A2618 (0x152898) starts.
 // 11. Rain streaks (CWeather::RenderRainStreaks 0x326680, 0.89): each free slot starts a streak on `(rand & 0xF00) == 0`
-//    (ra 0x326B28) every frame: the roll fails between ticks.
+//    (ra 0x326B28) every frame: the roll fails between ticks. 11b: at most one starts per 60 ms of game time, so the
+//    streaks no longer all start (and vanish) together when rain starts or comes back (issue 8; VCS's 13b).
 // Not in LCS: VCS's HUD bar flash (FUN_002AF6E0) and banknote spray (FUN_0032FD78) have no twin.
 // rand (0x34FCE0, Park-Miller, seed 0x3D9178) is chained after lcs_population's hook; the listed return addresses get
 // the same computation here. VCS_EFFECTS_TIMING=0 / Reduce Post Processing Effects leave all of it per frame;
@@ -248,6 +249,25 @@ namespace lcs::effects_timing
             }
         }
 
+        // 11b. The rain's streaks start spaced out (issue 8; VCS's 13b, the same code): all free slots start within
+        // ~0.5 s when rain starts or comes back (the PS2 too), so the rain came and went every ~4.5 s for a minute or
+        // more. At most one streak starts per kRainSpacingMs of game time. VCS_RAIN_SPREAD=0: the PS2's bursts.
+        constexpr uint32_t kRainSpacingMs = 60;
+        uint32_t g_rainLastStart = 0;
+        bool rainStartAllowed(uint32_t ms)
+        {
+            static const bool on = [] {
+                const char *v = std::getenv("VCS_RAIN_SPREAD");
+                return !(v && v[0] == '0');
+            }();
+            if (!on)
+                return true;
+            if (ms - g_rainLastStart < kRainSpacingMs) // unsigned: a clock that went back (a load) allows it
+                return false;
+            g_rainLastStart = ms;
+            return true;
+        }
+
         PS2_GUEST_CC void rand(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
         {
             const uint32_t ra = GPR_U32(ctx, 31);
@@ -266,7 +286,11 @@ namespace lcs::effects_timing
                                                                         : DashRolls];
             int32_t v;
             if (ra == kRainSpawn)
+            {
                 v = c.tick ? nextRand(rdram) : 0xF00; // & 0xF00 != 0: no streak starts
+                if ((v & 0xF00) == 0 && !rainStartAllowed(rd<uint32_t>(rdram, kGameClock)))
+                    v |= 0xF00;
+            }
             else if (ra == kLightningStart)
                 v = c.tick ? nextRand(rdram) : 0xFFFF; // >= 200: no burst starts
             else if (ra == kLightningEnd)

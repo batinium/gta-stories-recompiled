@@ -42,6 +42,11 @@ final class CrashReport {
         return new File(dir(c), "game.prev.log");
     }
 
+    /** n = 2..5: the runs before game.prev.log (src/android/android_log.cpp keeps five) */
+    static File olderLog(Context c, int n) {
+        return new File(dir(c), "game.prev" + n + ".log");
+    }
+
     /** The game's process (VCSActivity.onCreate): a Java exception there goes into game.log, then on as before */
     static void installInGameProcess(Context context) {
         Context app = context.getApplicationContext();
@@ -101,6 +106,7 @@ final class CrashReport {
                 .append("\n");
         r.append(deviceLines(c));
         r.append(GpuDriver.reportLines(c)); // [gpu-driver] the custom driver, if one is selected
+        r.append(Troubleshoot.reportLine(c)); // [troubleshoot] the switches the player turned on
         r.append(CompatMode.reportLines(c)).append('\n'); // [compat] the choice and the env.txt lines the game read
         r.append("==== recent process exits (Android's own record of how the game's process ended) ====\n").append(exits[0])
                 .append('\n');
@@ -112,6 +118,13 @@ final class CrashReport {
         }
         section(r, "game.log (last run)", gameLog(c), 1024 * 1024);
         section(r, "game.prev.log (the run before)", previousLog(c), 256 * 1024);
+        for (int n = 2; n <= 5; n++) { // [diag] the runs before that: their key lines only (heartbeats, slow stretches, power ...)
+            File f = olderLog(c, n);
+            if (!f.isFile())
+                continue;
+            r.append("==== game.prev").append(n).append(".log (").append(n - 1).append(" runs before the last; key lines only) ====\n")
+                    .append(ReportLog.keyLines(tail(f, 1024 * 1024))).append('\n');
+        }
         r.append("==== logcat (this app's own lines) ====\n");
         r.append(logcat(512 * 1024));
         return r.toString();
@@ -172,7 +185,7 @@ final class CrashReport {
                 + " | last exit " + (lastExit != null ? lastExit : cleanWord(log))
                 + " | thermal peak " + (peak != null ? peak : "unknown")
                 + " | fps avg " + (fps >= 0 ? String.format(Locale.ROOT, "%.1f", fps) : "n/a") + " (last run, " + ReportLog.stalls(log)
-                + " stall(s)) | gpu lost " + ReportLog.deviceLost(log) + " | refused pipelines " + ReportLog.refusedPipelines(log);
+                + " stall(s), " + ReportLog.slowEpisodes(log) + " slow stretch(es)) | gpu lost " + ReportLog.deviceLost(log) + " | refused pipelines " + ReportLog.refusedPipelines(log);
     }
 
     private static String cleanWord(String log) {

@@ -1,5 +1,7 @@
 #include "iso_image.h"
 
+#include <atomic>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -142,6 +144,15 @@ namespace vcs
             close();
             return false;
         }
+        // [ios] a file still being copied is mapped at the size it has now: the game would run on and fail every read
+        // past it (sound, streaming, movies) with no hint why. The volume's own sector count says what it should be.
+        if (const uint64_t volume = uint64_t(le32(pvd + 80)) * kSectorSize; volume > m_size)
+        {
+            m_error = "the image is incomplete (" + std::to_string(m_size / kSectorSize) + " of " +
+                      std::to_string(volume / kSectorSize) + " sectors): is the copy still running?";
+            close();
+            return false;
+        }
         const uint8_t *root = pvd + 156;
         if (!indexDirectory(le32(root + 2), le32(root + 10), "", 0))
         {
@@ -245,6 +256,10 @@ namespace vcs
     {
         if (!m_data || offset >= m_size)
         {
+            static std::atomic<int> reported{0}; // [ios] why a read failed (the first few only)
+            if (reported.fetch_add(1) < 3)
+                std::fprintf(stderr, "[iso] read failed: this=%p data=%p size=%llu offset=%llu count=%zu\n", (const void *)this,
+                             (const void *)m_data, (unsigned long long)m_size, (unsigned long long)offset, byteCount);
             std::memset(dst, 0, byteCount);
             return false;
         }

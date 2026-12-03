@@ -164,6 +164,12 @@ final class VcsIni {
         return ini;
     }
 
+    /** [android] A game switch the file may hold that the launcher does not list (a 0 / 1 key such as pad.pedals): the file's, else def */
+    boolean flag(String key, boolean def) {
+        String t = found.get(key);
+        return t == null ? def : atoi(t) != 0;
+    }
+
     /** The value the game will start with: the file's when it is valid, else the default (as settings.cpp load()) */
     int value(Setting s) {
         String t = found.get(s.key);

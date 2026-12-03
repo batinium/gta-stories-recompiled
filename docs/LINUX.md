@@ -50,9 +50,9 @@ build (FetchContent), so no Vulkan SDK is needed.
 
 ## The launcher
 
-Players get it as an AppImage with every release (`GTA-Stories-Recompiled-<v>-x86_64.AppImage`, glibc 2.35+: Ubuntu 22.04,
-Debian 12 and newer; docs/LAUNCHER.md "The Linux release"); it puts the release's files in
-`~/.local/share/GTAStoriesRecomp/install` and builds the game there. On Debian / Ubuntu releases whose clang is older than 19
+Players build it: unpack the release's `-source.zip` and run `./start.sh`, which builds `GTAStoriesLauncher` and opens it
+(docs/MANUAL_INSTALL.md). Releases carry no AppImage any more (decision 2026-12-01: no built programs; an AppImage install
+that still exists is legacy and `tools/update.py` tells it how to move to a source install). On Debian / Ubuntu releases whose clang is older than 19
 the package step adds LLVM's repository (apt.llvm.org) first (`tools/linux_packages.py`).
 
 `python3 tools/build.py --launcher` builds `GTAStoriesLauncher` (repository root): the same launcher as on Windows - setup,

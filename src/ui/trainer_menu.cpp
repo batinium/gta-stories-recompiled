@@ -17,7 +17,7 @@
 
 #include "imgui.h"
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(VCS_IOS) // [ios] the overlay's buttons too
 #include "android/touch_controls.h"
 #endif
 
@@ -696,7 +696,7 @@ namespace ui
         g_camChordWasDown = camChord;
         if (!settingsMenuOpen() && (pressedKey(settings::value("controls.freecam_key")) || camChordPressed))
             tr::setToggle(tr::FreeCamera, !tr::toggle(tr::FreeCamera));
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(VCS_IOS)
         // [android] the on-screen controls' trainer button ([stories] the game in front's only)
         const bool touchToggle = !platform::windowHidden() && vcs_android::takeTrainerToggle();
 #else

@@ -19,7 +19,9 @@ The published APK never contains game code or data, and neither does the reposit
 
 1. **The APK** is the runtime shell: SDL's Java activity, the launcher, the PS2Recomp runtime and our code
    (`libmain.so`), built without `generated/` (`python3 tools/android.py build --release`; a release machine needs no
-   disc at all). Safe to share; it is the file attached to a release, signed with the release key ("Release signing").
+   disc at all). It holds no game code. Since 2026-12-03 a release may carry it as an **optional, runtime-only APK signed with the
+   maintainer's release key** (`GTA-Stories-Recompiled-<v>-android.apk`, attached by hand: "Releases and updates" below); a player
+   may instead build and sign their own (`python3 tools/android.py apk`, "Build the app from the launcher (tools contract)" below).
 2. **The game library** (`libvcs_game.so`: the generated C++ from the player's own SLUS_215.90 and its compiled VU1
    code, built with the NDK) is built by the player on their PC with two commands, `python3 tools/recompile.py <iso>`
    then `python3 tools/android.py build-game`, copied to the phone and imported in the launcher (*Disc > Import game
@@ -36,6 +38,12 @@ Later, perhaps: the whole build on the phone (clang + lld shipped as `lib*.so`, 
 Not for Google Play: its policy forbids loading executable code from outside the APK. Sideload only.
 
 ## Building
+
+**The PC launcher from source (2026-11-25):** `start-windows.bat` / `./start.sh` at the repository root build the
+launcher with `tools/build.py --launcher` and start it, so players need no prebuilt launcher exe. They run
+`tools/doctor.py` first, offer Python / git through winget (Windows) or the Command Line Tools (macOS), and warn when
+the clone's path is over 60 characters (Windows' 260 limit). Same idea as the SA port's scripts; the launcher itself is
+not shared with SA (the two have diverged, about 100 files differ).
 
 **The player's game library** (Windows, macOS or Linux; the README's Player's guide has the details):
 
@@ -57,7 +65,7 @@ recompile only when its inputs changed: `tools/recompile.py --check`) when an ap
 
 ```
 python3 tools/android.py build            # the APK (runtime only, debug key): SDL's Java sources (the release src/platform pins), Gradle, the NDK
-python3 tools/android.py build --release  # the same, signed with the release key ("Release signing"): the published APK
+python3 tools/android.py build --release  # the same, signed with your key ("Release signing")
 python3 tools/android.py install          # adb install --user 0 (the phone's own user, never a work profile)
 python3 tools/android.py run              # start it and follow the log (adb logcat -s vcs SDL ...)
 python3 tools/android.py all
@@ -166,10 +174,102 @@ user's own tools first) and sets JAVA_HOME to its JDK when no JDK 17 is found ot
 | SHA-256 check, resume, atomic unpack | shared code, tested with a fake server | the same |
 | Path-length check (260) | yes, before any long step; the toolchain folder must stay under 80 characters | not needed (no limit) |
 | Launcher "Prepare for Android" text | the same text, plus the long-path warning | the same text (launcher not rebuilt) |
-| Launcher runs the fetch itself | not yet (reports `android_tools` + the setup command) | not yet |
+| Launcher runs the fetch itself | the tools side is done (2026-12-01): `python3 tools/android.py setup --json --progress json [--accept-licences]` fetches without any question and stops with `licences_pending` until the flag; the launcher button is the other agent's work. Windows: untested | the same; fetch logic tested with fakes (`tools/android_tools_check.py`, `tools/preflight_check.py`) |
+| adb (platform-tools), NDK, CMake from a hand-saved archive | unpacked from `<toolchain>/downloads`, SHA-1 checked (Google publishes no SHA-256): **untested** | tested with fakes only; the real archives were not downloaded here |
 
 Linux (x86-64) takes the same paths as macOS (Temurin / glslang tar.gz, the linux command-line tools); arm64 Linux has
 no NDK host build, so setup says so.
+
+### Build the app from the launcher (tools contract)
+
+**Building your own is always possible** (decision 2026-12-01; since 2026-12-03 the release's runtime-only APK is the other
+route, below): a player builds the app on their own PC, signs it with a key made for them, and installs it on their own
+phone; Play Protect then has no other developer's signature to distrust. No exe and no iPhone app is ever published. The launcher's "Build the app" page (another agent codes it) only calls the
+tools below and reads their output; this section is its contract. Tested headlessly by `tools/android_tools_check.py`
+against `tests/mobile_flow/*.json`.
+
+Names: the **application id** is `com.batinium.gtastories` (`tools/app_ids.py`, read back from `android/app/build.gradle`
+by the check); the **Java package** (`namespace`, the sources, the manifest's `.LauncherActivity`) stays
+`io.github.batinium.vcsrecomp`. `tools/android.py` already used the application id; the one mismatch it had was `run`
+starting `com.batinium.gtastories/.LauncherActivity`, which would look for the class under the application id: it now
+starts `com.batinium.gtastories/io.github.batinium.vcsrecomp.LauncherActivity`.
+
+| Command (run from the repository) | What it does | Exit |
+|---|---|---|
+| `python3 tools/android.py doctor --json` | every tool and package, the phones | 0 all there, 1 something missing |
+| `python3 tools/android.py licences --json` | the Android SDK licences our packages need and that are not accepted yet, with their text | 0 accepted, 1 pending |
+| `python3 tools/android.py accept-licences` | writes only those licences' hashes into `<sdk>/licenses/`; **only after the player read them** | 0 |
+| `python3 tools/android.py setup --json --progress json [--accept-licences] [--dry-run]` | fetches what is missing into `~/.vcs-toolchain` (JDK 17, command-line tools, NDK, CMake, platform-tools/adb, glslang, MinGit on Windows). Without `--accept-licences` it stops at `licences_pending` before installing an SDK package | 0 done, 1 error event |
+| `python3 tools/android.py keygen --auto --json` | makes YOUR key: random password in the OS keychain / `secret-tool` / Windows DPAPI / a 0600 file, outside every repository (refuses a path inside one; `VCS_KEY_HOME` moves it) | 0, 1 `key_error` |
+| `python3 tools/android.py key-status --json` | is there a key, which certificate, is its password readable | 0 present and readable, 1 otherwise |
+| `python3 tools/android.py key-backup --to DIR [--with-password] --json` | copies the key and a note (where the password is) to DIR; refuses a folder inside a repository | 0, 1 `key_error` |
+| `python3 tools/android_apk.py [--auto-key]` | **the task**: preflight, key, build, the runtime-only check; `@vcs` events; result below | 0, 1 error event |
+| `python3 tools/android.py apk [--debug-key]` | the build alone (what the task runs) | 0, 1 |
+| `python3 tools/phone.py status --json` / `devices --json` / `selected --json` | tools, the app and the game libraries built here, the phones | 0 |
+| `python3 tools/phone.py install [--serial S] [--apk-only \| --pack-only] [--game vcs\|lcs] [--apk FILE] [--dry-run]` | `adb install -r --user 0` the app, then the player's game library (if they have one) to the phone's Download folder as `libvcs_game-<game>.so.gz`; the app's *Disc > Import game library* picks it there | 0, 1 error event |
+| `python3 tools/phone.py select --id ID [--name N] \| --clear`, `open`, `log`, `copy-to DIR` | remember a phone, start the app, follow the log, or copy the app + library to a folder (the fallback without a cable) | 0 |
+| `python3 tools/phone.py pair HOST:PORT CODE`, `connect HOST:PORT` | wireless debugging (Android 11+), no cable | 0, 1 error event |
+
+`VCS_ADB=<path>` replaces adb (tests). `android_apk.py` takes `--progress json` (= `VCS_PROGRESS=json`); for `phone.py` the option goes before the subcommand (`phone.py --progress json install ...`). `open` starts the app with `am start --user 0` (some phones' `monkey` rejects `--user`). A scratch build next to your installed app: `VCS_APP_ID_SUFFIX=.scratch` (its own id; the file in `out/` keeps the plain name, delete it afterwards). Everything else the tools read is in the environment of that process; the key's
+password only ever goes into Gradle's environment (`VCS_SIGN_STORE` / `VCS_SIGN_ALIAS` / `VCS_SIGN_PASS`, the variables
+`android/app/build.gradle` already reads), never a command line.
+
+**Signing.** With your key (`VCS_SIGN_*` in the environment, else the key `keygen --auto` made) the app is a `release`
+build and its file is `build/android/out/GTAStoriesRecompiled-<version>.apk`. Without any key, `apk` / `android_apk.py`
+fall back to this machine's debug key and the file is named `GTAStoriesRecompiled-<version>-debugsigned.apk`: fine for
+the player's own phone, but a later build signed with another key cannot update it (the phone says
+`INSTALL_FAILED_UPDATE_INCOMPATIBLE`; uninstalling deletes the saves). A lost key means the same, so `key-backup` exists.
+`apk` only ever builds the runtime: the runtime-only check (`check_runtime` in `tools/android.py`, also run by `build`) opens the finished APK and
+**stops the build, keeping no output file**, if it holds `libvcs_game.so`, a `libstories_<game>.so`, a disc image,
+`SLUS_*`, or `FUN_00xxxxxx_0x...` recompiled function names in `libmain.so` (AGENTS.md rules 1-2). The personal and
+`--stories` builds are never copied to `out/`.
+
+**Events** (`--progress json` or `VCS_PROGRESS=json`; one JSON object per line, prefix `@vcs `, as `tools/toolchain.py`):
+`{"stage": id, "title": text}`, `{"progress": n, "total": n, "eta": s|null, "note": text}`, `{"error": code, "message":
+text, ...}`, `{"result": ..., ...}`. The task's stages: `preflight`, `setup` (terminal only), `key`, `build`, `done`. The
+key stage may send `{"key": "created", "keystore": path, "fingerprint_sha256": text}`. The result:
+
+```json
+{"result": "ok", "file": "/path/GTAStoriesRecompiled-0.3.3-1.apk", "folder": "/path/build/android/out", "size": 98765432,
+ "sha256": "<64 hex>", "signed": "own", "version": "0.3.3-1", "app_id": "com.batinium.gtastories"}
+```
+
+(`signed` is `own` or `debug`; fixture `tests/mobile_flow/android-apk-result.json`.)
+
+**Error codes** (the `error` field; the launcher shows `message`, which already says what to do):
+`android_tools` (tools missing: the message starts with the setup command), `path_too_long`, `key_error`, `build_failed`,
+`licences_pending` (extra field `licences`: ids), `licences_failed`, `install_failed`, `usage`; phone.py:
+`no_device`, `many_devices`, `device_unauthorized`, `device_offline`, `device_no_permissions`, `device_unsupported` (the
+phone's verdict says why), `no_apk`, `no_pack`, `no_app`, `no_adb`, `no_space`, `push_incomplete`, `adb_failed` (the
+message is adb's error in plain words, e.g. `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: "signed with another key ... uninstall
+it first").
+
+**JSON shapes** (fixtures in `tests/mobile_flow/`, keys checked against the live tools):
+
+- `key-status --json` (`android-key-status.json`): `{keystore, exists, alias, password_store: keychain | secret-service |
+  dpapi | file | "", password_available, fingerprint_sha256, created, inside_repository, backup_hint}`.
+  `keygen --auto --json`: `{keystore, alias, fingerprint_sha256, backup_hint, password_store, created_now}`.
+  `key-backup --json`: `{backup_dir, files: [...], password_exported}`.
+- `doctor --json` (`android-doctor.json`): `{ok, min_sdk, target_sdk, items: [{id, name, ok, detail, fix: null | {command,
+  download_mb, needs_licence}, optional?}], missing: [ids], download_mb, licences: {known, accepted, pending: [{id, title,
+  length}], reason?}, phones: [device], sdk, os, fix_all}`. Item ids: `jdk`, `sdk`, `sdk:<package>`, `licences`, `gradle`,
+  `glslang`, `git`, `sh_make` (optional), `release_key` (optional). `fix_all` is the one command that fixes everything
+  (`... setup --accept-licences` when a licence is involved: show the licences first).
+- `licences --json`: `{known, accepted, pending: [{id, title, length, text}], reason?}`.
+- `phone.py status --json` (`phone-status.json`): `{sdk, sdkmanager, ndk, cmake, java: {ok, path, version}, glslang, adb,
+  apk: {path, present, size?, time?, signed?: own | debug}, pack: {vcs: {...}, lcs: {...}} (each `{path, present, game, size?,
+  time?}`), missing: [jdk|sdk|ndk|cmake|adb|glslang], out, devices: [device]}`.
+- a device (`phone-devices.json`, `phone.py devices --json`): `{serial, kind: physical | wireless | emulator, state: device |
+  unauthorized | offline | ..., state_reason, model, android, sdk, abi, vulkan, gpu, verdict: {ok, text}}`. `verdict.ok`
+  is false below Android 13 (API 33), for a non-arm64 phone, and below Vulkan 1.3; the app's own device check still has
+  the last word.
+
+**Offline.** Every download these tools make (JDK, command-line tools, platform-tools/adb, NDK + CMake, glslang, SDL3
+source, the libraries in `deps/`) is in `tools/offline_kit.py`'s `phone` / `libs` groups, with link, hash, folder and a
+found / missing status (docs/OFFLINE_SETUP.md, docs/MANUAL_INSTALL.md "Phone tools by hand"). A file saved by hand in
+`~/.vcs-toolchain/downloads` with the pinned hash is used with no network. Google publishes only a SHA-1 for the SDK
+archives (NDK, CMake, platform-tools): that is the hash the kit checks for them, the others are SHA-256. The licences are
+still the player's to accept.
 
 - **Libraries**: `libmain.so` (SDL3, the runtime, our code) and `libsmoke.so`, from the repository's own
   `CMakeLists.txt` (the NDK's toolchain; `VCS_BUILD_TOOLS` is off: the recompiler is a host tool), and
@@ -205,6 +305,10 @@ no NDK host build, so setup says so.
   way to the title screen, frame rate / heat during DM.PSS (93 s).
 
 ### Release signing
+
+Players use `python3 tools/android.py keygen --auto` and `apk` instead ("Build the app from the launcher (tools contract)"
+below): a key made for them, kept in their credential store, and no manual `VCS_SIGN_*`. What follows is the same signing
+by hand (the variables `build.gradle` reads), still how a developer signs a build for their own devices.
 
 `python3 tools/android.py build --release` (and `install --release`, `all --release`) makes
 `build/android/gradle/outputs/apk/release/app-release.apk`, signed with **your own key**, named by the environment.
@@ -245,7 +349,21 @@ python3 tools/android.py build --release
 
 ## Releases and updates
 
-Releases are published on the fork, **github.com/batinium/gta-stories-recompiled**, and the launcher updates itself
+**Since 2026-12-03** a release may carry one optional file, the runtime-only APK signed with the maintainer's own release key
+(`~/.config/gta-stories-recompiled/release.jks`, password in the macOS Keychain: tools/android_keys.py; never in the
+repository), named `GTA-Stories-Recompiled-<v>-android.apk` with a `.sha256`, attached **by hand** (rule 5; CI never builds
+or signs it; `tools/update.py` and the PC launcher never download it). The maintainer builds it with
+`python3 tools/android.py build --release` (or `internal/publish.py artifacts`), which refuses an APK holding game code, and
+`tools/prepublish_check.py --apk`. A personal build is never shared. Players who build their own app (Mobile page) update by
+building from the new source and installing over it with the same key (docs/PLAYERS_GUIDE.md "Updating").
+
+**For phones to be offered an update** the in-app updater needs a release tagged `android-vX.Y.Z-N` (see "Versions" below), with
+the APK, and `sha256:` / `game-abi:` lines in its notes. A plain `v0.3.3` release is not seen by it, and a `v0.3.3` tag has no
+build number to compare, so the maintainer makes a second release by hand, `android-v<VERSION>-<BUILD_NUMBER>` (same commit,
+same APK, not "latest"): docs/RELEASING.md "What the update checks read". The record below is how the APK releases and the
+in-app updater work; the step list under "Making a release" uses the file name `GTA-Stories-Recompiled-<v>-android.apk`.
+
+Releases were published on the fork, **github.com/batinium/gta-stories-recompiled**, and the launcher updated itself
 from them (About > *Check for updates*).
 
 **Versions**: `X.Y.Z-N`. `X.Y.Z` is the upstream version the build is based on (`VERSION`), `N` our build on it
@@ -267,7 +385,7 @@ updater ignores them.
    line once installed) shows `versionName` `X.Y.Z-N`.
 4. `shasum -a 256 app-release.apk`.
 5. Tag `android-vX.Y.Z-N` on that commit, push the tag, and create the GitHub release from it with the APK attached
-   (name it `vcs-recomp-android-X.Y.Z-N.apk`; the updater takes the release's first `.apk` asset). The release notes
+   (name it `GTA-Stories-Recompiled-X.Y.Z-android.apk`, the same file as the `vX.Y.Z` release's; the updater takes the release's first `.apk` asset). The release notes
    start with a few lines for players (the launcher shows the first three, *What's new* up to fourteen) and carry
    these two lines, each on a line of its own:
 
@@ -835,6 +953,35 @@ Players report crashes without a PC or adb (0.3.1, after a "crashes on boot" rep
     (`wchan` is `-` where the kernel hides it, common for apps). It re-arms on the next frame and on every foreground
     change. It reads and prints only: it never kills or alters the game. `VCS_WATCHDOG=0` in `files/env.txt` turns it off
     (the heartbeat stays). A slow first load also trips it once (`frames so far 0`: "still starting?").
+  - *Slow-stretch diagnostics (2026-11-22, AYANEO Pocket FIT report: the game dropped to ~2 FPS after a mission load, and the
+    report had no evidence: the watchdog needs no frame at all for 8 s, a crawl of 2 frames a second never trips it)*.
+    Same thread, all read-only, no new permission:
+    - `[slow] episode N begins: X fps presented, Y fps game over the last 3 s (...)` when the host or the game's own
+      frame rate is under 10 for 3 s with the app in front, then a thread dump (`[slow]   tid ... wchan=`, again after
+      ~10 s: the same wait twice is a stuck thread), then every 2 s (every 10 s after a minute) `[slow] +N s: ...`,
+      `[slow-threads]` and `[slow-hw]`; `[slow] episode N over after S s` when it is back over 20. The summary line
+      of the report counts them ("N slow stretch(es)").
+    - `[hb+] game_fps=... cooling=0|1 headroom=... refresh=... Hz` after each `[hb]`: the game's own rate (the host can
+      present 60 a second of a game that runs at 2), whether the heat step-down holds the cap, the thermal headroom,
+      the panel's refresh.
+    - `[hb-threads] 10.0 s: GameThread 85%(runq 12%)R GsStage 40%S ...`: every thread that used a core, busiest first:
+      CPU as % of one core (`/proc/self/task/*/schedstat`), `runq` = % of the time runnable but not running (a slow or
+      throttled core), state letter. Reading it: all threads low at 2 fps = a wait (fence, disc, lock; see the dump's
+      `wchan`); one at ~100% = that stage is the bottleneck; high `runq` = the scheduler starves it.
+    - `[hb-hw] cpu MHz cur/max: ...; gpu MHz ... busy ...%; temp C cpu-0-0=.. gpu-0=.. skin=..; io read X MB/s (storage Y
+      MB/s, N calls)`: the clocks and the caps the system set, the GPU clock (kgsl, usually not readable by an app: the
+      first line says what was not), the temperature zones an app may read (against a firmware that says `severe` at 31
+      deg C), and the disc: bytes asked of the `.iso` (`rchar`) against bytes the storage delivered (`read_bytes`) from
+      `/proc/self/io`. A load that waits on storage shows a game thread in `D` with low MB/s.
+    - The runtime's own `[render-worker]` line every 5 s (items, frames, waits on fences and on the frame bound, the GS
+      stage's drains) is switched on by default here (`PS2X_RENDER_THREAD_LOG=1` set before the worker starts; `=0` in
+      env.txt turns it off). No runtime change.
+    - *Five runs kept* (`android_log.cpp`: `game.log`, `game.prev.log` ... `game.prev5.log`): restarting the game a few
+      times after a slow run no longer overwrites it. The report carries the last run and the one before in full and
+      the older ones as key lines only (`ReportLog.keyLines`: heartbeats, slow stretches, power, render worker,
+      watchdog, GPU, exit).
+    - Not done yet: the GS stage's ring depth, the per-frame GPU time without the overlay, and the disc's read latency
+      (a runtime hook would be needed: a `PS2RECOMP_PATCHES.md` row).
   - *Report additions* (`CrashReport.java`, `ReportLog.java`): the summary line, thermal / battery / free memory / free
     storage at report time, **recent process exits** (`ActivityManager.getHistoricalProcessExitReasons`, Android 11+,
     the `:game` process: time, reason such as CRASH_NATIVE / ANR / LOW_MEMORY / SIGNALED / EXCESSIVE_RESOURCE_USAGE /
@@ -861,6 +1008,11 @@ Players report crashes without a PC or adb (0.3.1, after a "crashes on boot" rep
 An on-screen PS2 pad, `TouchControls.java` (a plain `View` that `VCSActivity` lays over SDL's surface, once `libmain.so`
 is loaded), with the native side in `src/android/touch_controls.cpp` (JNI, built into `vcs_platform` on Android so the
 smoke test and the game both have it).
+
+- **[ios] Shared with iOS** (docs/IOS.md "Touch controls"): `touch_controls.{h,cpp}` stay here, in `namespace vcs_android`, but
+  everything except the JNI entry points (now behind `#if defined(__ANDROID__)`) is portable and is also built for iOS,
+  where the UIKit overlay `src/ios/ios_touch.mm` sets the same virtual pad. The JNI functions now call plain setters
+  (`setTouchPad`, `addTouchLook`, `requestMenuToggle`, ...) with the same bodies as before; the Android behaviour is the same.
 
 - **Layout** (after the earlier port's, in its units of 1/135 inch, anchored to the sides and bottom, centred in the 4:3
   picture's black bars as far as they fit): the left stick high and the D-pad low on the left with L3 between; Triangle /
@@ -1010,10 +1162,13 @@ Beside the pad above, set in the side panel's Controls tab (SharedPreferences `t
   `platform::gamepadRumble` was last asked for, after Gamepad > Vibration; `Rumble.nativeLevel`) 30 times a second and
   drives the phone's vibrator (`VibratorManager`, amplitude from the stronger motor, a 500 ms one-shot renewed while it
   lasts) while no real gamepad is connected (SDL rumbles that one). Off while the panel pauses the game.
-- **Layouts by context** (`context_layouts`, on): in a vehicle (`vcs::trainer::inVehicle`, `nativeGameState`) Cross and
-  Square become tall **Gas** and **Brake** pedals under Triangle / Circle; on foot the usual diamond. Changed when no finger
-  is down.
-- **Accelerator lock** (`cruise_button`, on): a LOCK hexagon beside Triangle in a vehicle: Gas held until Brake or a
+- **Layouts by context** (`context_layouts`, on): in a vehicle (`vcs::trainer::inVehicle`, `nativeGameState`) the diamond
+  keeps its shape (2026-12-03: the tall Gas / Brake pedals are gone; they were Cross / Square, which Triggers as pedals
+  (`pad.pedals`, on by default, read from vcs.ini at each layout) turns into the handbrake / radio, so Gas did nothing) and
+  the LOCK button appears below it. With the pedals on, `send()` turns the on-screen ✕ / □ into R2 / L2 (the touch pad's
+  RT / LT, which the game takes as the pedals) in a vehicle, outside menus; off, they stay Cross / Square. Not yet checked
+  on the phone with a real drive. The saved names `GAS` / `BRAKE` are no longer used. Changed when no finger is down.
+- **Accelerator lock** (`cruise_button`, on): a LOCK button below the diamond in a vehicle: Gas (✕) held until Brake (□) or a
   second tap; let go in a menu or a cutscene (`nativeLookWanted` off) and on leaving the vehicle.
 - **Sprint toggle** (`sprint_toggle`, off): on foot a tap on Cross holds it (sprint) until the next tap; let go as the
   lock is.
@@ -2130,7 +2285,8 @@ generation (above). To take:
       (above); to check on the phone
 - [x] Load the imported game library (the runtime / game split, the interface stamp): "Runtime / game split"
 - [x] Build the code pack on the phone (no PC), experimental: *Disc > Build code pack on this phone*, both games,
-      Termux's clang downloaded on first use; proven in the app on the emulator, unchecked on a phone
+      Termux's clang downloaded on first use (a package Termux has updated since the pins: its current version, #19);
+      proven in the app on the emulator, unchecked on a phone
       ([PHONE_BUILD.md](PHONE_BUILD.md))
 - [x] A second game, Liberty City Stories: one APK, the library names its game ("Games"); reached gameplay on the phone
 - [x] LCS on Android: a code pack (library) per game in the app and the launcher's game switch, Mods per game, LCS's

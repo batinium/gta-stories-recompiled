@@ -9,6 +9,7 @@
 #include <shellapi.h>
 
 #include <cstdio>
+#include <cstring>
 #include <fcntl.h>
 #include <io.h>
 
@@ -96,6 +97,35 @@ namespace launcher
     void openUrl(const std::string &url)
     {
         ShellExecuteW(nullptr, L"open", widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }
+
+    bool copyText(const std::string &utf8)
+    {
+        const std::wstring wide = widen(utf8);
+        const size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
+        HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+        if (!mem)
+            return false;
+        if (void *p = GlobalLock(mem))
+        {
+            std::memcpy(p, wide.c_str(), bytes);
+            GlobalUnlock(mem);
+        }
+        else
+        {
+            GlobalFree(mem);
+            return false;
+        }
+        bool ok = false;
+        if (OpenClipboard(nullptr))
+        {
+            EmptyClipboard();
+            ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr; // the clipboard owns the memory after a success
+            CloseClipboard();
+        }
+        if (!ok)
+            GlobalFree(mem);
+        return ok;
     }
 
     void openFile(const std::filesystem::path &file)

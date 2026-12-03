@@ -533,6 +533,8 @@ def data_dir(game, override=None):
         return override
     if os.environ.get("VCS_DATA_DIR"):
         return os.environ["VCS_DATA_DIR"]
+    if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder holds each game's folder (VCS, LCS)
+        return os.path.join(os.environ["RECOMPLAUNCHER_DATA"], game.upper())
     if sys.platform == "win32":
         base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
     elif sys.platform == "darwin":

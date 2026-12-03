@@ -1,6 +1,6 @@
 # Launcher and releases
 
-`GTAStoriesLauncher.exe` (Linux: `GTAStoriesLauncher`), shipped in every Windows release, takes a player from "extracted the zip" to "playing" without a
+`GTAStoriesLauncher.exe` (Linux: `GTAStoriesLauncher`), **built on the player's PC** by `start-windows.bat` from the release's `-source.zip` (no prebuilt exe, AppImage or DMG is shipped: decision 2026-12-01, below; macOS and Linux players run `./start.sh`, which builds theirs), takes a player from "extracted the zip" to "playing" without a
 terminal: it finds and checks the disc, installs what the build needs, recompiles and builds the game with a progress
 bar, and starts it. It is a front end over the Python tools in `tools/` - every button runs a script people can also
 run by hand - so the launcher and the README's manual install are one pipeline.
@@ -8,7 +8,7 @@ run by hand - so the launcher and the README's manual install are one pipeline.
 Status (2026-11-01): rebuilt as a native app of its own - its own window, Direct3D 11 renderer, DirectWrite text and
 animated UI, after uppies - with a rethought flow (Setup, Home, Task); before, SDL3 + Dear ImGui (2026-10-30, checked
 end to end from a release zip in a fresh folder, below). Windows and Linux (2026-11-01: X11 and Wayland, Vulkan,
-FreeType - "Linux" below; released as an AppImage with each Windows release since 2026-11-03, "The Linux release").
+FreeType - "Linux" below; an AppImage was released with each Windows release from 2026-11-03 to 2026-12-01, now legacy, "The Linux release").
 Decisions:
 DECISIONS.md 2026-10-30 "A launcher for releases", 2026-11-01 "The launcher draws itself", "The launcher on Linux".
 
@@ -19,7 +19,34 @@ the `.iso` in under the right name, a terminal, `python tools/build.py --recompi
 step loses players, and the README's *Problems* table is mostly those steps going wrong. Distribution is source-only
 (DECISIONS.md 2026-10-21): the player's PC compiles the game, so the launcher is also a build front end.
 
-## A release
+## The release files (decisions 2026-12-01 and 2026-12-03)
+
+Antivirus flags the unsigned prebuilt exe and the project files no vendor forms, so Windows players get **no prebuilt
+program** (the one built file a release may carry is the optional Android APK, below):
+
+| File | What | Who |
+|---|---|---|
+| `...-source.zip` | the source only, `"platform": "source"`; `tools/release.py --platform source` | every PC player: Windows runs `start-windows.bat`, macOS / Linux `./start.sh`, which build their own launcher; and updates of every source install (it is what `tools/update.py` downloads) |
+
+The Windows bundle `...-windows-source.zip` (source + `python/` + `deps/`, `"platform": "windows-source"`) is **no longer a
+release file** (decision 2026-12-03: it inflated the download to about 100 MB). `tools/release.py --platform windows-source`
+still makes one for someone who wants a self-contained folder; old bundle folders keep updating from the `-source.zip`. On
+Windows, `start-windows.bat` in a plain source folder offers Python 3.12 and git through winget and fetches the libraries
+with git; **that path has never been tested on Windows** (the only Windows test used the bundle with Python and git hidden
+from PATH). Blocked networks: [MANUAL_INSTALL.md](MANUAL_INSTALL.md), `tools/offline_kit.py`.
+
+There is no AppImage, no DMG and no iPhone app: macOS and Linux players run `./start.sh` from the `-source.zip`, and iPhone
+players build their own app from the launcher's "Play on a phone" Mobile page (below). **Android:** a release may carry one
+optional second file, `GTA-Stories-Recompiled-<v>-android.apk` (+ `.sha256`): runtime only, no game code, signed with the
+maintainer's key (decision 2026-12-03), attached by hand and installed by hand; **the launcher and `tools/update.py` never
+download it**, and `tools/release.py` does not make it (RELEASING.md). Android players may also build their own app from the
+Mobile page. The old `-x86_64.AppImage`, `-macos-arm64.dmg` and `-windows.zip` are legacy: no longer released, and
+`tools/release.py` no longer makes them. Details and the per-release checklist: [RELEASING.md](RELEASING.md).
+
+## A release (LEGACY, no longer released: the prebuilt Windows zip)
+
+*Legacy: this describes the `-windows.zip` that releases carried until 2026-12-01; it is kept as a record of what the
+bundle held (the source bundle has the same folder layout minus the exe).*
 
 `python tools/release.py` (CI on a `v*` tag: `.github/workflows/launcher.yml`) writes
 `build/dist/GTA-Stories-Recompiled-<version>-windows.zip` (82 MB) and its `.sha256`. One folder inside:
@@ -63,11 +90,15 @@ are harmless in a fresh folder; `update.py` writes files with today's date, so a
 Extracting a newer zip by hand over a built folder would not (the sources older than the build): use the launcher's
 update or a new folder.
 
-## The Linux release (2026-11-03)
+## The Linux release (2026-11-03; LEGACY, no longer released)
 
-`python3 tools/release.py --platform linux` (CI's `linux` job on a `v*` tag, on Ubuntu 22.04) writes
-`build/dist/GTA-Stories-Recompiled-<version>-x86_64.AppImage` (36 MB) and its `.sha256`; CI's `publish` job puts it on the same
-GitHub release as the Windows zip, and only when both were made (DECISIONS.md 2026-11-03).
+*Legacy: releases carry no AppImage since 2026-12-01 (Linux players run `./start.sh` from the `-source.zip`; an old
+AppImage install is told how to move to one, docs/MANUAL_INSTALL.md). What follows is how the AppImage worked, and how
+the install folder of an old install is laid out.*
+
+`python3 tools/release.py --platform linux` (CI's `linux` job on a `v*` tag, on Ubuntu 22.04) wrote
+`build/dist/GTA-Stories-Recompiled-<version>-x86_64.AppImage` (36 MB) and its `.sha256`, which CI put on the same
+GitHub release as the Windows zip (DECISIONS.md 2026-11-03).
 
 | In the AppImage | |
 |---|---|
@@ -81,9 +112,9 @@ GitHub release as the Windows zip, and only when both were made (DECISIONS.md 20
   the game's files in place") before anything else; the command-line forms wait for it. Files whose bytes are the same
   are left alone (their dates too), so an update rebuilds only what changed. From then on everything runs in that
   folder, as in a release folder on Windows: doctor, build, `build/`, `generated/`.
-- **Updates** (`update.py check` finds the `-x86_64.AppImage` asset; `apply` downloads it, checks the SHA-256 and the
-  AppImage magic, and renames it over `$APPIMAGE`): the Restart button starts the new image, as on Windows ("Restart
-  after an update" below), then "Update the build".
+- **Updates (legacy, not offered any more)**: `update.py` used to find the `-x86_64.AppImage` asset, check its SHA-256
+  and the AppImage magic and rename it over `$APPIMAGE`. Now an AppImage install is told how to move to a source
+  install and nothing is downloaded; source installs update from the `-source.zip` ("Updating a source install" below).
 - **The shortcut** points at the AppImage file, not where it happens to be mounted.
 - **Made with** appimagetool 1.9.1 and the static type 2 runtime 20251108 (no libfuse2 needed), downloaded once into
   `build/dist/cache` and checked against pinned SHA-256s. Without FUSE, `--appimage-extract-and-run` (CI does that).
@@ -388,13 +419,13 @@ What each step and sheet holds:
   shortcut.
 - **Restart after an update** (2026-11-04): the update's done card offers **Restart** (Enter; the primary button) and
   *Later*. Restart starts the new launcher - `GTAStoriesLauncher.exe` in the release folder (this one now runs as
-  `GTAStoriesLauncher.exe.old`), or `$APPIMAGE` on Linux (the new image renamed over the file) - detached, its output to
+  `GTAStoriesLauncher.exe.old`), or (legacy, AppImage installs only) `$APPIMAGE` on Linux (the new image renamed over the file) - detached, its output to
   `build/run/launcher_restart.log`, with `--after-update <old pid>`, and closes this one. The new launcher waits for that
   process to end (at most 15 s) before anything else, so its start removes `GTAStoriesLauncher.exe.old` and an AppImage's old
   mount is gone; then it is the new version's window (an AppImage puts the new files in place first). After *Later*,
   Home's Updates card reads "Restart to finish" and Settings shows the installed version with the same Restart button.
   `update.py apply` marks a real update with `restart: true` in its result; "already the newest" has none and gets OK.
-  Checked on Linux (2026-11-04) end to end: a 0.2.0 AppImage updated to a local 0.2.1 one through Settings, Restart,
+  Checked on Linux (2026-11-04, legacy: AppImages are no longer released) end to end: a 0.2.0 AppImage updated to a local 0.2.1 one through Settings, Restart,
   the old process ended at once, the new one opened as 0.2.1 with its files installed. That test found the old mount
   *staying*: the AppImage runtime unmounts once every holder of its keep-alive pipe has closed it, and the new launcher
   had inherited that pipe (fd 3, not close-on-exec) through our fork. The game and anything `openUrl` starts inherited
@@ -496,7 +527,7 @@ repository root, ~1 MB stripped, 27 s from scratch on the dev laptop.
   `build.py --install-deps` (pkexec: the desktop's password prompt); *Install in a terminal* opens one with the same
   command where there is no polkit agent; on Debian / Ubuntu releases without clang 19+ (22.04, Debian 12) the
   package step adds apt.llvm.org first (`tools/linux_packages.py`, the only thing that runs as root). Copying a DVD is
-  hidden (`rip_disc.py` is Windows only); update checks show in an AppImage, not in a clone.
+  hidden (`rip_disc.py` is Windows only); update checks show in a source install made from a release's `-source.zip`, not in a git clone (and in an old AppImage).
 
 ### macOS (2026-11-12)
 
@@ -524,7 +555,8 @@ repository root, ~1 MB stripped, 27 s from scratch on the dev laptop.
 - **Build tools step**: Apple's Command Line Tools - "Install the Command Line Tools" runs `build.py --install-deps`
   (`xcode-select --install`: macOS' own installer), then Check again. They are checked before `python3` is probed:
   without them `/usr/bin/python3` is a stub that opens that installer.
-- **A release** (`python3 tools/release.py --platform macos`): `GTA-Stories-Recompiled-<v>-macos-arm64.dmg`, a disk image that
+- **A release (LEGACY, no longer released: decision 2026-12-01; macOS players run `./start.sh` from the `-source.zip`, and a DMG
+  install is told how to move to one; this is how the DMG worked)** (`python3 tools/release.py --platform macos`, removed): `GTA-Stories-Recompiled-<v>-macos-arm64.dmg`, a disk image that
   opens as one Finder window - `GTAStoriesLauncher.app` on the left, a link to Applications on the right, large icons, no
   toolbar - to drag the one onto the other (DECISIONS.md 2026-11-14). `tools/dmg.py` makes it: the layout is the
   image's `.DS_Store`, written by its own standard-library writer (no `dmgbuild`); the volume carries the launcher's
@@ -538,7 +570,7 @@ repository root, ~1 MB stripped, 27 s from scratch on the dev laptop.
   2026-11-14). Update (`update.py apply`) downloads the new image, mounts it out of Finder's sight, copies the app out
   with `ditto` and puts it where the old one is (`VCS_APP_BUNDLE`, which the launcher passes to its tools); an app
   macOS runs from a quarantined download in place (App Translocation) is refused with "move it to Applications". The first start of an unsigned download needs
-  System Settings > Privacy & Security > Open Anyway. CI: the `macos` job (macos-15), which `publish` waits for.
+  System Settings > Privacy & Security > Open Anyway. CI's `macos` job (macos-15) now only builds and self-tests; it makes no DMG.
 
 ## How it fits together
 
@@ -588,10 +620,10 @@ recompiler, the runtime headers it compiles in, the translate / sync scripts; `r
 | `python tools/setup_vs.py status / install [--dry-run]` | Visual Studio Build Tools 2022 + clang: nothing there - Microsoft's bootstrapper (aka.ms, Authenticode-checked: valid and Microsoft's, or it isn't run) with the C++ workload, recommended parts and the clang components; a Visual Studio without clang / CMake - its installer's `modify --add` (the components only: the workload's ID differs between products); clang too old - `update`. Elevated via ShellExecuteEx `runas`; 1223 = declined, 3010 = restart needed |
 | `python tools/backup.py create / list / restore NAME [--force]` | the card zipped with a manifest of every entry's creation / modification time; restore backs up the current card first, recreates in creation order and puts the times back (SetFileTime); refused while vcs.exe runs |
 | `python tools/report.py [OUT]` | build logs, the newest four game logs (crash reports included), state files, doctor's JSON, Windows / CPU / GPU names; never the disc, generated code or the card |
-| `python tools/update.py check / apply [--zip F]` | GitHub's latest release vs RELEASE.json; apply replaces the release's files, removes the ones the new release dropped, keeps build/ and generated/ and anything added; files in use (the launcher, the running Python) are renamed `*.old` and removed next time, a file held open is tried again for a few seconds; a file it still can't write is skipped and named, `VERSION` / `RELEASE.json` stay the old ones and it fails with `update_incomplete` (the launcher offers the update again; issue 66); checks the `.sha256`; its result says `restart: true` when it put a new release in place (the launcher's Restart button) |
+| `python tools/update.py check / apply [--zip F]` | GitHub's latest release vs RELEASE.json; apply replaces the release's files, removes the ones the new release dropped, keeps build/ and generated/ and anything added; files in use (the launcher, the running Python) are renamed `*.old` and removed next time, a file held open is tried again for a few seconds; a file it still can't write is skipped and named, `VERSION` / `RELEASE.json` stay the old ones and it fails with `update_incomplete` (the launcher offers the update again; issue 66); checks the `.sha256`; in a source install, when no release carries a `-source.zip` yet it says "nothing to update" and exits 0 (not an error); its result says `restart: true` when it put a new release in place (the launcher's Restart button) |
 | `python tools/rip_disc.py list / rip E: OUT.iso` | a disc's sectors (the size its ISO 9660 volume gives) to an .iso, retries, then the check |
 | `python tools/deps.py list / fetch [DIR] / check [DIR]` | the FetchContent pins read from the CMake files (one list); nlohmann/json from its release archive (0.2 MB instead of a 188 MB clone) |
-| `python tools/release.py [--ref vX / --worktree] [--version X] [--launcher EXE]` | the release zip |
+| `python tools/release.py [--platform windows-source\|source\|windows\|linux\|macos] [--ref vX / --worktree] [--version X] [--launcher EXE]` | the release file of that kind (`source`: the release file for every PC system; `windows-source`: a self-contained Windows folder, not a release file since 2026-12-03; no launcher program in either) |
 | `python tools/vcs_disc.py check ISO [--json] [--any]` | the disc check, for scripts (`--any`: either known game, `KNOWN_GAMES`; the result's `game` names it) |
 | `python tools/backup.py --game lcs list` | [lcs] the same backups for Liberty City Stories' card (`GTAStoriesRecomp\LCS`); `list` also gives the save slots on the card (`saves`) |
 
@@ -612,6 +644,95 @@ doctor's run left the clock);
 before. Screenshots run on a fixed 60 Hz clock, so the same arguments give the same picture. `--hidden --quit-after S`
 runs the real window and frame loop without showing it and prints the frames drawn and the CPU used (the idle cost);
 `--stats` (or Ctrl+Shift+F11) overlays frame times.
+
+## The Mobile page: "Play on a phone" (2026-12-01) [android]
+
+Home's **Play on a phone** (the old "Prepare for Android" button) opens the Mobile sheet: a guided walk that builds the Android
+app on this computer and installs it on a phone over a cable; on a Mac a second walk does the same for an iPhone / iPad.
+Adapted from the sibling repo gta-sa-ps2-recomp (same author, GPL-3.0: `launcher/screens/mobile.cpp`, `model/mobile_flow.*`,
+its runners and `tools/launcher_mobile_page_check.py`), with this launcher's widgets (the sheet is 760 wide; the buttons sit
+under each step's first sentence, so the action is never below the fold).
+
+- **Android steps**: 1 Your computer (JDK, SDK, NDK, CMake, adb; the licence panel has *I accept: install* / *Read the licence* /
+  *Not now* and nothing is ever accepted for the person; **Manual setup** is a button here), 2 Your disc (the shown game's disc
+  check: Vice City or Liberty City Stories), 3 The app (*Build the app*, or *Use an APK I already have*: a file picker; the
+  text says why you may want to build your own: an app someone else signed is what antivirus and Play
+  Protect flag; the release's own runtime-only APK, signed by the maintainer, is the other route), 4 Game pack (the existing `android_pack` task, `tools/android_pack.py`; the old one-page sheet is still
+  reachable from this step and as `--screen sheet:android`), 5 Your phone (developer options, USB debugging, the Allow prompt;
+  the device list with the tool's verdict, a chooser for several), 6 Key and install (the signing key is made for the player
+  automatically at the install with an explanation and a *Back up the key* button: an update needs the same key; the install
+  is asked once; **Copy to a folder** is the no-cable fallback; `phone.py install` puts the app on the main user, `adb install
+  --user 0`), 7 Ready (*Open the app on the phone*, *Phone log*).
+- **iPhone / iPad steps** (macOS only; `tools/ios.py`, docs/IOS.md): ONE app holds both games (2026-12-03), so the walk is
+  Your Mac (Xcode, iOS platform, Developer Mode), Your Apple ID (signing, the provisioning profile asked first), Your iPhone /
+  iPad, **Your disc(s)** (a row for Vice City Stories and one for Liberty City Stories, each with *Choose the disc* / *Leave it
+  out*; the discs Setup already knows are filled in; at least one is needed; a disc of the other game is filed under its own
+  game), **Build** (`tools/ios.py build <disc> [<disc>] --opt ... --progress json`: recompiles each game that needs it, builds
+  the runtime once and a game library per disc, signs everything; one progress bar), **Install** (and start), Ready (the steps on
+  the device, and *Copy a disc to the device over the cable (advanced)*, one button per game: `push-disc --game`). A game left out
+  shows "Not built into this app" in the app's own launcher. Without `tools/ios.py` the page says "not available in this
+  build"; off a Mac it says it needs one.
+- **State machine**: `launcher/model/mobile_flow.*` is pure logic over the tools' answers (`phone.py status --json`, `android.py
+  doctor --json` / `key-status --json`, `ios.py setup` / `devices --json`); the first step not done is where the page opens.
+- **Runners**: `launcher/model/tasks_mobile.cpp` (`startPhoneStatus` -> doctor -> key-status -> `phone.py selected`, as quiet tasks
+  that never take the window; the long ones - `android_apk`, `android_setup`, `phone_install`, `ios_build`... - take it and the
+  page comes back on its step afterwards). A quiet question that fails is said on the page, never as an error card. The error
+  codes the tools stop with have plain words in `errorHelp` (`tasks.cpp`).
+- **Manual setup**: on a failed download / certificate / network error a mobile task's card offers *Blocked? Manual setup*, and the
+  Computer step has the button: the sheet then unfolds the phone's tools (JDK, command-line tools, glslang, MinGit, from
+  `offline_data.h`'s `phone` group) with the steps link, download, put it in THIS folder, *Check again*.
+- **Command line (tests, no window)**: `--mobile-flow FILE` prints the flow of a fixture as one JSON line; `--screenshot F.png
+  --screen sheet:mobile[:android|ios][:<step id>] --mobile-fixture FILE` draws the page on canned answers (the fixture is
+  `{status, doctor, key, ios_devices, ios_setup, ios_lines, ios_built, ios_installed, ios_disc_done, ios_discs ["vcs", "lcs"],
+  ios_missing, disc, installed, chosen, pack_file, open}`); `--fake-task SCRIPT --fake-kind K` runs a script as a task of kind K over the page, to see it
+  come back. Check: `python3 tools/launcher_mobile_page_check.py [launcher]` (flow states, every step's picture, the task
+  return, the error-code table, the wording rule). Win32 and Linux compile the same files (nothing platform-specific in them);
+  only macOS was built and run here.
+
+## Manual setup (2026-12-01)
+
+When an antivirus, a proxy or a company network blocks the build's downloads (CMake, Ninja, llvm-mingw, the libraries'
+git clones, the phone's tools), the launcher's **Help > Manual setup** sheet lists the files this system uses: what each
+is for, its address (Copy address), the folder it goes in (Open folder, made first) and whether it is there. A failed
+build or tool install whose error looks like a blocked download also offers "Blocked? Manual setup" on its card. The page
+checks the file system only; `python tools/offline_kit.py status --full` checks every SHA-256. The build then uses a
+saved archive with the pinned hash and does not go online for it (`tools/toolchain.py`, marked `[offline]`); a file with
+another hash is ignored. `python tools/offline_kit.py make KIT` (on a PC that can download) and `install KIT` move
+everything at once. The list is generated from the build tools' pins (`offline_kit.py gen` writes
+`launcher/model/offline_data.h` and `docs/OFFLINE_SETUP.md`; `gen --check` fails when they are stale). Code:
+`launcher/model/offline.*`, `launcher/screens/offline_page.cpp`; the clipboard is `copyText` (Linux: wl-copy, xclip or
+xsel, else the page shows the address to select). Tests: `python tools/offline_check.py`. Guides: docs/OFFLINE_SETUP.md,
+docs/MANUAL_INSTALL.md.
+
+## Updating a source install
+
+A folder unpacked from the release's own `GTA-Stories-Recompiled-<version>-source.zip` (made by
+`python3 tools/release.py --platform source`: the tracked files at the tag, `VERSION`, and `RELEASE.json` with
+`"platform": "source"` and the file list; no `python/`, `deps/` or program) or from an old Windows
+`...-windows-source.zip` (`--platform windows-source`: the same plus `python/` and `deps/`, `"platform": "windows-source"`;
+no longer a release file since 2026-12-03) updates itself. The bundle updates from the plain `-source.zip` asset, never from the `-windows-source.zip` (`latest()` skips
+it although its name ends in `-source.zip`). `tools/update.py` reads
+`RELEASE.json` (a git clone has `.git` and no such file: it keeps "update with git pull"), asks GitHub for the highest
+version that has a `-source.zip` asset, and `apply` downloads it. The release's `.sha256` asset is required: with none, or an
+empty or malformed one, nothing is changed. The archive is unpacked into `build/update/stage` with every path checked
+(no absolute path, `..`, link, other top folder, or file `RELEASE.json` doesn't list), changed files are copied over with
+the old ones kept aside (and put back if anything fails), and only then are files the old release listed and the new one
+doesn't removed. Never touched: `build/`, `generated/`, `generated-lcs/`, `deps/`, `python/`, the bundle's
+`THIRD_PARTY_LICENSES.txt` (their licences; the `-source.zip` has none), `.vcs-build-dir`, `launcher.ini`, disc images, the launcher program the player built, and any file in neither release's list. A bundle stays
+`"platform": "windows-source"` after an update. Then the bundled libraries are checked against the new source's pins
+(`tools/deps.py check`): when `deps/` is stale the update says "start-windows.bat will fetch the missing libraries (that
+needs git, which it offers to install)" and `start-windows.bat` does fetch them (`tools/deps.py fetch`) before the build,
+instead of a build that fails (event `deps_stale=true`). By hand:
+`python tools/update.py apply --zip FILE --sha256 HEX` (`--no-checksum` for an archive you made yourself).
+RecompLauncher's mode still refuses first.
+
+The launcher program is built from the source, so after an update the running launcher is the old one: **Settings >
+Updates** (Check now / Update now, as for a release) ends with "Updated to X. Run start-windows.bat (or ./start.sh) to
+rebuild the launcher, then Update the build in the launcher." instead of a Restart button (the event says
+`restart=false, rebuild_launcher=true`). `start-windows.bat update` / `./start.sh update` do the update, rebuild the
+launcher and start it in one go. Code: `tools/update.py` (`apply_source`, `unpack_source`), `App::sourceInstall` /
+`updateNeedsRebuild` in `launcher/model/tasks.*` (`sourceInstall` is true for `"source"` and `"windows-source"`). Test: `python3 tools/update_source_check.py` (headless, no network; includes the bundle's staging with Python and libraries faked).
+The first source install has to come from a release that already carries the new asset.
 
 ## Checked (2026-11-18, Liberty City Stories, Windows)
 
@@ -672,7 +793,9 @@ runs the real window and frame loop without showing it and prints the frames dra
   that's missing or too old (`no_cmake`). The four Linux archives were downloaded, matched their pins and unpacked;
   **the Linux search and the downloaded programs running there are untested** (no Linux machine).
 
-## Checked (2026-11-03, the Linux AppImage)
+## Checked (2026-11-03, the Linux AppImage; legacy, no longer released)
+
+*Legacy: a test record of the AppImage, which releases no longer carry (decision 2026-12-01); kept as history.*
 
 On the dev laptop (Mint 22.3, i7-6600U, HD 520), an AppImage made by `release.py --platform linux --worktree
 --allow-new-glibc`:
@@ -757,10 +880,19 @@ GTA Stories Recompiled shares no installation, data or update channel with upstr
 | What | Ours | Upstream's |
 |---|---|---|
 | Data folder | `GTAStoriesRecomp/VCS` and `GTAStoriesRecomp/LCS` under %LOCALAPPDATA% / ~/Library/Application Support / $XDG_DATA_HOME | `VCSRecomp` |
-| Install folder (AppImage, dmg) | `GTAStoriesRecomp/install` | `VCSRecomp/install` |
+| Install folder (old AppImage / dmg installs; a source install builds in its own folder) | `GTAStoriesRecomp/install` | `VCSRecomp/install` |
 | macOS bundle id | `io.github.batinium.gtastories.launcher` | `io.github.gothamor.vcs-launcher` |
 | Linux desktop entry / Wayland app id | `gta-stories-launcher` | `gta-vcs-launcher` |
-| Release files | `GTA-Stories-Recompiled-<v>-windows.zip` / `-x86_64.AppImage` / `-macos-arm64.dmg` | `VCS-Recomp-<v>-...` |
+| Release files | `GTA-Stories-Recompiled-<v>-source.zip` (+ optional `-android.apk`; the old `-windows-source.zip`, `-x86_64.AppImage` / `-macos-arm64.dmg` are legacy) | `VCS-Recomp-<v>-...` |
 | Updates from | `batinium/gta-stories-recompiled` | `gothamor/gta-vcs-recomp` |
 
 The updater's repository is the constant `RELEASE_REPOSITORY` in tools/toolchain.py (release.py writes it into RELEASE.json; update.py uses the constant, refuses a RELEASE.json naming another repository, and takes only assets named `GTA-Stories-Recompiled-*` (or the earlier `GTA-Stories-Recomp-*`)). Android is its own app (`com.batinium.gtastories`) and updates from this repository's `android-v*` releases.
+
+## RecompLauncher (recomplauncher.com)
+
+`recomplauncher.json` (repository root, so at the top of the `-source.zip`; checked by tools/release.py, which stops when it is missing or not JSON; the AppImage has none, RecompLauncher is Windows only) tells RecompLauncher how to set up and start the game. The player picks a Liberty City Stories (SLUS_214.23) and/or Vice City Stories (SLUS_215.90) disc; RecompLauncher then runs:
+
+- **Setup:** `py -3 -I {install}/tools/prepare.py --lcs-iso=X --vcs-iso=Y` (Windows' `py` launcher: the PC's own Python, so a RecompLauncher player needs Python 3.8+ and git installed; until 2026-12-03 it was the bundle's `python/python.exe`. The source archive has no exe yet; `GTAStoriesLauncher.exe --prepare ...` does the same where an exe exists) - no window, no questions: tools/prepare.py first builds the launcher (`tools/build.py --launcher`) when `GTAStoriesLauncher.exe` is missing or older than `launcher/` (also when no disc was chosen: the launcher is built, then the run ends with "No disc was chosen." and a non-zero exit), then checks each disc, skips a game whose build is current, else runs `tools/build.py --game G --recompile-if-needed ISO --progress json` and turns its `@vcs` events into `progress 0.4 Text` lines (one at least every 45 s). Success is exit 0 and `{data}/prepare-done.json` (the marker: removed at the start, written last); `progress 1 Already built` when nothing needed building. A failure exits 1 with the reason in plain words as the last lines. The game builds in `build/` inside the install folder. `prepare.done` lists the exe and the marker, so setup is finished only when both exist. Not yet tried with a real RecompLauncher, nor with `py` from a plain source archive; run by hand with the bundle's Python from the 0.3.3 bundle on Windows (2026-12-01) it built both games and wrote the marker ([RELEASING.md](RELEASING.md#recomplauncher-and-the-source-archive)). Test: `python tools/prepare_check.py` (a fake build, no disc or compiler).
+- **Play:** `GTAStoriesLauncher.exe --play --game lcs|vcs --iso=X` (the command line takes `--name=value` as well as `--name value`).
+- **Saves and data:** with `RECOMPLAUNCHER_DATA` set (RecompLauncher's `{data}`, `recompdata` in the install folder) the game, backup.py, the Stories tools and the launcher use `{data}/VCS` and `{data}/LCS` instead of `%LOCALAPPDATA%\GTAStoriesRecomp` (`VCS_DATA_DIR` still wins). Unset, nothing changes.
+- **No self-update:** with `RECOMPLAUNCHER=1` (set by RecompLauncher for the game and the setup step) `canUpdate()` is false: no check at start, no Check now / Update now (Settings says "RecompLauncher keeps this up to date."), `update.py check` answers "no newer release" and `update.py apply` refuses, on every platform.

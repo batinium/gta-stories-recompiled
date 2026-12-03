@@ -111,6 +111,10 @@ namespace vcs_android
 
     int64_t takeMaxFrameGapNs() { return g_hbMaxGap.exchange(0, std::memory_order_relaxed); }
 
+    uint64_t gameFrameTotal() { return g_gameFrames.load(std::memory_order_relaxed); }
+
+    bool gameFramesSeen() { return g_gameSeen.load(std::memory_order_relaxed); }
+
     bool gpuTimingWanted() { return g_gpuWanted.load(std::memory_order_relaxed); }
 }
 

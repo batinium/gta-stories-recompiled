@@ -90,7 +90,7 @@ def place_warnings(path, what):
             warn("network", "%s is on a network drive: building there is very slow. Use a local drive" % what)
     if tc.IS_WINDOWS and len(path) > 60:
         warn("long_path", "%s's path is long (%d characters); some build files go deep below it and Windows limits "
-                          "paths to 260. A short one like C:\\Games\\GTAStories is safest" % (what, len(path)))
+                          "paths to 260. A short one like %s is safest" % (what, len(path), "Z:\\home\\deck\\gta" if low.startswith("z:") else "C:\\Games\\GTAStories"))
     try:
         path.encode("ascii")
     except UnicodeEncodeError:

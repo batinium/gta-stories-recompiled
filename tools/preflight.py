@@ -23,8 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-NDK_VERSION = "28.2.13676358"  # = tools/android.py (kept in step by preflight_check.py)
-CMAKE_VERSION = "3.31.5"
+from android_pins import NDK_VERSION, CMAKE_VERSION  # noqa: E402  one list of pins (tools/android_pins.py)
 MIN_PYTHON = (3, 8)
 MIN_JDK = 17
 WIN_PATH_LIMIT = 260  # MAX_PATH, counting the terminating NUL: 259 characters of path
@@ -146,8 +145,10 @@ def path_problem(root, step, windows=None, build_dir=None, generated_dir=None, l
     inside = base is None or os.path.normcase(base).startswith(os.path.normcase(os.path.abspath(root)) + os.sep)
     anchor = root if inside else base
     room = limit - 1 - margin - (length - len(anchor))
+    # [wine] Proton / Wine (SteamOS): the host's folders are Z:\\..., there is no C:\\gta to move to (issue 14)
+    short = "Z:\\home\\deck\\gta" if str(anchor).replace("/", "\\")[:2].upper() == "Z:" else "C:\\gta"
     if inside:
-        advice = ("Move the whole folder to a short one, for example C:\\gta (the repository path may be at most about "
+        advice = ("Move the whole folder to a short one, for example " + short + " (the repository path may be at most about "
                   "%d characters; yours is %d), and run the command again from there." % (max(room, 0), len(anchor)))
     else:
         advice = ("Use a shorter build folder (VCS_BUILD_DIR), for example C:\\gta\\build (it may be at most about %d "
@@ -279,6 +280,19 @@ def find_sdk(host):
         if sdk_complete(host, d):
             return d
     return found[0] if found else None
+
+
+def find_adb(host):
+    """adb: VCS_ADB (tests, a stand-in), an SDK's platform-tools (the toolchain SDK's included), else PATH. None if absent."""
+    exe = "adb.exe" if host.windows else "adb"
+    given = host.env.get("VCS_ADB")
+    if given:
+        return given
+    for sdk in sdk_candidates(host):
+        path = host.join(sdk, "platform-tools", exe)
+        if host.exists(path):
+            return path
+    return host.which("adb")
 
 
 def _install_hint(host, windows, mac, linux):

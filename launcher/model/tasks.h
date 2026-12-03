@@ -95,7 +95,14 @@ namespace launcher
         std::filesystem::path payload;
         bool installing() const { return task && task->kind == "install" && !task->finished; }
         // a release that updates itself: Windows (a release folder or not: update.py says), a Linux AppImage
+        // [recomplauncher] started by RecompLauncher (RECOMPLAUNCHER=1): it installs and updates this release itself, so
+        // canUpdate() is false, no check runs and startUpdateCheck / startUpdate do nothing
+        static bool managed();
         bool canUpdate() const;
+        // a folder unpacked from the project's own ...-source.zip (RELEASE.json says "platform": "source" or "windows-source", no .git):
+        // tools/update.py updates it in place; the launcher program is built from the source, so after an update it
+        // is the old one until start-windows.bat / ./start.sh builds it again (updateNeedsRebuild), not a Restart
+        bool sourceInstall = false;
         std::vector<std::string> python; // the interpreter (+ args): a release's python\, else py -3 / python (Linux: python3)
         std::string pythonText;
         std::string sourceVersion;        // VERSION, or the clone's commit
@@ -129,6 +136,60 @@ namespace launcher
         void startBuildFor(const std::string &game); // [storiesbuild] "lcs" or "vcs": that game's, its disc from knownDisc()
         void startInstallTools();
         void startAndroidPack(); // [android] "Prepare for Android": tools/android_pack.py (the shown disc -> android-export/<game>/)
+        // [android] The Mobile page (screens/mobile.cpp, model/mobile_flow.h; the runners are in tasks_mobile.cpp): a guided
+        // walk through building the Android app (later the iPhone one) and installing it over a cable. What it knows is
+        // the tools' real answers: tools/phone.py status, tools/android.py doctor / key-status, tools/ios.py setup /
+        // devices. A tool that is not in this folder (an older tools/, no tools/ios.py yet) is "not available": the page
+        // says so instead of failing. The quiet questions (kinds phone_status, android_doctor, ...) never take the window.
+        Json phone;                       // phone.py status --json (null: not asked yet)
+        Json mobileDoctor, mobileKey;     // android.py doctor --json, key-status --json (null: the tools folder has no such command)
+        Json ios, iosDevices;             // ios.py setup's last event, ios.py devices --json
+        std::vector<std::string> iosLines; // what ios.py setup printed (Xcode's version, the signing identity...)
+        bool phoneAsked = false, mobileDoctorAsked = false, iosAsked = false;
+        bool phoneInstalledRun = false;   // the install ran from the page since the app or the pack last changed
+        bool iosBuilt = false, iosInstalledRun = false, iosDiscPushed = false;
+        // [ios] One app holds both games: the discs the person chose for it, by game ("vcs", "lcs"; each checked). The build
+        // recompiles each from its disc (tools/ios.py build <disc> ...). A game without a disc is left out of the app.
+        std::map<std::string, std::filesystem::path> iosDiscs;
+        DiscResult chooseIosDisc(const std::filesystem::path &path); // checked first; filed under the game it is; the result says why not
+        void forgetIosDisc(const std::string &game);
+        void prefillIosDiscs();           // the discs Setup already knows (knownDisc), once, when none was chosen here
+        bool iosDiscsPrefilled = false;
+        std::string phoneChosen, iosChosen; // the serial / id picked when several are connected
+        std::string apkPath;              // a ready-made APK the player chose (phone.py --apk); empty: the one built here
+        std::string iosOpt = "lto";       // ios.py build --opt: lto (optimised) or quick
+        std::string mobileNote;           // the last answer of a step that ends quietly (key made, installed, ...), shown on the page
+        std::string mobileError;          // why a quiet question could not be asked (the tool is missing, or it failed)
+        std::string mobilePackFile;       // the game pack "Prepare the game pack" made, when the file is there
+        std::string mobileOpen;           // a fixture's words (--mobile-fixture "open": "ios step:signing confirm:install")
+        bool iosToolMissing = false;      // a fixture says tools/ios.py is not in this build
+        bool mobileFixture = false;       // the answers are canned (tests, screenshots): no tool is asked
+        bool mobileReturn = false;        // a task started from the page: when it is over, the page comes back
+        bool loadMobileFixture(const std::filesystem::path &file); // {status, doctor, key, ios_*, disc, ...} -> the members above
+        bool toolPresent(const char *name) const;                  // tools/<name> is in this folder
+        static bool mobileKind(const std::string &kind);           // a task kind the Mobile page started (phone_*, android_*, ios_*)
+        static bool mobileQuiet(const std::string &kind);          // ... that is only a question: never takes the window
+        void startPhoneStatus();          // the chain: phone.py status, then android.py doctor, key-status, phone.py selected
+        void startAndroidBuild();         // android.py build: the app (never has the game in it)
+        void startAndroidSetup(bool acceptLicences); // android.py setup: the SDK, NDK, CMake... (asked for the licences first)
+        void startMobileInstall();        // makes the signing key first when there is none, then phone.py install
+        void startKeyCreate();            // android.py keygen --auto
+        void startKeyBackup(const std::filesystem::path &folder); // android.py key-backup --to
+        void startPhoneInstall();
+        void startPhoneCopy(const std::filesystem::path &folder);
+        void startPhoneOpen();
+        void startPhoneLog();
+        void startPhoneSelect(const std::string &serial);
+        void startIosStatus();
+        void startIosProvision();
+        void startIosSelect(const std::string &id, const std::string &name);
+        void startIosBuild();
+        void startIosInstall();
+        void startIosRun();
+        void startIosPushDisc(const std::string &game); // [ios] ios.py push-disc --game: that game's chosen disc into the app's Documents
+        void startIosLog();
+        bool retryMobile();               // the failed task of the page again (the error card's Try again); false: nothing to repeat
+        void startTaskTest(const std::string &script, const std::string &kind = "task_test"); // --fake-task: a script as a task (tests)
         void startBackup();
         void startRestore(const std::string &backup);
         void startBackupList();
@@ -191,6 +252,7 @@ namespace launcher
         bool stepStoriesBuild();
         // an update put in place (update.py apply said restart): the version; this launcher is the old one until then
         std::string updatedTo;
+        bool updateNeedsRebuild = false; // the update was a source install's: rebuild the launcher with start-windows.bat / ./start.sh
         std::filesystem::path restartTarget() const; // the new launcher: root's GTAStoriesLauncher.exe, or $APPIMAGE
         // the new launcher started (--after-update <our pid>: it waits for us to end); the caller closes this one
         bool restart(std::string &error);
@@ -250,6 +312,10 @@ namespace launcher
         double m_now = 0;
         void runTool(const std::string &kind, const std::string &title, const std::vector<std::string> &args);
         void handleLine(Task &t, const std::string &line);
+        bool finishMobileTask(Task &t); // [android] tasks_mobile.cpp: true when it dealt with the task
+        struct MobileRetry { std::string kind, title; std::vector<std::string> args; } m_retry;
+        bool m_installAfterKey = false;
+        void runMobile(const std::string &kind, const std::string &title, std::vector<std::string> args);
         void finishTask(Task &t);
         void loadSettings();
         void loadFolder(); // root's scripts, version, settings, disc, the doctor - once root holds the files

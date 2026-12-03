@@ -16,7 +16,7 @@
 
 #include "imgui.h"
 
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(VCS_IOS) // [ios] the overlay's buttons too
 #include "android/touch_controls.h"
 #endif
 
@@ -387,7 +387,7 @@ namespace ui
         // blocked while the menu is open, so ps2control::keyPressed alone would not close it)
         const int key = settings::value("controls.menu_key");
         const bool menuKey = g_capturing.empty() && (platform::keyPressed(key) || ps2control::keyPressed(key));
-#ifdef __ANDROID__
+#if defined(__ANDROID__) || defined(VCS_IOS)
         // [android] the on-screen controls' settings button ([stories] taken by the game in front only: one tap, one game)
         const bool touchMenu = !platform::windowHidden() && vcs_android::takeMenuToggle();
 #else

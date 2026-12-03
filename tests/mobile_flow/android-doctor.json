@@ -1,0 +1,164 @@
+{
+ "ok": false,
+ "min_sdk": 33,
+ "target_sdk": 35,
+ "items": [
+  {
+   "id": "jdk",
+   "name": "Java 17+ (JDK)",
+   "ok": true,
+   "detail": "/usr/lib/jvm/temurin-17/bin/java (Java 17)",
+   "fix": null
+  },
+  {
+   "id": "sdk",
+   "name": "Android SDK command-line tools",
+   "ok": true,
+   "detail": "/home/user/.vcs-toolchain/android-sdk",
+   "fix": null
+  },
+  {
+   "id": "sdk:platform-tools",
+   "name": "platform-tools",
+   "ok": false,
+   "detail": "not installed",
+   "fix": {
+    "command": "python3 tools/android.py setup",
+    "download_mb": 17,
+    "needs_licence": true
+   }
+  },
+  {
+   "id": "sdk:platforms;android-35",
+   "name": "platforms;android-35",
+   "ok": false,
+   "detail": "not installed (Gradle installs it by itself on the first build)",
+   "fix": {
+    "command": "python3 tools/android.py setup",
+    "download_mb": 65,
+    "needs_licence": true
+   },
+   "optional": true
+  },
+  {
+   "id": "sdk:build-tools;36.0.0",
+   "name": "build-tools;36.0.0",
+   "ok": false,
+   "detail": "not installed (Gradle installs it by itself on the first build)",
+   "fix": {
+    "command": "python3 tools/android.py setup",
+    "download_mb": 80,
+    "needs_licence": true
+   },
+   "optional": true
+  },
+  {
+   "id": "sdk:ndk;28.2.13676358",
+   "name": "ndk;28.2.13676358",
+   "ok": true,
+   "detail": "installed",
+   "fix": null
+  },
+  {
+   "id": "sdk:cmake;3.31.5",
+   "name": "cmake;3.31.5",
+   "ok": false,
+   "detail": "not installed",
+   "fix": {
+    "command": "python3 tools/android.py setup",
+    "download_mb": 43,
+    "needs_licence": true
+   }
+  },
+  {
+   "id": "licences",
+   "name": "Android SDK licences",
+   "ok": false,
+   "detail": "1 to accept",
+   "fix": {
+    "command": "python3 tools/android.py licences  (read them), then python3 tools/android.py accept-licences",
+    "download_mb": 0,
+    "needs_licence": false
+   }
+  },
+  {
+   "id": "gradle",
+   "name": "Gradle 8.14.3",
+   "ok": true,
+   "detail": "Gradle 8.14.3: the build's wrapper downloads it on the first build (about 130 MB)",
+   "fix": null
+  },
+  {
+   "id": "glslang",
+   "name": "glslangValidator (the Vulkan shaders)",
+   "ok": true,
+   "detail": "/usr/bin/glslangValidator",
+   "fix": null
+  },
+  {
+   "id": "git",
+   "name": "git",
+   "ok": true,
+   "detail": "/usr/bin/git",
+   "fix": null
+  },
+  {
+   "id": "sh_make",
+   "name": "POSIX sh and make (FFmpeg for the movies is built from source)",
+   "ok": true,
+   "detail": "found",
+   "fix": null,
+   "optional": true
+  },
+  {
+   "id": "release_key",
+   "name": "Your key (signs the app so it can be updated)",
+   "ok": false,
+   "optional": true,
+   "detail": "none yet: `python3 tools/android.py keygen --auto` makes one (otherwise the app is signed with this machine's debug key)",
+   "fix": {
+    "command": "python3 tools/android.py keygen --auto",
+    "download_mb": 0,
+    "needs_licence": false
+   }
+  }
+ ],
+ "missing": [
+  "sdk:platform-tools",
+  "sdk:cmake;3.31.5",
+  "licences"
+ ],
+ "download_mb": 60,
+ "licences": {
+  "known": true,
+  "accepted": false,
+  "pending": [
+   {
+    "id": "android-sdk-license",
+    "title": "Terms for android-sdk-license",
+    "length": 38
+   }
+  ]
+ },
+ "phones": [
+  {
+   "serial": "ABC123",
+   "kind": "physical",
+   "state": "device",
+   "state_reason": "",
+   "model": "Pixel 8",
+   "android": "14",
+   "sdk": 34,
+   "abi": "arm64-v8a",
+   "vulkan": 4206592,
+   "gpu": "",
+   "verdict": {
+    "ok": true,
+    "text": "Can run the app (the app's own device check has the last word)"
+   }
+  }
+ ],
+ "sdk": "/home/user/.vcs-toolchain/android-sdk",
+ "os": "linux",
+ "fix_all": "python3 tools/android.py setup --accept-licences"
+}

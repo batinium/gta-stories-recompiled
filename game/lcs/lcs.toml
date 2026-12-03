@@ -703,6 +703,7 @@ skip = [
 [patches]
 instructions = [
   { address = "0x001D5978", value = "0x3C013A83" },
+  { address = "0x002B75A8", value = "0x3C013A83" },
   { address = "0x001D9388", value = "0x3C013A83" },
   { address = "0x001D9480", value = "0x3C013A83" },
   { address = "0x001D99D4", value = "0x3C013A83" },

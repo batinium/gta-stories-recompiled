@@ -270,7 +270,13 @@ namespace screens
             divider(r, y);
 
             section(r, y, "UPDATES");
-            if (!app.canUpdate())
+            if (App::managed())
+            {
+                // [recomplauncher] RecompLauncher installs and updates this release itself
+                y += row({r.x, y, r.w, 0}, "This version", app.sourceVersion);
+                text(r, y, "RecompLauncher keeps this up to date.", theme::kFaint);
+            }
+            else if (!app.canUpdate())
             {
                 // a Linux clone (an AppImage updates itself): git
                 y += row({r.x, y, r.w, 0}, "This version", app.sourceVersion);
@@ -282,9 +288,15 @@ namespace screens
                 const std::string tag = "VERSION " + app.updatedTo + " INSTALLED";
                 ui::pill({r.x, y, ui::pillWidth(tag), px(22)}, tag, theme::kTeal);
                 y += px(34);
-                text(r, y, "Restart the launcher to use the new version, then update the build.", theme::kFaint);
-                if (action(r, y, "Restart", ButtonStyle::Primary, theme::icon::kRefresh))
-                    restartLauncher(app);
+                if (app.updateNeedsRebuild)
+                    // a source install: this launcher was built from the old source; the start script builds it again
+                    text(r, y, "Run start-windows.bat (or ./start.sh) to rebuild the launcher, then Update the build here.", theme::kFaint);
+                else
+                {
+                    text(r, y, "Restart the launcher to use the new version, then update the build.", theme::kFaint);
+                    if (action(r, y, "Restart", ButtonStyle::Primary, theme::icon::kRefresh))
+                        restartLauncher(app);
+                }
             }
             else if (app.updateInfo["newer"].boolean())
             {
@@ -390,6 +402,9 @@ namespace screens
                 shell.sheet = Sheet::None;
                 app.startReport();
             }
+            // [offline] downloads blocked by an antivirus, a proxy or a company network
+            if (action(r, y, "Manual setup", ButtonStyle::Ghost, theme::icon::kFolder))
+                openSheet(Sheet::Manual);
             divider(r, y);
             // [lcs] who maintains what (a neutral note, shown for either game)
             section(r, y, "WHO MAINTAINS WHAT");
@@ -404,11 +419,12 @@ namespace screens
             };
             const File files[] = {{"The game's last log", app.gameBuild() / "run" / "launcher_game.log"},
                                   {"Build log", app.gameBuild() / "build.log"},
-                                  {"README", app.root / "README.md"}};
+                                  {"README", app.root / "README.md"},
+                                  {"Manual install guide", app.root / "docs" / "MANUAL_INSTALL.md"}}; // [offline]
             for (const File &f : files)
             {
                 std::error_code ec;
-                if (ui::button(f.label, {r.x - px(4), y, r.w + px(8), px(36)}, ButtonStyle::Ghost, theme::icon::kDocument,
+                if (ui::button(f.label, {r.x, y, ui::buttonWidth(f.label, theme::icon::kDocument), px(36)}, ButtonStyle::Ghost, theme::icon::kDocument,
                                std::filesystem::is_regular_file(f.path, ec)))
                     launcher::openFile(f.path);
                 y += px(40);
@@ -1041,7 +1057,7 @@ namespace screens
 
         // [mods] the Mods sheet is wider: a mod's lines, their slots and values
         // ... and the Game settings sheet: its choices in a row of chips
-        const float width = std::min(px(shell.sheetShown == Sheet::Mods || shell.sheetShown == Sheet::Game ? 640 : 480), area.w * 0.9f);
+        const float width = std::min(px(shell.sheetShown == Sheet::Mobile ? 760 : shell.sheetShown == Sheet::Mods || shell.sheetShown == Sheet::Game ? 640 : 480), area.w * 0.9f);
         const Rect panel{area.right() - width * open, area.y, width, area.h};
         ui::blockInput(panel);
         shadow(panel.offset(-px(6), 0), theme::shade(0.8f * core::clamp01(open)), px(24), 0);
@@ -1056,7 +1072,9 @@ namespace screens
         case Sheet::Game: title = "Game settings"; subtitle = "Draw distance, resolution, frame rate, sound... before you play."; break;
         case Sheet::Help: title = "Help"; subtitle = "When something goes wrong, the logs say why."; break;
         case Sheet::Folder: title = "Build folder"; subtitle = "Where the game is built."; break;
+        case Sheet::Mobile: title = "Play on a phone"; subtitle = "Build the app on this computer and install it over a cable."; break; // [android]
         case Sheet::Android: title = "Prepare for Android"; subtitle = "Build the game library for your phone."; break;
+        case Sheet::Manual: title = "Manual setup"; subtitle = "Download blocked? Put the files in by hand."; break; // [offline]
         case Sheet::Mods: title = "Mods"; subtitle = "Import, turn on and off, choose slots, settle conflicts."; break;
         default: break;
         }
@@ -1082,9 +1100,11 @@ namespace screens
         case Sheet::Settings: bottom = settings(app, content); break;
         case Sheet::Help: bottom = help(app, content); break;
         case Sheet::Folder: bottom = folder(app, content); break;
+        case Sheet::Manual: bottom = drawManualSetup(app, content); break; // [offline]
         case Sheet::Mods: bottom = modsSheet(app, content); break;
         case Sheet::Game: bottom = drawGameSettings(app, content); break;
         case Sheet::Android: bottom = drawAndroidPack(app, content); break; // [android]
+        case Sheet::Mobile: bottom = drawMobile(app, content); break;       // [android]
         default: break;
         }
         render::popOffset();

@@ -1,0 +1,55 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "batinium/gta-stories-recompiled",
+  "inputs": [
+    {
+      "id": "disc-lcs",
+      "label": "Your disc image (.iso) of Liberty City Stories, USA PlayStation 2 release, serial SLUS-21423.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLUS_214.23" },
+      "optional": true
+    },
+    {
+      "id": "disc-vcs",
+      "label": "Your disc image (.iso) of Vice City Stories, USA PlayStation 2 release, serial SLUS-21590.",
+      "formats": [{ "type": "file", "extensions": ["iso"] }],
+      "check": { "iso9660": "SLUS_215.90" },
+      "optional": true
+    }
+  ],
+  "start": {
+    "program": ["GTAStoriesLauncher.exe"],
+    "args": ["--play"]
+  },
+  "prepare": {
+    "program": ["py"],
+    "args": ["-3", "-I","{install}/tools/prepare.py", "--lcs-iso={input:disc-lcs}", "--vcs-iso={input:disc-vcs}"],
+    "label": "Building the launcher and the game from your disc",
+    "done": ["{install}/GTAStoriesLauncher.exe", "{data}/prepare-done.json"]
+  },
+  "games": [
+    {
+      "id": "lcs",
+      "name": "Grand Theft Auto: Liberty City Stories",
+      "args": ["--game", "lcs", "--iso={input:disc-lcs}"],
+      "inputs": ["disc-lcs"],
+      "saves": ["{data}/LCS/mc0"]
+    },
+    {
+      "id": "vcs",
+      "name": "Grand Theft Auto: Vice City Stories",
+      "args": ["--game", "vcs", "--iso={input:disc-vcs}"],
+      "inputs": ["disc-vcs"],
+      "saves": ["{data}/VCS/mc0"]
+    }
+  ],
+  "saves": ["{data}/VCS/mc0", "{data}/LCS/mc0"],
+  "folders": {
+    "saves": [{ "path": "{data}" }],
+    "logs": [{ "path": "{install}/build/run" }, { "path": "{install}/build/lcs/run" }]
+  },
+  "actions": [
+    { "id": "saves", "label": "Saves", "help": "The memory cards of both games, and their settings and caches.", "open": "saves" }
+  ]
+}

@@ -11,6 +11,7 @@
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
+#include <vector>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -177,6 +178,42 @@ namespace launcher
     }
 
     void openUrl(const std::string &url) { spawnDetached({"xdg-open", url}); }
+
+    bool copyText(const std::string &utf8)
+    {
+        // the first of wl-copy / xclip / xsel that is installed takes the text on its stdin (each keeps the clipboard on its own)
+        struct Tool
+        {
+            const char *program, *command;
+        };
+        std::vector<Tool> tools = {{"xclip", "xclip -selection clipboard"}, {"xsel", "xsel --clipboard --input"}};
+        if (const char *wayland = std::getenv("WAYLAND_DISPLAY"); wayland && *wayland)
+            tools.insert(tools.begin(), {"wl-copy", "wl-copy"});
+        else
+            tools.push_back({"wl-copy", "wl-copy"});
+        const char *path = std::getenv("PATH");
+        for (const Tool &tool : tools)
+        {
+            bool found = false; // checked first: writing to a shell that found nothing would raise SIGPIPE
+            std::string dirs = path ? path : "/usr/bin:/bin";
+            for (size_t from = 0; from <= dirs.size() && !found;)
+            {
+                size_t to = dirs.find(':', from);
+                to = to == std::string::npos ? dirs.size() : to;
+                found = to > from && access((dirs.substr(from, to - from) + "/" + tool.program).c_str(), X_OK) == 0;
+                from = to + 1;
+            }
+            if (!found)
+                continue;
+            if (FILE *pipe = popen((std::string(tool.command) + " >/dev/null 2>&1").c_str(), "w"))
+            {
+                const bool wrote = std::fwrite(utf8.data(), 1, utf8.size(), pipe) == utf8.size();
+                if (pclose(pipe) == 0 && wrote)
+                    return true;
+            }
+        }
+        return false;
+    }
 
     void openFile(const fs::path &file) { spawnDetached({"xdg-open", pathText(file)}); }
 

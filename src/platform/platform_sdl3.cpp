@@ -31,6 +31,10 @@ namespace platform
 #include <time.h>
 #endif
 
+#if defined(VCS_IOS)
+#include "android/touch_controls.h" // [ios] the shared half: the UIKit overlay's pad and camera drags (docs/IOS.md "Touch controls")
+#endif
+
 #include "imgui.h"
 #include "imgui_impl_sdl3.h"
 #include <zlib.h>
@@ -266,6 +270,12 @@ namespace platform
                 for (float &a : touch.axes)
                     a = 0.0f;
             }
+#elif defined(VCS_IOS)
+            // [ios] the UIKit overlay (src/ios/ios_touch.mm) is the same second pad merged with a real one, through the same
+            // native state as Android's (touch_controls.h): no side panel here, so nothing blocks it
+            const vcs_android::TouchPad touch = vcs_android::touchPadBound();
+            vcs_android::noteRealGamepad(g_gamepad != nullptr); // Auto mode hides the overlay while a controller is there
+            const bool blocked = false;
 #else
             const bool blocked = false;
             const struct
@@ -542,6 +552,10 @@ namespace platform
 #if defined(__APPLE__)
         // macOS: Metal (metalLayer), and the Retina screen's own pixels (the window's size stays in points)
         flags |= SDL_WINDOW_METAL | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
+#if defined(VCS_IOS)
+        // [ios] the whole screen; every orientation the plist allows (src/ios/ios_main.mm sets SDL's hint)
+        flags |= SDL_WINDOW_FULLSCREEN;
 #endif
 #if defined(__ANDROID__)
         // [android] SDL picks the activity's orientation from the window (a resizable one may turn either way, over the
@@ -1093,7 +1107,7 @@ namespace platform
                 break;
             case SDL_EVENT_MOUSE_MOTION:
                 g_mouseMovedNs = SDL_GetTicksNS();
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(VCS_IOS) // [ios] likewise
                 // [android] a finger's motion SDL turned into the mouse's is not the camera: the on-screen controls' drags
                 // are (takeMouseMotion)
                 if (e.motion.which == SDL_TOUCH_MOUSEID)
@@ -1248,7 +1262,7 @@ namespace platform
         }
 #endif
         snapshotGamepad();
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(VCS_IOS)
         vcs_android::noteLookWanted(g_wantCapture && !g_hiddenWindow); // [android] a drag on the screen turns the camera
 #endif
 
@@ -1536,7 +1550,7 @@ namespace platform
         dy = g_motionY;
         g_motionX = g_motionY = 0.0f;
         g_lastRealMotion.store(std::fabs(dx) + std::fabs(dy), std::memory_order_relaxed); // [android] before the touch's
-#if defined(__ANDROID__)
+#if defined(__ANDROID__) || defined(VCS_IOS)
         float tx = 0.0f, ty = 0.0f; // [android] the on-screen controls' camera drags, as mouse counts
         vcs_android::takeTouchLook(tx, ty);
         dx += tx;

@@ -1,0 +1,10 @@
+{
+ "result": "ok",
+ "file": "/path/to/repo/build/android/out/GTAStoriesRecompiled-0.3.3-1.apk",
+ "folder": "/path/to/repo/build/android/out",
+ "size": 98765432,
+ "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+ "signed": "own",
+ "version": "0.3.3-1",
+ "app_id": "com.batinium.gtastories"
+}

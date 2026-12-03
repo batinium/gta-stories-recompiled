@@ -364,19 +364,38 @@ elseif(APPLE AND NOT VCS_FFMPEG STREQUAL "system")
         execute_process(COMMAND xcrun --show-sdk-path OUTPUT_VARIABLE _ffmpeg_sdk OUTPUT_STRIP_TRAILING_WHITESPACE)
     endif()
     set(_ffmpeg_flags "-arch arm64 -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -isysroot ${_ffmpeg_sdk}")
+    set(_ffmpeg_cross "")
+    set(_ffmpeg_sdkroot SDKROOT=${_ffmpeg_sdk})
+    if(IOS)
+        # [gta-recomp] [ios] (the parent's docs/IOS.md; adapted from gta-sa-ps2-recomp): the same FFmpeg cross-built for the
+        # iOS device or the simulator (CMAKE_OSX_SYSROOT names the SDK); the host's own SDK stays for configure's host checks
+        execute_process(COMMAND xcrun --sdk "${CMAKE_OSX_SYSROOT}" --show-sdk-path OUTPUT_VARIABLE _ffmpeg_sdk
+                        OUTPUT_STRIP_TRAILING_WHITESPACE)
+        set(_ffmpeg_min "${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        if(NOT _ffmpeg_min)
+            set(_ffmpeg_min "16.0")
+        endif()
+        if(_ffmpeg_sdk MATCHES "[Ss]imulator")
+            set(_ffmpeg_flags "-arch arm64 -mios-simulator-version-min=${_ffmpeg_min} -isysroot ${_ffmpeg_sdk}")
+        else()
+            set(_ffmpeg_flags "-arch arm64 -miphoneos-version-min=${_ffmpeg_min} -isysroot ${_ffmpeg_sdk}")
+        endif()
+        set(_ffmpeg_cross --enable-cross-compile --target-os=darwin)
+        set(_ffmpeg_sdkroot "")
+    endif()
     ExternalProject_Add(ffmpeg_external
         URL "${FFMPEG_SOURCE_URL}"
         URL_HASH SHA256=089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304
         DOWNLOAD_EXTRACT_TIMESTAMP TRUE
         PREFIX "${FFMPEG_PREFIX_DIR}"
-        CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env SDKROOT=${_ffmpeg_sdk} <SOURCE_DIR>/configure --prefix=${FFMPEG_INSTALL_DIR} --cc=${CMAKE_C_COMPILER}
-            --arch=aarch64 --enable-static --disable-shared --enable-pic
+        CONFIGURE_COMMAND ${CMAKE_COMMAND} -E env ${_ffmpeg_sdkroot} <SOURCE_DIR>/configure --prefix=${FFMPEG_INSTALL_DIR} --cc=${CMAKE_C_COMPILER}
+            --arch=aarch64 ${_ffmpeg_cross} --enable-static --disable-shared --enable-pic
             --disable-everything --enable-decoder=mpeg2video --enable-parser=mpegvideo --enable-swscale
             --disable-avformat --disable-avdevice --disable-avfilter --disable-swresample
             --disable-programs --disable-doc --disable-network --disable-autodetect --disable-debug
             --extra-cflags=${_ffmpeg_flags} --extra-ldflags=${_ffmpeg_flags}
-        BUILD_COMMAND ${CMAKE_COMMAND} -E env SDKROOT=${_ffmpeg_sdk} make -j${_ffmpeg_jobs}
-        INSTALL_COMMAND ${CMAKE_COMMAND} -E env SDKROOT=${_ffmpeg_sdk} make install
+        BUILD_COMMAND ${CMAKE_COMMAND} -E env ${_ffmpeg_sdkroot} make -j${_ffmpeg_jobs}
+        INSTALL_COMMAND ${CMAKE_COMMAND} -E env ${_ffmpeg_sdkroot} make install
         BUILD_BYPRODUCTS
             "${FFMPEG_LIB_DIR}/libavcodec.a"
             "${FFMPEG_LIB_DIR}/libavutil.a"
@@ -721,6 +740,14 @@ target_include_directories(ps2EntryRunner PRIVATE "${PS2X_RUNNER_SOURCE_DIR}")
 # calls into it: every object of the runtime's archives, all exported), and the game library links against it.
 if(PS2X_SPLIT_RUNTIME)
     target_compile_definitions(ps2EntryRunner PRIVATE PS2X_SPLIT_RUNTIME=1)
+    if(APPLE)
+        # [gta-recomp] [ios] The same split on iOS (the parent's docs/IOS.md): the app's executable holds the whole runtime
+        # and exports it (-force_load, -export_dynamic); the game library (a dylib in the bundle, signed with the app)
+        # leaves the runtime's symbols undefined (-undefined dynamic_lookup, below) and finds them in the executable when
+        # it is dlopen'd. Its inline globals (weak definitions) coalesce with the executable's.
+        target_link_options(ps2EntryRunner PRIVATE "LINKER:-force_load,$<TARGET_FILE:ps2_runtime>"
+                            "LINKER:-force_load,$<TARGET_FILE:ps2_iop>" "LINKER:-export_dynamic")
+    else()
     target_link_options(ps2EntryRunner PRIVATE "LINKER:--whole-archive" "$<TARGET_FILE:ps2_runtime>"
                         "$<TARGET_FILE:ps2_iop>" "LINKER:--no-whole-archive" "LINKER:--export-dynamic"
                         # DF_1_GLOBAL: the game library's lookups find this library first. Its own copies of the
@@ -728,6 +755,7 @@ if(PS2X_SPLIT_RUNTIME)
                         # bind to the runtime's: loaded by System.loadLibrary, libmain.so is otherwise not in the
                         # global group, and the game library's own copy came first (2026-11-17: a null scratchpad)
                         "LINKER:-z,global")
+    endif()
     if(PS2X_GAME_LIBRARY_SOURCES)
         add_library(ps2GameLibrary SHARED ${PS2X_GAME_LIBRARY_SOURCES})
         set_target_properties(ps2GameLibrary PROPERTIES OUTPUT_NAME "vcs_game")
@@ -755,7 +783,12 @@ if(PS2X_SPLIT_RUNTIME)
         endif()
         target_include_directories(ps2GameLibrary PRIVATE "${PS2X_GAME_LIBRARY_SOURCE_DIR}")
         # the runtime's headers and definitions, not its code: that is libmain.so's (DT_NEEDED, resolved at load)
+        if(APPLE) # [gta-recomp] [ios] no link to the executable: its symbols are looked up when the dylib is loaded
+            target_link_libraries(ps2GameLibrary PRIVATE "$<COMPILE_ONLY:ps2_runtime>")
+            target_link_options(ps2GameLibrary PRIVATE "LINKER:-undefined,dynamic_lookup")
+        else()
         target_link_libraries(ps2GameLibrary PRIVATE ps2EntryRunner "$<COMPILE_ONLY:ps2_runtime>")
+        endif()
         if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
             EnableFastReleaseMode(ps2GameLibrary)
         endif()
@@ -844,6 +877,7 @@ endif()
 
 install(TARGETS ps2_runtime ps2EntryRunner
     RUNTIME DESTINATION bin
+    BUNDLE DESTINATION bin # [gta-recomp] [ios] the app is a MACOSX_BUNDLE (CMake refuses an install without this)
     LIBRARY DESTINATION lib
     ARCHIVE DESTINATION lib
 )
