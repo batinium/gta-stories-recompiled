@@ -1,7 +1,7 @@
 # Player's guide
 
 Everything about installing and running GTA Stories Recompiled, in detail. The short version is in the
-[README](../README.md#get-it).
+[README](../README.md#get-started).
 
 ## What you need
 
