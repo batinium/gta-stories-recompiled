@@ -52,9 +52,12 @@ Updates: Settings > Updates in the launcher, or `start-windows.bat update` / `./
 
 **Android**
 
-Install the `-android.apk` from [Releases](https://github.com/batinium/gta-stories-recompiled/releases/latest) (no game
-inside), then add the game pack built from your disc: on the PC from the launcher's **Mobile** page, or on the phone itself
-(Disc > Build the library here). Android 13+, ARM64, Vulkan 1.3. You can also build your own app from the Mobile page.
+1. Install the `-android.apk` from [Releases](https://github.com/batinium/gta-stories-recompiled/releases/latest) (no
+   game inside), or build and sign your own with the launcher on your PC or Mac (**Mobile** page).
+2. Add the game pack built from your disc: with the launcher on your PC or Mac (**Mobile** page), or on the phone itself
+   (Disc > Build the library here).
+
+Needs Android 13+, ARM64 and Vulkan 1.3.
 
 **iPhone / iPad**
 
