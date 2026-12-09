@@ -1,0 +1,40 @@
+{
+  "$schema": "https://recompa.app/schema/recompa.json",
+  "format": 1,
+  "name": "GTA Stories Recompiled",
+  "game": "Grand Theft Auto: Liberty City Stories and Vice City Stories",
+  "sort_name": "Grand Theft Auto Liberty City Stories and Vice City Stories",
+  "original_platform": "ps2",
+  "type": "recomp",
+  "upstream": "https://github.com/gothamor/gta-vcs-recomp",
+  "license": "GPL-3.0-only",
+  "description": "Static recompilation of the PS2 versions of Liberty City Stories and Vice City Stories for ARM64 Android, with touch controls and a built-in launcher. You build the game library on your own device from your own disc.",
+  "genres": [
+    "action",
+    "adventure"
+  ],
+  "assets": [
+    {
+      "id": "disc",
+      "label": "Disc image of either game (PS2, USA): Liberty City Stories SLUS-21423 v1.01 or Vice City Stories SLUS-21590 v1.00",
+      "accepted": [
+        {
+          "sha1": "f690b24e4f6f7cfcb642f9faaa1e05d2ba6a3a3a",
+          "label": "GTA: Liberty City Stories (USA) .iso",
+          "format": "iso"
+        },
+        {
+          "sha1": "08febf554e53d6aff4c9f7144ec715909994b2d9",
+          "label": "GTA: Vice City Stories (USA) .iso",
+          "format": "iso"
+        }
+      ],
+      "zip_ok": false,
+      "manual": true,
+      "delivery": {
+        "mode": "in_app_picker"
+      },
+      "instructions_md": "Keep your own `.iso` of the USA disc of Liberty City Stories or Vice City Stories on the phone. Open the app, pick the game and its disc in the launcher and let it build the game library. The disc stays where it is and is read at run time."
+    }
+  ]
+}

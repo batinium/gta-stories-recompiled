@@ -148,6 +148,15 @@ a link to the `v<VERSION>` release. Not a pre-release, and "Set as the latest re
 `versionName` is `X.Y.Z-N`; a phone only updates to a higher `versionCode`). Phones that have this app installed
 (sideloaded from the first APK) then see it in About > Check for updates.
 
+**Recompa catalog** ([recompa.app/sdk](https://recompa.app/sdk/)): `android/app/src/main/assets/recompa.json` describes the port
+(schema https://recompa.app/schema/recompa.json; no `id`, `package`, signer or ABI fields, the catalog reads those from the APK).
+It lives in the APK's assets, so **every release APK carries it automatically** (Recompa reads `assets/recompa.json`); nothing is
+attached by hand and no pipeline posts anything. Validate after editing: `check-jsonschema --schemafile
+https://recompa.app/schema/recompa.json android/app/src/main/assets/recompa.json`. The repo needs the topic `recompa` (set on
+GitHub by the maintainer), and every APK must keep the release key. The listed SHA-1s are of the `.iso` dumps (USA, `SLUS-21423` LCS and
+`SLUS-21590` VCS); both games are listed in one entry (Recompa documents one game per `recompa.json`, so two catalog entries are
+not possible). Releases made before this file shipped need it attached by hand once. Never put an `.iso` or any game file in a release.
+
 Consequences for the notes:
 
 - The PC launcher never reads the notes. Writing a digest in the notes does not make the PC update checked.
