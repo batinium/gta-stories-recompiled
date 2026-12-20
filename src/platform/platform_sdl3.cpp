@@ -1301,6 +1301,13 @@ namespace platform
 
     bool quitRequested() { return g_quit; }
 
+    // [fork] a quit from inside the game: what the window's close request does
+    void requestQuit(const char *why)
+    {
+        g_quit = true;
+        quitWatchdog(why);
+    }
+
     void quitWatchdog(const char *why)
     {
 #if !defined(__ANDROID__)

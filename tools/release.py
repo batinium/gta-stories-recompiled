@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Make a release file. This tool makes SOURCE archives only (decision 2026-12-01, docs/RELEASING.md): the project ships no
 built program (unsigned builds are flagged by antivirus and Play Protect). A release carries ONE of them, the -source.zip, for
-every PC system (decision 2026-12-03); the other kind, windows-source, is a self-contained Windows folder for whoever wants
+every PC system (decision 2026-12-03), since 0.3.4 under a second name for RecompLauncher too; the other kind, windows-source, is a self-contained Windows folder for whoever wants
 one and is NOT a release file.
 (The one built file a release may carry, an optional runtime-only Android APK signed with the maintainer's key, decision
 2026-12-03, is made on the maintainer's machine by hand, never by this tool; docs/RELEASING.md "The Android APK".)
@@ -21,7 +21,8 @@ tracked files at --ref (or the working tree), VERSION and RELEASE.json (version,
 file list tools/update.py updates from) - no python/, deps/ or program. It is THE release file: what Windows, macOS and Linux
 players unpack and start with start-windows.bat / ./start.sh (which set themselves up and build their launcher), and what
 every source install, an old Windows bundle folder included, updates from (tools/update.py apply). No network needed. Unlike
-GitHub's automatic "Source code" archive, it can update itself.
+GitHub's automatic "Source code" archive, it can update itself. The same bytes are also written as
+GTA-Stories-Recompiled-<version>-recomplauncher.zip (+ .sha256), for RecompLauncher only: attach both (recomplauncher_name).
 
 windows-source (NOT a release file since 2026-12-03; never attach it): GTA-Stories-Recompiled-<version>-windows-source.zip - a
 self-contained Windows folder (an offline PC, a test): the same source plus RELEASE.json
@@ -255,6 +256,13 @@ def _iso_at(path):
 
 
 
+def recomplauncher_name(version):
+    """[recomplauncher] The source archive's second name. RecompLauncher never installs a file with the word "source" in
+    its name, so 0.3.3 (only a -source.zip) never reached its players. Never "-windows.zip": the prebuilt 0.3.2's own
+    updater takes that name and would lose its launcher program."""
+    return tc.ASSET_PREFIX + "%s-recomplauncher.zip" % version
+
+
 def release_source(a, ref, version):
     """The source archive (module docstring): the tracked files, VERSION and RELEASE.json, zipped, no program or library."""
     name = tc.ASSET_PREFIX + "%s-source" % version
@@ -291,9 +299,12 @@ def release_source(a, ref, version):
                 z.writestr(info, f.read(), zipfile.ZIP_DEFLATED, 9)
     shutil.rmtree(stage, onerror=lambda f, p, _: (os.chmod(p, 0o666), f(p)))
     digest = sha256_of(out)
-    with open(out + ".sha256", "w", encoding="utf-8") as f:
-        f.write("%s  %s\n" % (digest, os.path.basename(out)))
-    print("[release] ok: %s (%.1f MB, sha256 %s)" % (out, os.path.getsize(out) / (1 << 20), digest[:16]))
+    twin = os.path.join(a.out, recomplauncher_name(version))
+    shutil.copyfile(out, twin)
+    for path in (out, twin):
+        with open(path + ".sha256", "w", encoding="utf-8") as f:
+            f.write("%s  %s\n" % (digest, os.path.basename(path)))
+        print("[release] ok: %s (%.1f MB, sha256 %s)" % (path, os.path.getsize(path) / (1 << 20), digest[:16]))
     tc.event(result="ok", path=out, version=version)
 
 

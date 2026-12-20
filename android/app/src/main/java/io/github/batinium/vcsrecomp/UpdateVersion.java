@@ -2,8 +2,10 @@
 // check (tools/android_update_check.py) runs it: the version a release tag names, their order, the newest release, and
 // what its notes say (sha256, game interface, a short summary). UpdateMenu does the network, the files and the screen.
 //
-// A release is tagged android-vX.Y.Z-N: X.Y.Z the upstream version the build is based on (the repository's VERSION),
-// N our build on it (android/BUILD_NUMBER). The fork also carries upstream's plain vX.Y.Z tags: never an update.
+// A release is tagged vX.Y.Z (X.Y.Z the repository's VERSION) and carries the APK; N, our build on that version
+// (android/BUILD_NUMBER), is 1 unless the notes have a line `build: N`. The older android-vX.Y.Z-N tags still count (the
+// APK they carry is the same), so phones on an old app keep finding them. A plain tag without an .apk (a source-only
+// release, upstream's tags) is never an update.
 package io.github.batinium.vcsrecomp;
 
 import java.util.ArrayList;
@@ -14,7 +16,9 @@ import java.util.regex.Pattern;
 
 final class UpdateVersion implements Comparable<UpdateVersion> {
     static final String TAG_PREFIX = "android-v";
-    private static final Pattern NAME = Pattern.compile("(\\d{1,3})\\.(\\d{1,2})\\.(\\d{1,2})-(\\d{1,3})");
+    private static final Pattern NAME = Pattern.compile("(\\d{1,3})\\.(\\d{1,2})\\.(\\d{1,2})(?:-(\\d{1,3}))?"); // [fork] "-N" only from build 2 on
+    private static final Pattern PLAIN_TAG = Pattern.compile("v(\\d{1,3})\\.(\\d{1,2})\\.(\\d{1,2})");
+    private static final Pattern BUILD = Pattern.compile("(?im)^[\\s>*`-]*build\\s*:\\s*`?(\\d{1,3})`?\\s*$");
     // the release notes' lines the updater reads (anywhere in the body, case ignored, optionally in `code` or a list)
     private static final Pattern SHA256 = Pattern.compile("(?im)^[\\s>*`-]*sha-?256\\s*:\\s*`?([0-9a-f]{64})`?\\s*$");
     private static final Pattern GAME_ABI = Pattern.compile("(?im)^[\\s>*`-]*game-abi\\s*:\\s*`?(\\d{1,6})`?\\s*$");
@@ -28,7 +32,7 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
         this.build = build;
     }
 
-    /** "0.3.0-1" (the app's versionName), else null */
+    /** "0.3.4" or "0.3.4-2" (the app's versionName: plain for build 1), else null; the old "0.3.0-1" too */
     static UpdateVersion parseName(String s) {
         if (s == null)
             return null;
@@ -36,14 +40,30 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
         if (!m.matches())
             return null;
         return new UpdateVersion(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
-                Integer.parseInt(m.group(4)));
+                m.group(4) == null ? 1 : Integer.parseInt(m.group(4)));
     }
 
     /** "android-v0.3.0-1" (a release tag), else null: upstream's "v0.3.0" and anything else are not ours */
     static UpdateVersion parseTag(String tag) {
-        if (tag == null || !tag.startsWith(TAG_PREFIX))
-            return null;
+        if (tag == null || !tag.startsWith(TAG_PREFIX) || tag.indexOf('-', TAG_PREFIX.length()) < 0)
+            return null; // the old tags always carried "-N"
         return parseName(tag.substring(TAG_PREFIX.length()));
+    }
+
+    /** "v0.3.4" (a release tag; the build N from the notes' `build:` line, else 1), or an android-v tag, else null */
+    static UpdateVersion parseTag(String tag, String body) {
+        UpdateVersion legacy = parseTag(tag);
+        if (legacy != null || tag == null)
+            return legacy;
+        Matcher m = PLAIN_TAG.matcher(tag.trim());
+        if (!m.matches())
+            return null;
+        Matcher b = BUILD.matcher(body == null ? "" : body);
+        int build = b.find() ? Integer.parseInt(b.group(1)) : 1;
+        if (build < 1)
+            build = 1;
+        return new UpdateVersion(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)),
+                build);
     }
 
     /** The APK's versionCode, as android/app/build.gradle computes it: ordered as the versions are */
@@ -51,13 +71,14 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
         return ((major * 100 + minor) * 100 + patch) * 1000 + build;
     }
 
+    /** the older form of the tag (android-vX.Y.Z-N) */
     String tag() {
-        return TAG_PREFIX + this;
+        return TAG_PREFIX + major + "." + minor + "." + patch + "-" + build;
     }
 
     @Override
-    public String toString() {
-        return major + "." + minor + "." + patch + "-" + build;
+    public String toString() { // [fork] as the app's versionName: plain for build 1
+        return major + "." + minor + "." + patch + (build == 1 ? "" : "-" + build);
     }
 
     @Override
@@ -102,7 +123,7 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
             this.page = page == null ? "" : page;
             this.draft = draft;
             this.prerelease = prerelease;
-            this.version = parseTag(tag);
+            this.version = parseTag(tag, this.body);
         }
 
         /** The APK to install: the first .apk asset, else null */
@@ -124,7 +145,7 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
     }
 
     /**
-     * The newest release an update can come from: an android-v tag, not a draft, not a pre-release (a pre-release is
+     * The newest release an update can come from: a vX.Y.Z or android-v tag, not a draft, not a pre-release (a pre-release is
      * how a test build stays away from players), with an .apk; by version, not by date. null: none.
      */
     static Release newest(List<Release> releases) {
@@ -138,11 +159,12 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
         return best;
     }
 
-    /** Releases with our tag that newest() skipped (no .apk, pre-release): for the "nothing found" line */
+    /** Releases that newest() skipped (draft, pre-release; no .apk only for an android-v tag, a plain vX.Y.Z may be
+     *  a source-only release): for the "nothing found" line */
     static int skipped(List<Release> releases) {
         int n = 0;
         for (Release r : releases)
-            if (r.version != null && (r.draft || r.prerelease || r.apk() == null))
+            if (r.version != null && (r.draft || r.prerelease || (r.apk() == null && r.tag.startsWith(TAG_PREFIX))))
                 n++;
         return n;
     }
@@ -173,7 +195,7 @@ final class UpdateVersion implements Comparable<UpdateVersion> {
         boolean cut = false;
         for (String raw : body.replace("\r", "").split("\n")) {
             String l = raw.trim();
-            if (l.isEmpty() || SHA256.matcher(l).matches() || GAME_ABI.matcher(l).matches() || l.startsWith("```")
+            if (l.isEmpty() || SHA256.matcher(l).matches() || GAME_ABI.matcher(l).matches() || BUILD.matcher(l).matches() || l.startsWith("```")
                     || l.startsWith("<!--"))
                 continue;
             l = l.replaceFirst("^#+\\s*", "").replaceFirst("^[-*+]\\s+", "• ").replace("**", "").replace("__", "")

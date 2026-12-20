@@ -200,6 +200,10 @@ Balanced* (the screen's shape, 2x resolution, 60 fps). In the game, **Back** ope
 quick save, quit to the launcher). If the app says the code pack was built for another version: build it again from
 the source of your APK's release (step 2) and import it again.
 
+**Save anywhere, both games:** *Settings* (the gear) *> Save > Save game here* opens the game's own Save menu where you
+stand; the slots below it load a save (press twice). Saving needs you on foot, outdoors, with no mission and no wanted
+level; the page says why when it can't.
+
 ## iPhone and iPad (a Mac and Xcode needed)
 
 One app, both games: `GTAStoriesRecompiled.app` is the runtime, and each game's code, recompiled from your own disc, is a

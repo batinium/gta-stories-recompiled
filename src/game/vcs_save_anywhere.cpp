@@ -24,6 +24,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <sstream>
@@ -59,6 +60,13 @@ namespace vcs::saveanywhere
         constexpr uint32_t kPadRead = 0x00449488u;    // scePadRead: called by the pad update, between frames
         constexpr uint32_t kCardScan = 0x00276BF0u;   // FUN_00276bf0(manager, port): list the card, find the slots
         constexpr uint32_t kSaveSlot = 0x002778A8u;   // FUN_002778a8(manager, slot 0..7): write the save
+        // The pause menu's Load Game action FUN_003b84f0(menu manager, slot 0..7): FUN_003adee0(slot) reads the file
+        // through (1: it can be loaded), then FUN_003ac960() frees the check's buffer and the load flag goes up; the
+        // main loop (0x21ee28 / 0x21ee48) leaves the frame on it and runs the world re-init, which loads the save. (The
+        // manager's +0x58 = 1 the action also sets only closes the menu.)
+        constexpr uint32_t kLoadCheck = 0x003ADEE0u;
+        constexpr uint32_t kLoadCleanup = 0x003AC960u;
+        constexpr uint32_t kLoadRequest = 0x00489F24u;
         constexpr uint32_t kGenericLoad = 0x003ADAE0u; // world init's load of a save (game-internals.md 10d)
         // The newest slot (game-internals.md 10d): FUN_002762a8(manager, port, name out) rescans the card
         // (FUN_00277318: each slot's header date into manager + 0x4C0 + slot * 0x18) and keeps the slot whose date
@@ -71,7 +79,22 @@ namespace vcs::saveanywhere
 
         // ---- Script commands (VCS numbers, checked in game: game-internals.md 11e, docs/TRAINER.md) -------------
         constexpr uint16_t SET_CHAR_COORDINATES = 0x0044, STORE_WANTED_LEVEL = 0x0110, LOAD_SCENE = 0x0253,
-                           ACTIVATE_SAVE_MENU = 0x0260, SET_AREA_VISIBLE = 0x02EA, TERMINATE = 0x0023;
+                           SET_AREA_VISIBLE = 0x02EA, TERMINATE = 0x0023;
+
+        // ---- What a save point stores (game-internals.md 11l) ---------------------------------------------------------
+        // The save points' script ends in MAIN.SCM's subroutine 0xC646(fade back in): player control off, global 684 = 1
+        // (busy), **global 4 = 1** ("saved at a save point"), the spawn 678..680 into 174..176, the weapons and ammo into
+        // 134..163 (subroutine 0xC4C3), weapon in hand / armour / money into 164..166, fade out, ACTIVATE_SAVE_MENU, wait,
+        // fade in, control on, globals 684 and 4 back to 0. After a load every script starts anew, and the main script
+        // takes the load path only with global 4 == 1 (0x7A7A, 0x2AE5F: the player to the spawn, heading global 177, the
+        // weapons back); with 0 it starts a new game. So a save made without it loads as a new game.
+        constexpr uint32_t kSaveSubroutine = 0xC646u, kStoreWeapons = 0xC4C3u;
+        constexpr uint32_t kTerminateIp = 0x16E90u; // a TERMINATE_THIS_SCRIPT of the main script, to return onto
+        constexpr uint32_t gSavedAtSavePoint = 4u, gSavedSpawn = 174u, gSpawnHeading = 177u, gSpawn = 678u, gBusy = 684u,
+                           gSafehouse = 171u, gEmpireSite = 172u, gCurrentWeapon = 164u, gArmour = 165u, gMoney = 166u;
+        constexpr uint32_t kCurrLevel = 0x004CD118u; // CGame::currLevel (1, 2)
+        constexpr uint16_t GET_CHAR_HEADING = 0x00CE, STORE_SCORE = 0x0096, GET_CURRENT_CHAR_WEAPON = 0x02C0,
+                           GET_CHAR_ARMOUR = 0x02FE, SET_SAVE_POSITION = 0x04D5;
 
         constexpr int kStableFrames = 45;   // frames standing / walking in one area before a save is allowed
         constexpr float kRestoreDistance = 10.0f; // metres: closer than this, the load already put him there
@@ -97,6 +120,7 @@ namespace vcs::saveanywhere
                 return *this;
             }
             Code &player() { return put(0xCF).put(0xA5); }
+            Code &global(uint32_t n) { return put(0xCDu + (n >> 8)).put(n & 0xFFu); }
             Code &local(int n) { return put(static_cast<uint32_t>(0x0D + n)); }
             Code &put(uint32_t b)
             {
@@ -191,7 +215,8 @@ namespace vcs::saveanywhere
         {
             None,
             Menu,
-            Quick
+            Quick,
+            Load // (the request: | slot << 8)
         };
         std::atomic<int> g_request{None}; // any thread -> the next running frame kick
         std::atomic<bool> g_busy{false};
@@ -202,14 +227,15 @@ namespace vcs::saveanywhere
         enum class Phase
         {
             Idle,
-            CheckWanted, // STORE_WANTED_LEVEL into a local of our script
-            MenuOpening, // ACTIVATE_SAVE_MENU started: the menu opens and pauses the game
-            MenuOpen,    // until the game runs again
-            Direct,      // the quick save's chain, at the next scePadRead
+            CheckWanted, // STORE_WANTED_LEVEL (and the heading) into locals of our script
+            MenuOpen,    // the game's save subroutine runs: fade, the Save menu, fade back
+            Prepare,     // quick save: the scripts that store the weapons, armour and money
+            Direct,      // the chain (quick save, load), at the next scePadRead
         };
         Phase g_phase = Phase::Idle;  // game thread (the hooks run on it too)
         Kind g_kind = None;
-        uint32_t g_script = 0;
+        uint32_t g_script = 0, g_script2 = 0;
+        float g_heading = 0.0f;       // the player's, degrees
         uint64_t g_phaseFrames = 0;
         Spot g_spot;                  // where the player stands for the save being made
 
@@ -255,6 +281,9 @@ namespace vcs::saveanywhere
             Scan,   // FUN_00276bf0 running
             Save,   // FUN_002778a8 running
             Rescan, // FUN_00276bf0 running
+            LoadScan,    // a load: FUN_00276bf0 running
+            LoadCheck,   // FUN_003adee0 running
+            LoadCleanup, // FUN_003ac960 running
             Done,
         };
         struct Chain
@@ -262,11 +291,14 @@ namespace vcs::saveanywhere
             Step step = Step::Off;
             uint32_t slot = 0; // 0..7
             uint32_t ra = 0, sp = 0, v0 = 0, status = 0;
+            bool load = false, loadable = false; // load: the slot is loaded, not written; loadable: its check passed
         };
         Chain g_chain;
+        int g_loadDone = 0, g_loadSlot = 0; // a load's chain ran: 1 the load is asked for, -1 the slot's check failed
 
         PS2Runtime::RecompiledFunction g_padRead = nullptr, g_saveSlot = nullptr, g_load = nullptr;
         PS2Runtime::RecompiledFunction g_newest = nullptr, g_compare = nullptr;
+        bool g_loadable = false; // the game's load check functions are there
 
         // VCS_LOAD_SLOT=<1..8> (the launcher's Saves > Slot N): the boot's load takes that slot instead of the newest.
         // Only in memory: the date comparison answers for it; the card and its files are never touched. Off after the
@@ -310,8 +342,8 @@ namespace vcs::saveanywhere
             Chain &c = g_chain;
             const bool resumed = c.step != Step::Off && c.step != Step::Armed && c.step != Step::Done &&
                                  ctx->pc == kPadRead && GPR_U32(ctx, 29) == c.sp;
-            const auto call = [&](uint32_t function, uint32_t a1, Step next) {
-                SET_GPR_U32(ctx, 4, kCardManager);
+            const auto call = [&](uint32_t function, uint32_t a1, Step next, uint32_t a0 = kCardManager) {
+                SET_GPR_U32(ctx, 4, a0);
                 SET_GPR_U32(ctx, 5, a1);
                 SET_GPR_U32(ctx, 31, kPadRead);
                 ctx->pc = function;
@@ -327,24 +359,43 @@ namespace vcs::saveanywhere
                 c.ra = ra;
                 c.sp = sp;
                 c.v0 = GPR_U32(ctx, 2);
-                log(fmt("quick save: slot %u", c.slot + 1));
-                return call(kCardScan, 0, Step::Scan);
+                log(fmt(c.load ? "load: slot %u" : "quick save: slot %u", c.slot + 1));
+                return call(kCardScan, 0, c.load ? Step::LoadScan : Step::Scan);
             }
-            switch (c.step)
-            {
-            case Step::Scan:
-                wr32(rdram, kSavingFlag, 1);
-                return call(kSaveSlot, c.slot, Step::Save);
-            case Step::Save:
-                wr32(rdram, kSavingFlag, 0);
-                c.status = rd32(rdram, kCardManager + 0x54);
-                return call(kCardScan, 0, Step::Rescan);
-            default: // Rescan: back to the pad update with the pad's answer
+            const auto finish = [&] { // back to the pad update with the pad's answer
                 SET_GPR_U32(ctx, 2, c.v0);
                 SET_GPR_U32(ctx, 31, c.ra);
                 ctx->pc = c.ra;
                 c.step = Step::Done;
-                return;
+            };
+            switch (c.step)
+            {
+            case Step::Scan:
+            {
+                const uint32_t space = rd32(rdram, kScriptSpacePtr); // as 0xC646 (the weapons: Phase::Prepare)
+                wr32(rdram, space + 4 * gSavedAtSavePoint, 1);
+                const float spot[4] = {g_spot.x, g_spot.y, g_spot.z, g_heading}; // 174..177
+                std::memcpy(rdram + ((space + 4 * gSavedSpawn) & kRamMask), spot, sizeof(spot));
+                wr32(rdram, kSavingFlag, 1);
+                return call(kSaveSlot, c.slot, Step::Save);
+            }
+            case Step::Save:
+                wr32(rdram, kSavingFlag, 0);
+                wr32(rdram, rd32(rdram, kScriptSpacePtr) + 4 * gSavedAtSavePoint, 0);
+                c.status = rd32(rdram, kCardManager + 0x54);
+                return call(kCardScan, 0, Step::Rescan);
+            case Step::LoadScan:
+                return call(kLoadCheck, 0, Step::LoadCheck, c.slot);
+            case Step::LoadCheck:
+                if (GPR_U32(ctx, 2) == 0) // missing or damaged: nothing was changed, play goes on
+                    return finish();
+                c.loadable = true;
+                return call(kLoadCleanup, 0, Step::LoadCleanup, 0);
+            case Step::LoadCleanup:
+                wr32(rdram, kLoadRequest, 1); // the main loop's, at the end of this frame
+                return finish();
+            default: // Rescan
+                return finish();
             }
         }
 
@@ -353,7 +404,7 @@ namespace vcs::saveanywhere
         {
             if (ctx->pc == kSaveSlot) // a call (a resume after a checkpoint comes with pc inside the function)
             {
-                const bool ours = g_phase == Phase::MenuOpening || g_phase == Phase::MenuOpen || g_phase == Phase::Direct;
+                const bool ours = g_phase == Phase::MenuOpen || (g_phase == Phase::Direct && !g_chain.load);
                 g_saveSeen = {true, ours, static_cast<int>(GPR_U32(ctx, 5) & 0xFFu) + 1,
                               rd32(rdram, kGameTimeMs) + rd32(rdram, kPlayTimeBase), g_spot};
             }
@@ -408,6 +459,10 @@ namespace vcs::saveanywhere
                 }
                 g_after = AfterLoad{};
                 g_after.seen = true;
+                g_busy = false; // (a load of ours is under way: the frame kick's phase may not see its end)
+                g_phase = Phase::Idle;
+                g_kind = None;
+                g_loadDone = 0;
                 if (g_chain.step == Step::Armed) // (a quick save asked for just before: not into the load)
                     g_chain.step = Step::Off;
             }
@@ -425,6 +480,14 @@ namespace vcs::saveanywhere
                 return "Not during a cutscene or a scripted camera";
             if (freecam::flying())
                 return "Turn the free camera off first";
+            const uint32_t space = rd32(ram, kScriptSpacePtr);
+            const auto global = [&](uint32_t n) { return static_cast<int32_t>(rd32(ram, space + 4 * n)); };
+            if (global(gSafehouse) != -1 || global(gEmpireSite) != -1) // (a load would set that building up)
+                return "Inside a safehouse or a business: use its save point";
+            if (rd32(ram, kCurrArea) != 0) // the load does not bring an interior back
+                return "Not inside a building";
+            if (global(gBusy) != 0)
+                return "Not right now";
             const uint32_t state = rd32(ram, ped + kPedState);
             if (state == 0x39 || state == 0x3A)
                 return "Not while the player is down";
@@ -437,13 +500,49 @@ namespace vcs::saveanywhere
             return {};
         }
 
+        // Why a load cannot start now ("" when it can). As the pause menu's Load Game: during a mission or in a car is
+        // fine (the world is set up anew); not where the pause menu would not open either.
+        std::string loadReasonNow(uint8_t *ram, bool inGame)
+        {
+            if (!inGame)
+                return "not in a game yet";
+            if (g_after.seen)
+                return "a save is still loading";
+            if (vcs::frontend::open())
+                return "a menu is open";
+            if (rd32(ram, kCameraLooksAtPlayer) != 1)
+                return "not during a cutscene or a scripted camera";
+            if (freecam::flying())
+                return "turn the free camera off first";
+            return {};
+        }
+
+        // MAIN.SCM is the one the addresses above were read in (a mod may bring its own)
+        bool saveScriptThere(const uint8_t *ram)
+        {
+            const uint32_t space = rd32(ram, kScriptSpacePtr);
+            const auto is = [&](uint32_t ip, std::initializer_list<uint8_t> bytes) {
+                return std::equal(bytes.begin(), bytes.end(), ram + ((space + ip) & kRamMask));
+            };
+            return is(kSaveSubroutine, {0x45, 0x00, 0xCF, 0xA5}) && is(0xC660, {0x04, 0x00, 0xCD, 0x04, 0x07, 0x01}) &&
+                   is(0xC6C6, {0x60, 0x02, 0x01, 0x00}) && is(kStoreWeapons, {0x04, 0x00, 0x0D, 0x01}) &&
+                   is(kTerminateIp, {0x23, 0x00});
+        }
+
+        // A script of ours still runs, wherever its IP is (rig::scriptActive knows only code in its own slot)
+        bool scriptRuns(const uint8_t *ram, uint32_t script)
+        {
+            return script && ram[(script + 0x208) & kRamMask] &&
+                   std::strncmp(reinterpret_cast<const char *>(ram + ((script + 0x20F) & kRamMask)), "saveany", 7) == 0;
+        }
+
         void finishRequest(const std::string &notice)
         {
             if (!notice.empty())
                 vcs::trainer::notify(notice);
             g_phase = Phase::Idle;
             g_kind = None;
-            g_script = 0;
+            g_script = g_script2 = 0;
             g_busy = false;
         }
 
@@ -599,6 +698,7 @@ namespace vcs::saveanywhere
         g_padRead = runtime.lookupFunction(kPadRead);
         g_saveSlot = runtime.lookupFunction(kSaveSlot);
         g_load = runtime.lookupFunction(kGenericLoad);
+        g_loadable = runtime.lookupFunction(kLoadCheck) && runtime.lookupFunction(kLoadCleanup);
         if (!g_padRead || !g_saveSlot || !g_load)
             return log("the game's pad read / save / load functions are not there: off");
         runtime.replaceFunction(kPadRead, &padReadHook);
@@ -621,14 +721,23 @@ namespace vcs::saveanywhere
                 log(fmt("VCS_LOAD_SLOT=%d: the boot's load takes slot %d", slot, slot));
             }
         }
-        // control channel (tests): saveanywhere here | quick | state
+        // control channel (tests): saveanywhere here | quick | load <slot> | slots | state
         ps2control::addCommand("saveanywhere", [](const std::string &args, ps2control::Reply reply) {
             if (args == "here")
                 saveHere();
             else if (args == "quick")
                 quickSave();
+            else if (int slot = 0; std::sscanf(args.c_str(), "load %d", &slot) == 1)
+                load(slot);
+            else if (args == "slots")
+            {
+                std::string out = "ok";
+                for (const Slot &s : slots())
+                    out += fmt(" %d=", s.slot) + (s.name.empty() ? std::string("-") : "\"" + s.name + "\"");
+                return reply(out);
+            }
             else if (args != "state" && !args.empty())
-                return reply("error usage: saveanywhere here | quick | state");
+                return reply("error usage: saveanywhere here | quick | load <slot> | slots | state");
             const std::string why = whyNot();
             reply(fmt("ok busy=%d restore=%d why=", busy() ? 1 : 0, restoreAfterLoad() ? 1 : 0) + (why.empty() ? "-" : why));
         });
@@ -665,7 +774,14 @@ namespace vcs::saveanywhere
         checkSave(ram);
         afterLoad(ram, ped, running, inGame);
         if (g_chain.step == Step::Done)
+        {
+            if (g_chain.load)
+            {
+                g_loadSlot = static_cast<int>(g_chain.slot) + 1;
+                g_loadDone = g_chain.loadable ? 1 : -1;
+            }
             g_chain = {};
+        }
 
         switch (g_phase)
         {
@@ -673,10 +789,29 @@ namespace vcs::saveanywhere
         {
             if (!running) // (the pause menu, the side panel): the request waits for the game to run
                 break;
-            const int kind = g_request.exchange(None);
+            const int asked = g_request.exchange(None);
+            const int kind = asked & 0xFF, slot = asked >> 8;
             if (kind == None)
                 break;
             g_busy = true;
+            if (kind == Load)
+            {
+                const std::string no = loadReasonNow(ram, inGame);
+                if (!no.empty())
+                    finishRequest("Cannot load now: " + no);
+                else if (slots()[slot - 1].name.empty())
+                    finishRequest(fmt("Slot %d is empty", slot));
+                else
+                {
+                    g_kind = Load;
+                    g_phaseFrames = 0;
+                    g_chain = {Step::Armed, static_cast<uint32_t>(slot - 1)};
+                    g_chain.load = true;
+                    g_phase = Phase::Direct;
+                    vcs::trainer::notify(fmt("Loading slot %d...", slot));
+                }
+                break;
+            }
             if (!why.empty())
             {
                 finishRequest("Cannot save here: " + why);
@@ -685,6 +820,7 @@ namespace vcs::saveanywhere
             g_kind = static_cast<Kind>(kind);
             Code code;
             code.op(STORE_WANTED_LEVEL).player().local(0);
+            code.op(GET_CHAR_HEADING).player().local(1);
             g_script = code.start(ram);
             if (!g_script)
             {
@@ -716,49 +852,78 @@ namespace vcs::saveanywhere
                 finishRequest("Cannot save here: " + why);
                 break;
             }
+            if (!saveScriptThere(ram))
+            {
+                finishRequest("Cannot save here: the game's script is not the original one");
+                break;
+            }
+            g_heading = rdf(ram, g_script + 0x58);
             g_spot = playerSpot(ram, ped);
             saveshots::requestFresh(); // its picture, before the menu or the notices show (onHostFrame)
             g_phaseFrames = 0;
             g_savedSlot = 0;
             if (g_kind == Quick)
             {
-                g_chain = {Step::Armed, static_cast<uint32_t>(kQuickSlot - 1)};
-                g_phase = Phase::Direct;
+                Code code; // what 0xC646 stores besides the weapons
+                code.op(GET_CURRENT_CHAR_WEAPON).player().global(gCurrentWeapon);
+                code.op(GET_CHAR_ARMOUR).player().global(gArmour);
+                code.op(STORE_SCORE).player().global(gMoney);
+                code.op(SET_SAVE_POSITION).f(g_spot.x).f(g_spot.y).f(g_spot.z).i(1).i(rd32(ram, kCurrLevel) == 2 ? 2 : 1);
+                g_script = code.start(ram);
+                g_script2 = vcs::rig::startScriptAt(ram, kStoreWeapons, "saveany", kTerminateIp);
+                if (!g_script || !g_script2)
+                    finishRequest("Cannot save now: the game's script slots are all in use");
+                else
+                    g_phase = Phase::Prepare;
                 break;
             }
             {
-                Code code;
-                code.op(ACTIVATE_SAVE_MENU); // what a safehouse runs: the game's Save menu, the game paused under it
-                g_script = code.start(ram);
+                // what a save point runs, with this spot as the spawn: fade out, the game's Save menu, fade back in
+                const uint32_t space = rd32(ram, kScriptSpacePtr);
+                const float spot[3] = {g_spot.x, g_spot.y, g_spot.z};
+                std::memcpy(ram + ((space + 4 * gSpawn) & kRamMask), spot, sizeof(spot));
+                std::memcpy(ram + ((space + 4 * gSpawnHeading) & kRamMask), &g_heading, 4);
+                g_script = vcs::rig::startScriptAt(ram, kSaveSubroutine, "saveany", kTerminateIp);
+                if (g_script)
+                    wr32(ram, g_script + 0x54, 1); // its parameter: fade back in
             }
             if (!g_script)
             {
                 finishRequest("Cannot save now: the game's script slots are all in use");
                 break;
             }
-            g_phase = Phase::MenuOpening;
-            break;
-        case Phase::MenuOpening:
-            if (!running)
-            {
-                if (vcs::rig::scriptActive(ram, g_script)) // paused by something else before it ran: again later
-                {
-                    vcs::rig::cancelCodeScript(ram, g_script);
-                    g_request = g_kind;
-                    g_phase = Phase::Idle;
-                    break;
-                }
-                g_phase = Phase::MenuOpen; // the menu is up
-                break;
-            }
-            if (++g_phaseFrames > 90)
-                finishRequest("The save menu did not open");
+            g_phase = Phase::MenuOpen;
             break;
         case Phase::MenuOpen:
-            if (running) // closed: saved or not, checkSave has seen it
+            if (!scriptRuns(ram, g_script)) // closed and faded back in: saved or not, checkSave has seen it
                 finishRequest({});
             break;
+        case Phase::Prepare:
+            if (scriptRuns(ram, g_script) || scriptRuns(ram, g_script2))
+                break;
+            g_chain = {Step::Armed, static_cast<uint32_t>(kQuickSlot - 1)};
+            g_phase = Phase::Direct;
+            break;
         case Phase::Direct:
+            if (g_kind == Load)
+            {
+                if (g_loadDone != 0) // the chain ran: the load is on its way (loadHook ends the request), or refused
+                {
+                    if (g_loadDone < 0)
+                        finishRequest(fmt("Slot %d cannot be loaded (missing or damaged)", g_loadSlot));
+                    else if (++g_phaseFrames > 600)
+                        finishRequest("The load did not start");
+                    else
+                        break;
+                    g_loadDone = 0;
+                }
+                else if (g_chain.step == Step::Off || (g_chain.step == Step::Armed && ++g_phaseFrames > 300))
+                {
+                    g_chain = {};
+                    finishRequest("The load did not start");
+                }
+                break;
+            }
             if (g_chain.step == Step::Off) // done (checkSave has told when it worked)
             {
                 finishRequest(g_savedSlot == kQuickSlot ? std::string()
@@ -796,6 +961,12 @@ namespace vcs::saveanywhere
     {
         if (!busy())
             g_request = Quick;
+    }
+
+    void load(int slot)
+    {
+        if (g_loadable && !busy() && slot >= 1 && slot <= 8)
+            g_request = Load | slot << 8;
     }
 
     std::string whyNot()

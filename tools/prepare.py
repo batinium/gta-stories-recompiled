@@ -17,6 +17,7 @@ left alone (the player chose one game). For each disc given:
     (`tools/build.py --launcher`) when it is missing or older than the launcher's source (launcher/, VERSION); a
     folder that brings a current one skips this;
   - the disc is checked (tools/vcs_disc.py: Vice City Stories SLUS_215.90, Liberty City Stories SLUS_214.23);
+  - saves a release before 0.3.3 left in the player's own data folder are copied into RecompLauncher's, when that has none;
   - when the game in the build folder is current (tools/doctor.py's build check: source, generated code, CPU), nothing
     is built;
   - else `tools/build.py --game G --recompile-if-needed ISO --progress json` runs and its `@vcs {...}` events (toolchain.py)
@@ -31,6 +32,7 @@ import argparse
 import json
 import os
 import queue
+import shutil
 import subprocess
 import sys
 import threading
@@ -264,6 +266,33 @@ def reason(game, error, tail, code):
     return lines
 
 
+def adopt_old_saves(games):
+    """[recomplauncher] 0.3.2 and older kept their saves in the player's own data folder also under RecompLauncher; since
+    0.3.3 the game uses RecompLauncher's {data}. The old saves are copied there once, while the new card is empty."""
+    managed = os.environ.get("RECOMPLAUNCHER_DATA")
+    if not managed or os.environ.get("VCS_DATA_DIR"):
+        return
+    import backup
+    for game in games:
+        old = backup.own_data_dir(game)
+        try:
+            if backup.adopt_saves(old, os.path.join(os.path.abspath(managed), game.upper())):
+                out("%s: your earlier saves were copied from %s (the originals stay there)" % (GAME_NAMES[game], old))
+        except OSError as e:
+            fail("%s: your earlier saves in %s could not be copied (%s). They are unchanged." % (GAME_NAMES[game], old, e),
+                 "Close the game, check the free space, then press Set Up again.")
+
+
+def require_git():
+    """The first build fetches its libraries with git, unless the folder brings them (deps/). Without it CMake's own
+    failure reads like a network problem."""
+    if shutil.which("git") or os.path.isdir(tc.DEPS_DIR):
+        return
+    fail("Git is needed for the first build and was not found.",
+         "Install it%s, restart RecompLauncher, then press Set Up again." % (
+             " from git-scm.com or with: winget install Git.Git" if tc.IS_WINDOWS else " with your system's package manager"))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--lcs-iso", metavar="PATH", help="your Liberty City Stories disc image (.iso, USA, SLUS-21423)")
@@ -284,6 +313,7 @@ def main(argv=None):
         # the launcher is built all the same: the folder then has its program (RecompLauncher's prepare.done names it),
         # and the player can choose the disc in it (Windows test 2026-12-01: nothing was built without a disc)
         if not launcher_current():
+            require_git()
             bar = Bar(0, 1)
             progress_line(bar.lo, "%s: starting the build" % GAME_NAMES["launcher"])
             ok, error, tail, code = run_build("launcher", bar)
@@ -301,9 +331,13 @@ def main(argv=None):
                  "Pick the USA %s disc image (.iso, serial %s) and press Set Up again." % (GAME_NAMES[game], GAME_SERIAL[game]))
         out("%s: the disc is right (%s)" % (GAME_NAMES[game], check.get("title") or check.get("boot") or "ok"))
 
+    adopt_old_saves([g for g, _ in discs])
+
     todo = [(g, p) for g, p in discs if not is_current(g, ARGS_ISO[g])]
     if not launcher_current():  # first: the games' build starts from the launcher's own folder
         todo.insert(0, ("launcher", None))
+    if todo:
+        require_git()
     built = {}
     for slot, (game, _) in enumerate(todo):
         bar = Bar(slot, len(todo))

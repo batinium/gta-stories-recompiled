@@ -50,6 +50,11 @@ def data_dir():
         return os.environ["VCS_DATA_DIR"]
     if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder holds each game's folder (VCS, LCS)
         return os.path.join(os.environ["RECOMPLAUNCHER_DATA"], tc.GAME.upper())
+    return own_data_dir(tc.GAME)
+
+
+def own_data_dir(game):
+    """The game's data folder outside RecompLauncher (and where every release before 0.3.3 kept it, also under it)."""
     if tc.IS_WINDOWS:
         base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
     elif tc.IS_MACOS:
@@ -57,7 +62,7 @@ def data_dir():
     else:
         xdg = os.environ.get("XDG_DATA_HOME", "")
         base = os.path.join(xdg if xdg.startswith("/") else os.path.expanduser("~/.local/share"), "GTAStoriesRecomp")
-    return os.path.join(base, tc.GAME.upper())
+    return os.path.join(base, game.upper())
 
 
 def card_folder():
@@ -100,11 +105,11 @@ def creation_time(path):
     return getattr(st, "st_birthtime", st.st_ctime if tc.IS_WINDOWS else st.st_mtime)
 
 
-def card_entries():
+def card_entries(root=None, folders=CARDS):
     """(relative path, is_dir, creation time, modification time) of everything on the cards, in creation order."""
     entries = []
-    root = data_dir()
-    for card in CARDS:
+    root = root or data_dir()
+    for card in folders:
         base = os.path.join(root, card)
         if not os.path.isdir(base):
             continue
@@ -201,6 +206,40 @@ def set_times(path, ctime, mtime, is_dir):
     c, m = filetime(ctime), filetime(mtime)
     k32.SetFileTime(handle, ctypes.byref(c), None, ctypes.byref(m))
     k32.CloseHandle(handle)
+
+
+def has_files(folder):
+    return any(files for _, _, files in os.walk(folder))
+
+
+def adopt_saves(source, target):
+    """[recomplauncher] The cards (and the saves' pictures) of one data folder copied into another whose card is still
+    empty; True when copied. The source is only read. Copied next to the target first and moved in with mc0 last, so a
+    copy cut short is done again the next time and never looks like a card with saves."""
+    if os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target)):
+        return False
+    if has_files(os.path.join(target, "mc0")) or not has_files(os.path.join(source, "mc0")):
+        return False
+    folders = ("save_shots", "mc1", "mc0")
+    stage = os.path.join(target, "saves-copy.tmp")
+    shutil.rmtree(stage, ignore_errors=True)
+    entries = card_entries(source, folders)
+    for rel, is_dir, _, _ in entries:  # in creation order, as restore() does
+        path = os.path.join(stage, *rel.split("/"))
+        os.makedirs(path if is_dir else os.path.dirname(path), exist_ok=True)
+        if not is_dir:
+            shutil.copyfile(os.path.join(source, *rel.split("/")), path)
+    for rel, is_dir, ctime, mtime in reversed(entries):
+        set_times(os.path.join(stage, *rel.split("/")), ctime, mtime, is_dir)
+    for folder in folders:
+        new, old = os.path.join(stage, folder), os.path.join(target, folder)
+        if not os.path.isdir(new) or has_files(old):
+            continue
+        if os.path.isdir(old):
+            shutil.rmtree(old)
+        os.replace(new, old)
+    shutil.rmtree(stage, ignore_errors=True)
+    return True
 
 
 def restore(name, force=False):

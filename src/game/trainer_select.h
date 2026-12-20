@@ -67,7 +67,7 @@ namespace game::trainer
 }
 
 // The trainer's Save game page (`namespace sa = game::saves`): VCS's save anywhere (game/vcs_save_anywhere.h) or
-// LCS's (game/lcs_save.h). Both use slot kQuickSlot (8) for the quick save; LCS also has a quick load and no
+// LCS's (game/lcs_save.h). Both use slot kQuickSlot (8) for the quick save; both load any slot from anywhere. LCS has no
 // "put me back after loading" (the row is hidden there: lcs::trainer::shown).
 namespace game::saves
 {
@@ -85,12 +85,8 @@ namespace game::saves
         if (!game::isLcs())
             vcs::saveanywhere::setRestoreAfterLoad(on);
     }
-    inline bool hasQuickLoad() { return game::isLcs(); }
-    inline void quickLoad()
-    {
-        if (game::isLcs())
-            lcs::save::quickLoad();
-    }
+    inline void load(int slot) { game::isLcs() ? lcs::save::quickLoad(slot) : vcs::saveanywhere::load(slot); }
+    inline void quickLoad() { load(kQuickSlot); }
     inline std::vector<Slot> slots()
     {
         if (!game::isLcs())

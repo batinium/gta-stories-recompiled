@@ -334,14 +334,14 @@ extern "C"
     }
 
     // The Game page's save rows (SidePanel): 0 = "Save game here" (the game's Save menu), 1 = quick save to the quick
-    // slot, 2 = quick load from it (LCS only: VCS loads only from its frontend). [lcs] game::saves picks VCS's
+    // slot, 2 = quick load from it. [lcs] game::saves picks VCS's
     // (vcs_save_anywhere.h) or LCS's (lcs_save.h). The outcome is a trainer notice on screen. Any thread (both queue
     // the request for the game thread).
     JNIEXPORT void JNICALL Java_io_github_batinium_vcsrecomp_SidePanel_nativeSaveAnywhere(JNIEnv *, jclass, jint what)
     {
         namespace sa = game::saves;
         if (what == 2)
-            sa::quickLoad(); // nothing on VCS
+            sa::quickLoad();
         else if (what == 1)
             sa::quickSave();
         else

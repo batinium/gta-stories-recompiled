@@ -236,6 +236,8 @@ namespace ui
         // [fork] The Save game page (game/vcs_save_anywhere.h, docs/TRAINER.md "Save anywhere"). The quick save
         // overwrites its slot: a used one asks for a second Enter within 3 s.
         double g_quickConfirmUntil = 0.0;
+        int g_loadConfirmSlot = 0; // the slot whose load waits for its second Enter
+        double g_loadConfirmUntil = 0.0;
         void buildSavePage(std::vector<Row> &rows)
         {
             namespace sa = game::saves; // [lcs] vcs::saveanywhere, or LCS's saves (game/trainer_select.h)
@@ -274,16 +276,22 @@ namespace ui
             restore.change = [](int) { sa::setRestoreAfterLoad(!sa::restoreAfterLoad()); };
             rows.push_back(restore);
             for (const sa::Slot &s : slots)
-                rows.push_back(actionRow("Slot " + std::to_string(s.slot) + ": " + (s.name.empty() ? "(empty)" : s.name), {},
-                                         "The card's saves (Load Game is on the pause menu's Game tab).", false));
-            if (sa::hasQuickLoad()) // [lcs] LCS's quick load (game/lcs_save.h)
-                rows.push_back(actionRow("Quick load (slot " + std::to_string(sa::kQuickSlot) + ")", sa::quickLoad,
-                                         quickName.empty() ? "Slot " + std::to_string(sa::kQuickSlot) + " is empty."
-                                                           : "Loads \"" + quickName + "\" now; what was not saved is lost.",
-                                         !quickName.empty() && !sa::busy()));
-            else
-            rows.push_back(actionRow("Quick load", {}, "Not offered: the game loads only from its own pause menu "
-                                                       "(Game > Load Game).", false));
+            {
+                // a slot's row loads it, Enter twice (what was not saved is lost)
+                const bool sure = g_loadConfirmSlot == s.slot && ImGui::GetTime() < g_loadConfirmUntil;
+                const std::string n = std::to_string(s.slot);
+                rows.push_back(actionRow(s.name.empty() ? "Slot " + n + ": (empty)" : (sure ? "Load slot " : "Slot ") + n + (sure ? " - sure?" : ": " + s.name),
+                                         [slot = s.slot, sure] {
+                                             if (sure)
+                                                 sa::load(slot);
+                                             g_loadConfirmSlot = sure ? 0 : slot;
+                                             g_loadConfirmUntil = ImGui::GetTime() + 3.0;
+                                         },
+                                         s.name.empty() ? "Slot " + n + " is empty."
+                                         : sure         ? "Enter again to load it; what was not saved is lost."
+                                                        : "Enter twice: loads this save, from wherever you are.",
+                                         !s.name.empty() && !sa::busy()));
+            }
         }
 
         std::vector<Row> buildPage(Page page)
@@ -300,7 +308,7 @@ namespace ui
                 rows.push_back(pageRow("Camera", Camera, "Free camera: fly anywhere. Hide the HUD."));
                 rows.push_back(pageRow("World", World, "Time of day, weather, game speed."));
                 rows.push_back(pageRow("Missions", Missions, "Start any story mission or side job."));
-                rows.push_back(pageRow("Save game", SaveGame, "Save here, away from a safehouse.")); // [fork]
+                rows.push_back(pageRow("Save and load", SaveGame, "Save here, away from a safehouse; load any save.")); // [fork]
                 break;
             case SaveGame: // [fork] save anywhere (game/vcs_save_anywhere.h)
                 buildSavePage(rows);

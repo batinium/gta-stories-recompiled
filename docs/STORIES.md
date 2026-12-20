@@ -244,7 +244,8 @@ from the starter, and the game's boot loads it as it loads any newest save:
 - **Vice City's starter must be a save point's save** (the barracks' save icon at Fort Baxter, right after "Mission
   Passed"): a quick save (`saveanywhere quick`, F9) of the same moment loads as a new game - the main script's
   "loaded" path needs what the save point sets (the save icon's script), as on Liberty City before `lcs_save.cpp`
-  learnt it (LCS.md) - so Vice City started over at Soldier. Liberty City's quick save works (`lcs_save.cpp` sets it).
+  learnt it (LCS.md) - so Vice City started over at Soldier. Since 2026-12-20 `vcs_save_anywhere.cpp` sets it too (game-internals.md 11l), as
+  `lcs_save.cpp` does for Liberty City; older such saves stay new games.
 - **Only a save point's save is installed** (`background_card`, 2026-11-19 starterfix): the quick save slot (8) of a starter card is
   dropped from the background card's copy (the starter folder is untouched), whatever the card holds; a card with only that
   slot is no starter (a new game in free roam).

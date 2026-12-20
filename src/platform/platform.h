@@ -208,6 +208,7 @@ namespace platform
     // delay (any thread).
     int64_t inputSnapshotNs();
     bool quitRequested(); // window closed
+    void requestQuit(const char *why); // [fork] the same as closing the window (the settings menu's Quit game)
     // [launcherfix] Shutdown guard: the first call (the window's close request, the control port's quit, the runtime
     // being told to stop) starts a thread that ends the process outright (logging why) if it is still here
     // VCS_QUIT_WATCHDOG_MS (default 3000) later - a join on a stuck GPU / audio / guest thread, a driver's exit, anything

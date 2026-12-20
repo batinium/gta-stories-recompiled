@@ -28,10 +28,11 @@ public final class UpdateVersionCheck {
         // names and tags
         UpdateVersion v = UpdateVersion.parseName("0.3.0-1");
         check(v != null && v.major == 0 && v.minor == 3 && v.patch == 0 && v.build == 1, "parse 0.3.0-1");
-        check(v != null && v.toString().equals("0.3.0-1") && v.tag().equals("android-v0.3.0-1"), "round trip");
+        check(v != null && v.toString().equals("0.3.0") && v.tag().equals("android-v0.3.0-1"), "round trip");
         check(v != null && v.code() == 300001, "versionCode of 0.3.0-1: " + (v == null ? "-" : v.code()));
         check(UpdateVersion.parseName("0.3.0-android") == null, "the old versionName is no version");
-        check(UpdateVersion.parseName("0.3.0") == null, "no build number");
+        check(UpdateVersion.parseName("0.3.4") != null && UpdateVersion.parseName("0.3.4").build == 1, "plain name is build 1");
+        check(UpdateVersion.parseName("0.3.4-2") != null && UpdateVersion.parseName("0.3.4-2").toString().equals("0.3.4-2"), "build 2 keeps -2");
         check(UpdateVersion.parseName("1.2.3-4-5") == null, "two build numbers");
         check(UpdateVersion.parseName(null) == null, "null");
         check(UpdateVersion.parseTag("v0.3.0") == null, "upstream's tag is not ours");
@@ -55,8 +56,9 @@ public final class UpdateVersionCheck {
         // the newest release: ours only, no drafts / pre-releases / releases without an .apk; by version, not order
         List<UpdateVersion.Release> rs = new ArrayList<>();
         check(UpdateVersion.newest(rs) == null, "no releases");
-        rs.add(release("v0.4.0", false, false, "", "app.apk"));
-        check(UpdateVersion.newest(rs) == null, "upstream tag only");
+        rs.add(release("v0.4.0", false, false, "", "source.zip"));
+        check(UpdateVersion.newest(rs) == null, "a plain tag without an .apk (source only, upstream)");
+        check(UpdateVersion.skipped(rs) == 0, "a source-only release is not a skip");
         rs.add(release("android-v0.3.0-2", false, false, "", "vcs-recomp-0.3.0-2.apk", "notes.txt"));
         rs.add(release("android-v0.3.0-10", false, false, "", "vcs-recomp-0.3.0-10.APK"));
         rs.add(release("android-v0.3.1-1", true, false, "", "a.apk"));
@@ -66,6 +68,19 @@ public final class UpdateVersionCheck {
         check(n != null && n.tag.equals("android-v0.3.0-10"), "newest: " + (n == null ? "-" : n.tag));
         check(n != null && n.apk().name.equals("vcs-recomp-0.3.0-10.APK"), "its .apk");
         check(UpdateVersion.skipped(rs) == 3, "skipped " + UpdateVersion.skipped(rs));
+        // plain tags with the APK: the build is 1, or the notes' `build:` line
+        check(UpdateVersion.parseTag("v0.3.4", "").toString().equals("0.3.4"), "plain tag, build 1");
+        check(UpdateVersion.parseTag("v0.3.4", "x\nbuild: 3\n").toString().equals("0.3.4-3"), "plain tag, build line");
+        check(UpdateVersion.parseTag("v0.3.4", "- `build: 2`").toString().equals("0.3.4-2"), "build in code");
+        check(UpdateVersion.parseTag("v0.3.4-1", "") == null && UpdateVersion.parseTag("v0.3", "") == null, "not a tag");
+        check(UpdateVersion.parseTag("android-v0.3.3-2", "build: 9").toString().equals("0.3.3-2"), "old tag wins");
+        rs.add(release("v0.3.1", false, false, "", "a.apk"));
+        check(UpdateVersion.newest(rs).tag.equals("v0.3.1"), "plain tag with an .apk is the newest");
+        rs.add(release("v0.3.0", false, false, "build: 11", "b.apk"));
+        check(UpdateVersion.newest(rs).tag.equals("v0.3.1"), "0.3.0-11 below 0.3.1-1");
+        check(UpdateVersion.summary("Hello\nbuild: 3", 3, 100).equals("Hello"), "build line not in the summary");
+        rs.remove(rs.size() - 1);
+        rs.remove(rs.size() - 1);
         UpdateVersion.Release two = rs.get(1);
         check(two.apk().name.endsWith(".apk"), "the .apk among other assets");
 

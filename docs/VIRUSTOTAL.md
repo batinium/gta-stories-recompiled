@@ -22,7 +22,7 @@ prints, logs or writes it. No key: exit code 3.
 
     python3 tools/virustotal.py --no-upload                 # lookup only: nothing leaves the machine
     python3 tools/virustotal.py                             # unknown files: asks y/N before each upload
-    python3 tools/virustotal.py --yes --write-notes docs/releases/v0.3.3.md
+    python3 tools/virustotal.py --yes --write-notes docs/releases/v0.3.4.md
     python3 tools/virustotal.py path/to/GTAStoriesRecompiled-0.3.3.apk    # explicit files
 
 Default files (version from `VERSION`, or `--version`): `build/dist/GTA-Stories-Recompiled-<v>-source.zip` (the one release

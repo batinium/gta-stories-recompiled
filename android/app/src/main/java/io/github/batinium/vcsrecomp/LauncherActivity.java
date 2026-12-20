@@ -323,6 +323,24 @@ public class LauncherActivity extends Activity implements MenuView.Host {
                 });
     }
 
+    /** [fork] the project's Discord page: it sends the browser on to the invite, which can change there without a new
+     *  version (the same page SA's launcher and README use) */
+    static final String DISCORD_PAGE = "https://batinium.github.io/gta-sa-ps2-recompiled/discord.html";
+
+    private MenuView.Item discordItem() {
+        return new MenuView.Item("Discord")
+                .value(() -> "Chat, help, screenshots · opens your browser")
+                .help("The project's Discord server. Bugs go to GitHub (About > Log and crash report has what to send): "
+                        + "they get lost in a chat. Some countries and networks block Discord.")
+                .action(() -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(DISCORD_PAGE)));
+                    } catch (Exception e) {
+                        Log.w("vcs", "[launcher] discord: " + e);
+                    }
+                });
+    }
+
     private void buildMenu() {
         // Play
         MenuView.Category play = menu.category("Play", MenuView.G_PLAY);
@@ -352,6 +370,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
                 .help("The bring-up test: a spinning picture and touch markers. Back leaves it.")
                 .enabled(() -> !busy)
                 .action(() -> play(true)));
+        play.add(discordItem()); // [fork] as SA's launcher: Discord on the first page
 
         // Disc
         MenuView.Category disc = menu.category("Disc", MenuView.G_DISC);
@@ -589,6 +608,7 @@ public class LauncherActivity extends Activity implements MenuView.Host {
                 .value(() -> "VCS PC port: gothamor/gta-vcs-recomp")
                 .help("The recompilation of Vice City Stories comes from that project; Liberty City Stories and this "
                         + "Android app are this project's. Problems on the phone with either game: report them here."));
+        about.add(discordItem());
         about.add(new MenuView.Item("Licence")
                 .value(() -> "GPL-3.0 (frame generation: or later)")
                 .help("The frame generation port is GPL-3.0-or-later. Lossless.dll is not part of this app: you bring your own copy."));

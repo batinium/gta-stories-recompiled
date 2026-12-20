@@ -15,7 +15,9 @@
 //   the player is put back there if the game's load put him more than 10 m away. The stamp is the save's own, so
 //   a line never applies to another save; a safehouse save in that slot drops the slot's line.
 //
-// Quick load is not offered: the game loads only from its frontend (the pause menu's Load Game), at world init.
+// - "Load" makes the pause menu's Load Game action FUN_003b84f0 without the menu (the slot's check, the load flag
+//   0x489F24 the main loop acts on), for any slot, chained like the quick save. Refused only during a cutscene / script
+//   camera, in the free camera or with the game's menu open.
 #pragma once
 
 #include <cstdint>
@@ -42,6 +44,7 @@ namespace vcs::saveanywhere
     // outcome is a trainer notice.
     void saveHere();  // the game's Save menu, here
     void quickSave(); // slot kQuickSlot, overwriting it
+    void load(int slot); // loads slot 1..8; what was not saved is lost
     std::string whyNot(); // "" when saving is possible now (as of the last frame kick), else the reason
     bool busy();          // a request is being carried out
     bool restoreAfterLoad();

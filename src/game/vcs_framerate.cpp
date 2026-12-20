@@ -18,6 +18,8 @@
 //   real time (VBlank events, timers and the IOP follow it) and presents the frame (runtime/ps2_present.h).
 #include "game/vcs_framerate.h"
 
+#include "game/even_pace.h"
+
 #include "platform/platform.h"
 #include "render/presenter.h"
 #include "ps2_runtime.h"
@@ -155,11 +157,7 @@ namespace vcs
 
         void evenPaceUpdate()
         {
-            constexpr int kWin = 128;
-            static float busy[kWin], whole[kWin];
-            static int head = 0, filled = 0, sinceChange = 0;
-            static int upWait = 0; // frames before a step up may follow a step down for the whole frame (below)
-            static int level = 0; // 0 = the cap
+            static EvenPace pace; // the decision: even_pace.h
             static double lastCap = -1.0;
             const int cap = g_cap.load(std::memory_order_relaxed);
             double capFps = cap == kCapRefresh ? platform::displayRefreshHz() : cap == kCapUnlimited ? 0.0 : cap;
@@ -170,7 +168,7 @@ namespace vcs
                 g_fastForward.load(std::memory_order_relaxed) > 1.0f)
             {
                 g_evenFps.store(0.0, std::memory_order_relaxed);
-                level = 0;
+                pace.reset();
                 lastCap = -1.0;
                 return;
             }
@@ -197,69 +195,20 @@ namespace vcs
             }
             if (lastCap != capFps)
             {
-                level = 0;
-                filled = 0;
-                sinceChange = 0;
+                pace.reset();
                 lastCap = capFps;
             }
-            level = std::min(level, nLevels - 1);
 
             float frameMs = 0.0f, busyMs = 0.0f;
             ps2perf::lastFrame(frameMs, busyMs);
             if (frameMs <= 0.0f || frameMs > 1000.0f)
                 return; // a load or a pause: not a frame to judge by
-            busy[head] = busyMs;
-            whole[head] = frameMs;
-            head = (head + 1) % kWin;
-            filled = std::min(filled + 1, kWin);
-            ++sinceChange;
-            auto pctOfIn = [&](const float *src, int n, double q) {
-                n = std::min(n, filled);
-                float v[kWin];
-                for (int i = 0; i < n; ++i)
-                    v[i] = src[(head + kWin - 1 - i) % kWin];
-                const int k = std::min(n - 1, static_cast<int>(q * (n - 1) + 0.5));
-                std::nth_element(v, v + k, v + n);
-                return static_cast<double>(v[k]);
-            };
-            auto pctOf = [&](int n, double q) { return pctOfIn(busy, n, q); };
-            const auto periodOf = [&](int l) { return 1000.0 / levels[l]; };
-            const int before = level;
-            if (filled >= 24 && sinceChange >= 24)
-            {
-                // down: a fifth of the last 24 frames over 95% of this level's period -> the highest level they fit
-                const double p80 = pctOf(24, 0.80);
-                // ... or the whole frames (the game thread idle, something after it - the render worker, the GS
-                // stage, the GPU, the main thread - the limit): a fifth of them over 1.15x the period. Busy time can't
-                // say when that has passed, so the way back up waits 8 s after such a step (doubling while it repeats)
-                const double w80 = pctOfIn(whole, 24, 0.80);
-                const bool byBusy = p80 > 0.95 * periodOf(level), byWhole = w80 > 1.15 * periodOf(level);
-                if ((byBusy || byWhole) && level + 1 < nLevels)
-                {
-                    const double need = std::max(p80 / 0.95, byWhole ? w80 / 1.15 : 0.0);
-                    int l = level + 1;
-                    while (l + 1 < nLevels && need > periodOf(l))
-                        ++l;
-                    level = l;
-                    if (!byBusy)
-                        upWait = std::min(std::max(upWait * 2, static_cast<int>(levels[level] * 8.0)),
-                                          static_cast<int>(levels[level] * 60.0));
-                }
-                // up: the last 2 s (at least 90 frames) all but 5% within 80% of the next level's period
-                else if (level > 0 && sinceChange >= std::max({90, static_cast<int>(levels[level] * 2.0), upWait}) &&
-                         pctOf(kWin, 0.95) < 0.80 * periodOf(level - 1))
-                {
-                    --level;
-                    upWait = upWait / 2;
-                }
-            }
-            if (level != before)
-            {
-                sinceChange = 0;
+            const int before = std::min(pace.level(), nLevels - 1);
+            if (pace.frame(levels, nLevels, frameMs, busyMs))
                 std::fprintf(stderr, "[framerate] even pacing: %.0f -> %.0f fps (busy p80 %.1f ms, frame p80 %.1f ms, cap %.0f, "
                                      "refresh %.0f)\n",
-                             levels[before], levels[level], pctOf(24, 0.80), pctOfIn(whole, 24, 0.80), capFps, refresh);
-            }
+                             levels[before], levels[pace.level()], pace.busyP80(), pace.wholeP80(), capFps, refresh);
+            const int level = pace.level();
             g_evenFps.store(level ? levels[level] : 0.0, std::memory_order_relaxed);
         }
 

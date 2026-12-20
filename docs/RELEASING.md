@@ -8,8 +8,8 @@ No script or tool of this project posts text to GitHub. `.github/workflows/launc
 
 ## What a release contains (decisions 2026-12-01 and 2026-12-03)
 
-**A release is ONE source archive and its checksum, for every PC system, plus one optional file: the Android APK (decision
-2026-12-03).** The Windows bundle (`-windows-source.zip`, about 100 MB with its own Python and libraries) is no longer a
+**A release is ONE source archive and its checksum, for every PC system (since 0.3.4 attached under a second name too, for
+RecompLauncher), plus one optional file: the Android APK (decision 2026-12-03).** The Windows bundle (`-windows-source.zip`, about 100 MB with its own Python and libraries) is no longer a
 release file (decision 2026-12-03): people do their own thing with the source, and the bundle only inflated the download.
 Antivirus engines flag unsigned built programs (the Windows exe, and Play Protect flags an unknown APK), and the project does
 not file vendor forms, so **the project shares no built program, with one exception: a runtime-only, release-signed Android
@@ -19,6 +19,7 @@ APK**, because most Android players install an APK directly. No macOS DMG, no Li
 | Asset | Made by | For whom | Required |
 |---|---|---|---|
 | `GTA-Stories-Recompiled-<version>-source.zip` + `.sha256` | `python3 tools/release.py --platform source` | **Every PC player:** Windows (`start-windows.bat`), macOS and Linux (`./start.sh`) build their own launcher from it, and every source install **updates** from it (an old Windows bundle folder included, which keeps its `python/` and `deps/`) | Yes, in every release |
+| `GTA-Stories-Recompiled-<version>-recomplauncher.zip` + `.sha256` | The same command writes it: the same bytes under a second name | **RecompLauncher only** (below). No other player needs it, and no updater takes it | Yes, in every release since 0.3.4 |
 | `GTA-Stories-Recompiled-<version>-android.apk` + `.sha256` | `python3 internal/publish.py artifacts --only apk` (the maintainer's machine; it runs `tools/android.py build --release` with the release key and checks the result), or by hand ([ANDROID.md](ANDROID.md) "Making a release") | **Android players** who prefer not to build the app. The app only: **no game code or data** (the build refuses otherwise; `tools/prepublish_check.py --apk` checks it again), signed with the maintainer's own release key. The player still brings their own disc and imports or builds the game library | No: optional. Built, checked and attached by hand; CI never builds or signs it (the key is on the maintainer's machine); `tools/update.py` and the PC launcher never download it |
 
 How players get what is not in the table (the notes say it in one line each, see [releases/TEMPLATE.md](releases/TEMPLATE.md)):
@@ -62,9 +63,24 @@ find one: that is the point. If the release has the APK, the notes say it is run
   *Disc* to pick their own `.iso`, and *Disc > Import game library* with the game library they build from that disc on a
   PC (launcher's Mobile page, or `python3 tools/android_pack.py`, [ANDROID.md](ANDROID.md)). The APK alone does not run a
   game.
-- **Updates on phones** need an `android-vX.Y.Z-N` release: see "What the update checks read" below.
+- **Updates on phones** read the normal `vX.Y.Z` release with the APK: see "What the update checks read" below.
 
 ### RecompLauncher and the source archive
+
+**The file name decides whether RecompLauncher players get a release.** It never installs a file with `source` in its name, and its
+catalog entry for this project names the file to look for (`assets.windows`). 0.3.3 had only the `-source.zip`, so its players
+stayed on 0.3.2. Since 0.3.4 `tools/release.py --platform source` also writes `GTA-Stories-Recompiled-<version>-recomplauncher.zip`: attach it
+with its `.sha256`. Two things to keep:
+
+- the catalog entry must say `GTA-Stories-Recompiled-*-recomplauncher.zip` (it said `GTA-Stories-Recompiled-*-windows.zip` on
+  2026-12-20). The maintainer changes it through a RecompLauncher developer account or asks RecompLauncher; until then its
+  players stay on 0.3.2;
+- never name the file `-windows.zip`: the prebuilt 0.3.2's own updater takes that name, replaces the folder with the source and
+  leaves it without a launcher program.
+
+Saves: 0.3.2 and older kept them in the player's own data folder; since 0.3.3 the game uses RecompLauncher's `{data}`.
+`tools/prepare.py` copies the old ones there while the new card is empty (`backup.adopt_saves`). A 0.3.2 run through Proton on
+Linux kept them inside its Proton prefix: those are not found.
 
 `recomplauncher.json` sits at the top of the source archive, which has no launcher until it is built and (since
 2026-12-03) no Python of its own. One file serves Windows, macOS and Linux. RecompLauncher runs only programs inside the
@@ -97,23 +113,21 @@ marker only after the launcher and every chosen game are built and current. `sys
 macOS 13 (Metal 3) and, for Linux, Vulkan 1.3 only (no `glibc`: the player's own PC builds everything). The launcher's
 own `--prepare` switch still works in folders that have a launcher.
 
-Not verified (needs a real RecompLauncher run on each system, which has not been done):
+Checked against RecompLauncher's own source (github.com/elripalda/RecompLauncher, 2026-12-20, by reading): a file with
+`source` in its name is never installed; when the catalog's pattern matches no file of a release, that release is not offered;
+an archive's single top folder is unwrapped; of the `prepare.program` files that exist, the one made for the system runs; an
+argument whose `{input:...}` was not picked is left out; a step may stay silent for 60 minutes (prepare.py prints sooner); a new
+release counts as not set up, so Set Up runs again after every update, coming from 0.3.2 included.
 
-- all systems: that RecompLauncher accepts the `...-source.zip` asset as the release to install, the whole setup step on a
-  PC without a bundled Python, and Play starting the launcher with `--play --game lcs|vcs --iso=...`;
-- Windows: that the backslash entry is found and RecompLauncher runs `tools\prepare.cmd` (through `cmd.exe`) with the
-  disc paths intact (spaces, `%`, non-ASCII);
-- macOS: that it picks `tools/prepare.sh` (not the backslash entry), that the script keeps its executable bit after the
-  install, and that it then starts `GTAStoriesLauncher.app` (an Apple Silicon build made on the player's Mac);
-- Linux: the same for `tools/prepare.sh` and `GTAStoriesLauncher`, and that the `.cmd` is not run through Proton.
+Run by hand the way RecompLauncher does it (2026-12-20, macOS): the `-recomplauncher.zip` unpacked, `tools/prepare.sh` with a
+clean environment, `RECOMPLAUNCHER=1`, `RECOMPLAUNCHER_DATA` and the Vice City disc, in a path with spaces: launcher and game
+built, `prepare-done.json` written, exit 0. On Windows prepare.py itself did the same from the 0.3.3 bundle (2026-12-01): both
+discs, exit 0 in 9 minutes. `python3 tools/prepare_check.py` covers the rest with a fake build.
 
-None of it is checked by a test against RecompLauncher itself. The JSON is valid against RecompLauncher's published
-schema, and `python3 tools/prepare_check.py` covers the launcher-build step with a fake build, checks which wrapper this
-system would run, and runs `tools/prepare.sh --help` on macOS and Linux. The prepare command itself, run by hand the way
-the old JSON said (the bundle's Python, `{install}` and `{data}` filled in, `RECOMPLAUNCHER=1`), worked on Windows from
-the 0.3.3 bundle (2026-12-01): both discs, exit 0 in 9 minutes, both games built, `prepare-done.json` written. Until
-RecompLauncher runs confirm the rest, treat RecompLauncher support as unproven on every system. iOS and Android are not
-RecompLauncher targets.
+Not verified (needs a real RecompLauncher): the whole way on Windows with the PC's own Python and git through
+`tools\prepare.cmd` (changed on 2026-12-20: it tries `py -3`, then `python`, and takes one that runs), Play starting the
+launcher, and anything on Linux. The catalog lists this project for Windows and Android only (2026-12-20); macOS and Linux
+players get it once the entry names a file for them too. Android there installs the release's APK.
 
 ## What the update checks read
 
@@ -123,30 +137,28 @@ people.
 | Who | Where it looks | What it reads | Without it |
 |---|---|---|---|
 | PC launcher (`tools/update.py`: every source install, an old Windows bundle folder included) | The release's **assets**. It fetches `GTA-Stories-Recompiled-<version>-source.zip` (never the `-windows-source.zip`) and the asset with the same name plus `.sha256`, and takes its **first word** as the SHA-256 | The `.sha256` asset. `tools/release.py` writes it next to each file as `<digest>  <file name>`; attach it unchanged | A source install **refuses to update** and changes nothing. Always attach the `.sha256` assets |
-| PC launcher, which releases count | Tags that start with a number (`v0.3.2`), not draft, not pre-release, with the `-source.zip`. Tags such as `android-v...` are skipped | The tag and the asset names | The release is invisible to the updater |
+| PC launcher, which releases count | Tags that start with a number (`v0.3.2`), not draft, not pre-release, with the `-source.zip`. Tags such as `android-v...` are skipped, and so is a release without the `-source.zip` | The tag and the asset names | The release is invisible to the updater |
 | Old installs (a prebuilt Windows zip, a macOS DMG, a Linux AppImage), **legacy, not offered** | Nothing is downloaded for them | `check` and `apply` print how to move to a source install ([MANUAL_INSTALL.md](MANUAL_INSTALL.md)) and change nothing | Not applicable |
 
 The Android app's own update check (`UpdateVersion.java`, [ANDROID.md](ANDROID.md) "Releases and updates") reads, from
 `GET /repos/batinium/gta-stories-recompiled/releases`:
 
-- **the tag**: it must be `android-vX.Y.Z-N` (`TAG_PREFIX = "android-v"`; `X.Y.Z` = `VERSION`, `N` = `android/BUILD_NUMBER`,
-  which is also the APK's `versionName`). A plain `v0.3.3` tag is never an update for a phone, and an `android-v...`
-  tag is never an update for the PC launcher (`tools/update.py` skips it), so the two do not collide;
+- **the tag**: the normal release tag `vX.Y.Z` (`X.Y.Z` = `VERSION`). The build number `N` (`android/BUILD_NUMBER`, the APK's
+  `versionName` is `X.Y.Z-N`) is `1` unless the notes have a line `build: N` (needed only for a second APK on the same
+  `VERSION`). Older `android-vX.Y.Z-N` tags are still read, so phones on older releases keep working. A plain tag
+  **without an `.apk`** (source-only release) is never an update for a phone;
 - **the first `.apk` asset** of a release that is not a draft and not a pre-release;
-- **in the notes, each on a line of its own**: `sha256: <64 hex digits of that APK>` (a mismatch is never installed; without
+- **in the notes, each on a line of its own**: `build: <N>` (only when `N` is above 1), `sha256: <64 hex digits of that APK>` (a mismatch is never installed; without
   the line only the size is checked) and `game-abi: <n>` (`VCS_GAME_ABI` in `src/android/game_abi.h` at that commit; it tells
   players before the download whether their game library still fits). `APK sha256: ...` or any text before `sha256:` does
   not match.
 
-**What the maintainer does so phones are offered a release** (the release `v0.3.3` itself is invisible to the updater; the
-updater code was not changed, because a `v0.3.3` tag has no build number `N` to compare): besides the `v<VERSION>` release
-that carries the source archive and the APK, create **a second release by hand, tagged `android-v<VERSION>-<BUILD_NUMBER>`**
-(for 0.3.3: `android-v0.3.3-1`, at the same commit; create the tag in GitHub's "Choose a tag > Create new tag on publish"
-with target `main`, or push it from the maintainer's terminal). It carries the same `GTA-Stories-Recompiled-<v>-android.apk`
-and `.sha256`, and short notes (a few lines for players: the launcher shows the first three) with the two lines above and
-a link to the `v<VERSION>` release. Not a pre-release, and "Set as the latest release" off (the `v<VERSION>` release stays the latest). Before the tag, `android/BUILD_NUMBER` must match it (the APK's
-`versionName` is `X.Y.Z-N`; a phone only updates to a higher `versionCode`). Phones that have this app installed
-(sideloaded from the first APK) then see it in About > Check for updates.
+**What the maintainer does so phones are offered a release** (since 2026-12-09): nothing extra. The one normal `v<VERSION>`
+release carries the source archive and the APK; its notes get the `sha256:` and `game-abi:` lines (and `build: N` when `N` > 1).
+No second `android-v...` release any more. The phones' updater reads the same release the PC launcher reads (the PC launcher
+takes the `-source.zip`, the phone the first `.apk`). **No bridge release** (decision
+2026-12-20): phones on 0.3.3 and older only look for `android-v...` tags and are not offered 0.3.4; its notes tell those players to
+install the APK by hand once. A phone is only offered a higher `versionCode`.
 
 **Recompa catalog** ([recompa.app/sdk](https://recompa.app/sdk/)): `android/app/src/main/assets/recompa.json` describes the port
 (schema https://recompa.app/schema/recompa.json; no `id`, `package`, signer or ABI fields, the catalog reads those from the APK).
@@ -168,7 +180,7 @@ Consequences for the notes:
 ## Release checklist
 
 1. **Version.** `VERSION` holds the number; the tag is `v<VERSION>`. `android/BUILD_NUMBER` is the APK's `N` (back to `1` when `VERSION` changes). The
-   phones' update feed is a second release tagged `android-v<VERSION>-<N>` (see "What the update checks read").
+   phones' updater reads the same `v<VERSION>` release (see "What the update checks read"); a rebuild on the same `VERSION` needs a `build: N` line in the notes.
 2. **Clean tree.** Everything committed. `tools/release.py` refuses a working tree with untracked files and stops if a
    disc image, a PS2 executable or anything from `generated/` or `build/` would go in.
 3. **Build the source archive** with `tools/release.py --platform source` (any system, no network). It writes
@@ -188,8 +200,7 @@ Consequences for the notes:
 6. **Tag and push the tag** through the maintainer's publishing process (the public repository only receives release
    commits, written by a script the maintainer runs in their own terminal). Agents and CI do not push.
 7. **Create the release page by hand** on GitHub. Attach the files **and their `.sha256` files** (names unchanged), the
-   APK first if there is one. Paste the notes. For the phones' update feed, also make the `android-v<VERSION>-<N>` release
-   with the APK, not marked "latest" (see "What the update checks read"). `python3 internal/publish.py release-checklist` lists these steps.
+   APK first if there is one. Paste the notes. The notes carry `sha256:` and `game-abi:` for the APK (see "What the update checks read"). `python3 internal/publish.py release-checklist` lists these steps.
 8. **Check like a player.** Download the `-source.zip` from the release page, compare its hash with the notes, unpack it
    into a short folder and run `start-windows.bat` on Windows (it builds the launcher; on a PC without Python or git it
    offers them through winget: **not yet tested**, so say so in the notes until a run on such a PC confirms it) and
@@ -208,7 +219,8 @@ does not promise the same bytes for ever, and they carry no `RELEASE.json`, so t
 
 - Make it from the tag: `python3 tools/release.py --platform source --ref vX.Y.Z` (needs a clean tree, or `--worktree`).
   It writes `build/dist/GTA-Stories-Recompiled-X.Y.Z-source.zip` and `...zip.sha256`.
-- Attach both, names unchanged. Notes line: `Source archive sha256: <digest of the -source.zip>`; the commit is in the zip's
+- It also writes the same bytes as `...-recomplauncher.zip` with its `.sha256` (see "RecompLauncher and the source archive").
+- Attach all four, names unchanged. Notes line: `Source archive sha256: <digest of the -source.zip>`; the commit is in the zip's
   `RELEASE.json` (`commit`).
 - Without the `.sha256` asset a source install refuses to update from that release, so never attach the zip alone.
 - The archive holds tracked files only: submodules (such as `third_party/parallel-gs`) are not in it.
@@ -216,7 +228,7 @@ does not promise the same bytes for ever, and they carry no `RELEASE.json`, so t
 ### A source-only release (decision 2026-12-01)
 
 Small fixes that only need a rebuild (docs, tool scripts, PC fixes) do not need a new APK. Source-only releases are
-allowed: a release page with only the `-source.zip` and its `.sha256`; start the notes with the "Source update only" paragraph of
+allowed: a release page with only the `-source.zip`, the `-recomplauncher.zip` and their `.sha256` files; start the notes with the "Source update only" paragraph of
 [releases/TEMPLATE.md](releases/TEMPLATE.md) and delete the other asset lines. Who gets it:
 
 - Source installs (made from a `-source.zip`, or an old `-windows-source.zip`): offered by Settings > Updates and `update` in the

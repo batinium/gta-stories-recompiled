@@ -258,7 +258,7 @@ column says "same", Windows, macOS and Android behave alike (Android's own gaps 
 | Saves | The game's own saves (safehouse, 8 slots, card backups) | works | GTA III-style card code; slots `"N: <mission>"` in `BASLUS-21423GTA30001` | same |
 |  | Save game here (trainer / side panel) | works | opens the game's own Save screen; refused during missions, cutscenes, in a vehicle, while moving, inside a safehouse (its own save point is there); also refused with a wanted level ("Lose your wanted level first"), as on VCS | same |
 |  | Save pictures: `<data>/save_shots/slot<N>.png` for every save (safehouse, the game's own Save screen, Save game here, F9), none of the menu or HUD notices; a deleted save loses its picture | works | `game/save_shots.cpp` (shared with VCS, desktop too): a free-play shot every 20 s into `latest.png`, one more as a save of ours starts (`fresh.png`, taken before the Save screen opens); `lcs_save.cpp` copies the matching one to `slot<N>.png` when `SaveSlot` finishes and removes it in the `DeleteSlot` hook (0x2D1DB8). The desktop launcher's Saves sheet and Android's Saves list show them. `VCS_SAVE_SHOTS=0` turns them off | same |
-|  | Quick save F9 / quick load F10 (slot 8) | works | LCS only (VCS has no quick load) | same |
+|  | Quick save F9 / quick load F10 (slot 8) | works | the keys are LCS only; loading any slot from anywhere is in both games (the settings menu's Save page) | same |
 |  | `VCS_LOAD_SLOT=<1-8>` boot slot; launcher Saves list | works | launcher: Android (unchecked on a phone) and the desktop launcher (Saves > Saved games > Play); import of saves VCS only | same |
 | Launcher | Desktop launcher: disc detection, recompile + build, Play, per-game saves and backups | works | Windows (2026-11-18); `GTAStoriesLauncher.exe`, docs/LAUNCHER.md "Two games" | Windows only so far (macOS / Linux builds of the launcher not compiled with LCS) |
 |  | A quick save / Save game here loads as a saved game | works | LCS's load keeps only the SCM's 541 listed globals and restarts the scripts; the main script takes the "loaded" path only with global 6 = 1, which only the save points' subroutine (SCM 0x177A3) sets: `lcs_save.cpp` sets it and the spawn (globals 7..9) before its saves, or a free-roam save loads as a new game (the opening mission again), and the rest of what that subroutine stores for missions (ammo per weapon type 0x7C..0x9C, current weapon, wanted level, armour, money 0x9E..0xA1, the four pickup values 0x122..0x125, time of day), so the saved globals match a save point's. Player back where he saved. The load's init script (mission index 5) also sets "inside a safehouse" (global 1116) on every load, which only a safehouse save is (global 211 = the safehouse, -1 elsewhere): after loading a save made outside, the safehouse doors stayed shut for good and the phone-call scripts' condition failed. `lcs_save.cpp` clears global 1116 after a load when no safehouse was saved in (and refuses its saves inside a safehouse: use its save point). The same set-up also turns the radar off (DISPLAY_RADAR 0, which only the safehouse's way out undoes): after loading a save made outside there was no minimap (#23); `lcs_save.cpp` turns it back on with global 1116. Checked: quick save -> quick load keeps every story global; the Portland door and save icon work after it (game-internals.md 11j). Globals 0x1F9 / 0x1FA are one-time help-text flags: nothing to do | same |
@@ -338,6 +338,8 @@ variable `src/game/lcs_*.cpp` reads, plus the shared ones LCS's work added or us
 | `VCS_HUD_RW=0` | none of `lcs_hud.cpp` |
 | `VCS_MENU_NATIVE=0`, `VCS_LOADING_NATIVE=0` | menus / loading screens not marked as menus |
 | `VCS_SCOPE_FILL=0` | the sniper scope's side bars stay where the game draws them |
+| `VCS_RADAR_SUBPIXEL=0` | the minimap's tiles on whole PS2 pixels, as on the PS2: the map shakes as it turns (both games; on by default; "The minimap's shake" in docs/ANDROID.md, issue 37) |
+| `VCS_RADAR_LOG=<n>` | the next n minimap tiles (VCS 4 a frame, LCS up to 9): first edge's direction and length, each corner as the game computes it > the whole pixel it is cut to |
 | `VCS_WIDE_CULL=0`, `VCS_WIDESCREEN=0` / `1` / `game` | LCS's own culling; force the widescreen preference (testing) |
 
 **Frame rate and timing**
@@ -347,6 +349,7 @@ variable `src/game/lcs_*.cpp` reads, plus the shared ones LCS's work added or us
 | `VCS_FRAMERATE_HOOKS=0` | the game's own limiter (30 fps) |
 | `LCS_HOST_TIMER=0`, `LCS_MIN_STEP=<x>` | the game's own CTimer::Update (0.5 step floor, at most 100 fps); another floor for the host Update (experiments) |
 | `VCS_EVEN_PACE=0` / `1` | Display > Even frame pacing off / on (default on): a cap the frames don't fit is paced at a whole fraction of the refresh they do (Smoothness below). `VCS_EVEN_PACE_REFRESH=<Hz>`: the levels for that refresh (hidden test windows report 60) |
+| `VCS_EVEN_RUN=0` | on foot, the left stick per axis as on the PS2: a full diagonal is a third walk (both games; `src/game/stick_run.h`, `tools/stick_run_check.cpp`, issue 25) |
 | `VCS_PRIORITY=1` / `0` / `-1` | the process's CPU priority: above normal (default for the played game), normal, below normal (default for Stories' background city; dualworld swaps it with the front) |
 | `VCS_PACE_LOG=<file.csv>` | smoothness log: every present (P), game frames each host frame shows (T), each frame's CTimer step in ms (S) and end (F), `kind,t_us,value` on the steady clock |
 | `VCS_TIMESTEP=<N>` | exactly 1/N s a frame, unpaced (timing tests, video capture); in such a run the control command `lcstimestep <N>` changes N (the same scene at two steps: `tools/lcs_timing_audit.py`) |
@@ -621,6 +624,11 @@ before), running 5.28 m/s at 1/30 .. 1/240 (0.47 at 240 without the ped patch).
 
 
 ## Smoothness (2026-11-19, agent smooth)
+
+**Even pacing since 0.3.4** (`src/game/even_pace.h`, `tools/even_pace_check.cpp`; issue 41): a step down because whole frames
+are late (GPU, worker) is judged on the last 120 frames since the last change, not 24. Where the next level is far below (60 to
+30 on a 60 Hz screen) half of those frames must be late, and past 1.5x this level's period (25 ms at 60), so a game at 45-55 fps
+is no longer held at 30. A game thread that doesn't fit steps down as before. Not yet measured on a phone.
 
 The report: in both-cities mode "Vice City's renderer is better, VCS is just smoother". Measured as what the screen
 shows, not fps: `VCS_PACE_LOG` (switches above) logs every present, how many game frames each host frame takes, each

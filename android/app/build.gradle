@@ -36,7 +36,7 @@ def gameAbi = {
 }()
 // The app's version (docs/ANDROID.md "Releases and updates"): X.Y.Z-N, X.Y.Z the upstream version it is based on
 // (VERSION), N our build on it (android/BUILD_NUMBER: up by one for each release on the same X.Y.Z, back to 1 when
-// VERSION changes). A release is tagged android-vX.Y.Z-N; versionCode keeps the same order (UpdateVersion.code(): the
+// VERSION changes). A release is tagged vX.Y.Z (N from the notes' `build:` line, else 1; older tags android-vX.Y.Z-N still count); versionCode keeps the same order (UpdateVersion.code(): the
 // updater compares versions the same way).
 def appVersion = {
     def upstream = file("${repoRoot}/VERSION").text.trim()
@@ -47,7 +47,8 @@ def appVersion = {
     if (!(build ==~ /^[1-9]\d{0,2}$/))
         throw new GradleException("android/BUILD_NUMBER is not 1..999: '${build}'")
     def code = ((m.group(1).toInteger() * 100 + m.group(2).toInteger()) * 100 + m.group(3).toInteger()) * 1000 + build.toInteger()
-    return [name: "${upstream}-${build}".toString(), code: code]
+    // [fork] plain X.Y.Z, as the release is named; "-N" only for a second build on the same version
+    return [name: (build == "1" ? upstream : "${upstream}-${build}").toString(), code: code]
 }()
 // Where the in-app updater looks for releases (GET only, unauthenticated); -PvcsUpdateRepo= (empty) turns it off
 def updateRepo = project.hasProperty('vcsUpdateRepo') ? project.property('vcsUpdateRepo').toString()

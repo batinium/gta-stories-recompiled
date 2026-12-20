@@ -576,7 +576,7 @@ def cached_value(build_dir, key):
 CRASH_CODES = {
     0xC000001D: ("illegal instruction", "the program uses an instruction this CPU doesn't have: built for a newer CPU?"),
     0xC0000005: ("access violation", "the program crashed"),
-    0xC0000135: ("a DLL was not found", "a library the program needs is missing (Visual C++ runtime?)"),
+    0xC0000135: ("a DLL was not found", "a library the program needs is missing (a DLL that is not next to it or on PATH)"),
     0xC0000139: ("an entry point was not found", "a library the program needs is too old (update the Visual C++ runtime)"),
     0xC000007B: ("bad image", "a library the program loads is damaged or for another architecture"),
     0xC00000FD: ("stack overflow", "the program crashed"),
@@ -1156,9 +1156,45 @@ def build_tools(env, download=True):
     return found
 
 
+def forget_missing_deps(build_dir):
+    """An update from a release that carried deps/ (0.3.2 and older) to one without it: the tree's CMake cache still
+    points at the deleted folders and forbids downloads, and every configure would stop there. Those entries go, the rest
+    of the cache stays. True when that happened (the tree must be configured again)."""
+    cache = os.path.join(build_dir, "CMakeCache.txt")
+    try:
+        with open(cache, encoding="utf-8", errors="surrogateescape") as f:
+            lines = f.readlines()
+    except OSError:
+        return False
+
+    def ours(line):
+        key = line.split(":", 1)[0]
+        return key.startswith("FETCHCONTENT_SOURCE_DIR_") or key in ("FFMPEG_PREBUILT_URL", "FFMPEG_SOURCE_URL")
+
+    def missing(line):
+        value = line.partition("=")[2].strip()
+        return os.path.isabs(value) and not os.path.exists(value)
+
+    gone = {i for i, line in enumerate(lines) if ours(line) and missing(line)}
+    if not gone:
+        return False
+    gone |= {i for i, line in enumerate(lines) if line.startswith("FETCHCONTENT_FULLY_DISCONNECTED:")}
+    for i in sorted(gone):  # an entry's help lines go with it: CMake refuses a cache with help and no entry
+        while i > 0 and lines[i - 1].startswith("//"):
+            i -= 1
+            gone.add(i)
+    print("[build] %s: the libraries it was set up with are gone (deps/): setting it up again" % show(build_dir))
+    with open(cache, "w", encoding="utf-8", errors="surrogateescape") as f:
+        f.writelines(line for i, line in enumerate(lines) if i not in gone)
+    return True
+
+
 def stale_tools(build_dir):
     """True when the CMake or Ninja a build tree was set up with is gone (uninstalled, Visual Studio moved, another
-    build folder): it can neither build nor set itself up again, so it is configured afresh with today's."""
+    build folder): it can neither build nor set itself up again, so it is configured afresh with today's. Also when the
+    libraries it was set up with are gone (forget_missing_deps)."""
+    if forget_missing_deps(build_dir):
+        return True
     try:
         with open(os.path.join(build_dir, "CMakeCache.txt"), encoding="utf-8", errors="replace") as f:
             for line in f:
@@ -1526,6 +1562,7 @@ def _linux_family():
 # what the launcher needs on top (launcher/CMakeLists.txt): its Vulkan headers (the game fetches its own) and fonts;
 # X11, Wayland, xkbcommon and D-Bus come with the game's list
 LAUNCHER_LINUX_DEPS = [
+    LINUX_DEPS[1],  # pkg-config: without it the two below can't be looked up and read as missing (issue 36)
     ("Vulkan headers (launcher)", "pc:vulkan", ("libvulkan-dev", "vulkan-headers vulkan-loader-devel",
                                                 "vulkan-headers vulkan-icd-loader")),
     ("fonts (launcher)", "pc:freetype2 fontconfig", ("libfreetype-dev libfontconfig-dev", "freetype-devel fontconfig-devel",
@@ -1547,6 +1584,10 @@ def _fedora_ffmpeg_devel(quiet=False):
     if rpmfusion and not quiet:
         print("[deps] RPMFusion's FFmpeg is installed: its headers are ffmpeg-devel (not Fedora's ffmpeg-free-devel)")
     return "ffmpeg-devel" if rpmfusion else "ffmpeg-free-devel"
+
+
+def _is_steamos():
+    return _os_release().get("ID", "").lower() == "steamos"
 
 
 def linux_missing(env, deps=None, quiet=False):
@@ -1618,6 +1659,11 @@ def apt_llvm_repo(missing):
     return "%s:%d" % (codename, LLVM_PACKAGE_VERSION) if codename else None
 
 
+def _unique(packages):
+    """The package names of the lists' entries ("a b"), each once, in order."""
+    return list(dict.fromkeys(" ".join(packages).split()))
+
+
 def linux_packages_command(missing, elevate="sudo"):
     """tools/linux_packages.py install for the missing packages (with LLVM's repository when this release needs it),
     through sudo (a terminal) or pkexec (the desktop's password prompt). A list."""
@@ -1626,7 +1672,7 @@ def linux_packages_command(missing, elevate="sudo"):
     repo = apt_llvm_repo(missing)
     if repo:
         cmd += ["--llvm-repo", repo]
-    return cmd + " ".join(p for _, p in missing).split()
+    return cmd + _unique(p for _, p in missing)
 
 
 def launcher_compiler_defines(env):
@@ -1654,8 +1700,9 @@ def linux_install_command(packages, sudo="sudo"):
     elif family == 1:
         cmd += ["dnf", "install"] + ([] if sudo == "sudo" else ["-y"])
     else:
-        cmd += ["pacman", "-S", "--needed"] + ([] if sudo == "sudo" else ["--noconfirm"])
-    return cmd + " ".join(packages).split()
+        # SteamOS lists packages as installed whose headers and .pc files its image leaves out: --needed would skip them
+        cmd += ["pacman", "-S"] + ([] if _is_steamos() else ["--needed"]) + ([] if sudo == "sudo" else ["--noconfirm"])
+    return cmd + _unique(packages)
 
 
 def check_linux_deps(env, deps=None):
@@ -1674,6 +1721,8 @@ def check_linux_deps(env, deps=None):
         return True
     for label, _ in missing:
         print("[deps] missing: " + label)
+    if any(label == "pkg-config" for label, _ in missing):
+        print("[deps] (without pkg-config the other libraries can't be looked up: some may be installed already)")
     if apt_llvm_repo(missing):
         print("[deps] this release's clang is too old for the game: LLVM's repository (apt.llvm.org) comes first")
         print("[deps] install them with:\n    " + " ".join(linux_packages_command(missing)))

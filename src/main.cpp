@@ -932,6 +932,24 @@ namespace
         s.read = [] { return ps2perf::overlayOn() ? 1 : 0; };
         settings::add(s);
 
+#if !defined(__ANDROID__) && !defined(VCS_IOS)
+        // [fork] a player asked for it: the only way out was closing the window (phones leave from the side panel)
+        s = {};
+        s.key = "game.quit";
+        s.page = "Game";
+        s.section = "Quit";
+        s.label = "Quit the game";
+        s.help = "Closes the game, as closing its window does. Anything not saved is lost.";
+        s.type = Type::Action;
+        s.button = "Quit game";
+        s.confirm = true;
+        s.onChange = [](int) {
+            std::fprintf(stderr, "[settings] quit from the menu\n");
+            platform::requestQuit("quit from the menu");
+        };
+        settings::add(s);
+#endif
+
         s = {};
         s.key = "advanced.reset_all";
         s.page = "Advanced";

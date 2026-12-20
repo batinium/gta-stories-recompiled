@@ -103,6 +103,121 @@ def progress_values(lines):
     return values
 
 
+def check_saves():
+    """Saves a release before 0.3.3 left in the player's own data folder come along into RecompLauncher's, once."""
+    import backup
+    with tempfile.TemporaryDirectory() as tmp:
+        old, managed, iso = os.path.join(tmp, "old"), os.path.join(tmp, "managed"), os.path.join(tmp, "x.iso")
+
+        def write(path, text):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            os.utime(path, (1700000000, 1700000000))
+
+        def read(path):
+            if not os.path.isfile(path):
+                return None
+            with open(path, encoding="utf-8") as f:
+                return f.read()
+
+        slot = os.path.join("mc0", "BASLUS-21590GTA40001", "1 Soldier")
+        write(os.path.join(old, "VCS", slot), "old save")
+        write(os.path.join(old, "VCS", "save_shots", "slot1.png"), "shot")
+        os.makedirs(os.path.join(managed, "VCS", "mc0"))  # an empty card, as a first start leaves it
+        real = backup.own_data_dir
+        backup.own_data_dir = lambda game: os.path.join(old, game.upper())
+        env = {"RECOMPLAUNCHER_DATA": managed}
+        new = os.path.join(managed, "VCS", slot)
+        try:
+            code, lines = run(["--vcs-iso", iso, "--lcs-iso", iso], tmp, current=True, env=env)
+            check(code == 0 and read(new) == "old save" and any("earlier saves were copied" in l for l in lines), "old saves: copied")
+            check(os.path.isfile(new) and int(os.path.getmtime(new)) == 1700000000, "old saves: the save keeps its date")
+            check(read(os.path.join(managed, "VCS", "save_shots", "slot1.png")) == "shot", "old saves: the pictures too")
+            check(read(os.path.join(old, "VCS", slot)) == "old save", "old saves: the originals stay")
+            check(not os.path.exists(os.path.join(managed, "VCS", "saves-copy.tmp")), "old saves: no working folder left")
+            check(not os.path.exists(os.path.join(managed, "LCS")), "old saves: a game without any gets nothing")
+            write(new, "newer save")
+            code, lines = run(["--vcs-iso", iso], tmp, current=True, env=env)
+            check(code == 0 and read(new) == "newer save", "old saves: a card with saves is never touched")
+            # a copy that was cut short: the leftover goes, the copy is done again
+            import shutil
+            shutil.rmtree(os.path.join(managed, "VCS", "mc0"))
+            write(os.path.join(managed, "VCS", "saves-copy.tmp", "mc0", "half"), "x")
+            code, lines = run(["--vcs-iso", iso], tmp, current=True, env=env)
+            check(code == 0 and read(new) == "old save" and not os.path.exists(os.path.join(managed, "VCS", "mc0", "half")),
+                  "old saves: an interrupted copy is done again")
+            shutil.rmtree(managed)
+            code, lines = run(["--vcs-iso", iso, "--data", os.path.join(tmp, "d")], tmp, current=True)
+            check(code == 0 and not os.path.exists(managed), "old saves: nothing is copied outside RecompLauncher")
+        finally:
+            backup.own_data_dir = real
+
+
+def check_release_name():
+    """The name RecompLauncher gets must pass its own rules (elripalda/RecompLauncher, src-tauri/src/assets.rs): no word it
+    reads as "not the game", "a tool" or "another system"; and neither updater may take it for its own file."""
+    import re
+    import release
+    import update
+    name = release.recomplauncher_name("1.2.3")
+    words = set(re.findall(r"[a-z0-9]+", name.lower()))
+    refused = {"source", "sources", "src", "symbols", "debug", "dbg", "pdb", "devel", "toolchain", "setup", "installer", "install",
+               "android", "ios", "windows", "win", "pc", "linux", "mac", "macos", "arm64", "x64", "server", "tools", "tool"}
+    check(name.endswith(".zip") and not words & refused, "RecompLauncher's file name: %s" % name)
+    check(not name.endswith((update.SOURCE_SUFFIX, "-windows.zip", "-macos-arm64.dmg", "-x86_64.AppImage")),
+          "RecompLauncher's file is no update for a source or a prebuilt install")
+
+
+def check_missing_deps():
+    """An update that takes deps/ away (0.3.2 had it): the CMake cache forgets it, and only it."""
+    tc = prepare.tc
+    with tempfile.TemporaryDirectory() as tmp:
+        there, gone = os.path.join(tmp, "there"), os.path.join(tmp, "gone")
+        os.makedirs(there)
+        cache = os.path.join(tmp, "CMakeCache.txt")
+
+        def write(*lines):
+            with open(cache, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+
+        write("//the optimisation", "PS2X_LTO:STRING=THIN", "", "//When not empty, overrides", "// where to find it",
+              "FETCHCONTENT_SOURCE_DIR_SDL3:PATH=" + gone, "", "FFMPEG_PREBUILT_URL:STRING=" + gone + ".zip", "",
+              "//Disables all attempts", "FETCHCONTENT_FULLY_DISCONNECTED:BOOL=ON")
+        with contextlib.redirect_stdout(io.StringIO()):
+            stale = tc.stale_tools(tmp)
+        check(stale and tc.cached_value(tmp, "FETCHCONTENT_SOURCE_DIR_SDL3") is None and tc.cached_value(tmp, "FFMPEG_PREBUILT_URL") is None
+              and tc.cached_value(tmp, "FETCHCONTENT_FULLY_DISCONNECTED") is None and tc.cached_value(tmp, "PS2X_LTO") == "THIN",
+              "deps/ gone: the cache forgets it and keeps the rest")
+        with open(cache, encoding="utf-8") as f:
+            help_lines = [line.strip() for line in f if line.startswith("//")]
+        check(help_lines == ["//the optimisation"], "deps/ gone: no help line without its entry (CMake refuses those): %s" % help_lines)
+        check(not tc.stale_tools(tmp), "deps/ gone: only once")
+        write("FETCHCONTENT_SOURCE_DIR_SDL3:PATH=" + there, "FETCHCONTENT_FULLY_DISCONNECTED:BOOL=ON")
+        check(not tc.stale_tools(tmp) and tc.cached_value(tmp, "FETCHCONTENT_FULLY_DISCONNECTED") == "ON", "deps/ there: the cache stays")
+
+
+def check_pkg_config():
+    """Issue 36: without pkg-config the launcher's list named only libraries that were installed already."""
+    tc = prepare.tc
+    saved = (tc.IS_MACOS, tc._linux_family, tc._which, tc._is_steamos)
+    try:
+        tc.IS_MACOS, tc._linux_family, tc._which = False, lambda: 2, lambda name, env: None
+        missing = tc.linux_missing({}, tc.LAUNCHER_LINUX_DEPS)
+        check(missing[0] == ("pkg-config", "pkgconf"), "no pkg-config: it is named first: %s" % (missing[0],))
+        for steamos in (False, True):
+            tc._is_steamos = lambda: steamos
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                ok = tc.check_linux_deps({}, tc.LAUNCHER_LINUX_DEPS)
+            check(not ok and " pkgconf " in buf.getvalue() and ("--needed" in buf.getvalue()) == (not steamos),
+                  "no pkg-config: the command installs it%s" % (" (SteamOS: without --needed)" if steamos else ""))
+        both = tc.linux_packages_command([("a", "pkgconf x"), ("b", "pkgconf")])
+        check(both.count("pkgconf") == 1, "a package is named once")
+    finally:
+        tc.IS_MACOS, tc._linux_family, tc._which, tc._is_steamos = saved
+
+
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         data = os.path.join(tmp, "data")
@@ -256,6 +371,11 @@ def main():
         check(os.access(sh, os.X_OK), "prepare.sh is executable (the zip keeps the mode)")
         p = subprocess.run([sh, "--help"], capture_output=True, text=True, timeout=60)
         check(p.returncode == 0 and "--vcs-iso" in p.stdout, "prepare.sh --help runs prepare.py with python3: exit %d" % p.returncode)
+
+    check_saves()
+    check_release_name()
+    check_missing_deps()
+    check_pkg_config()
 
     # RECOMPLAUNCHER=1: the self-update is off (tools/update.py)
     env = dict(os.environ, RECOMPLAUNCHER="1", VCS_PROGRESS="json")

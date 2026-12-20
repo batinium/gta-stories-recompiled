@@ -52,7 +52,9 @@ the layout from before (one library at `files/game/libvcs_game.so`, an LCS disc 
 ## Screens (categories)
 
 - **Play**: *Play* (needs the chosen game's disc and game library; shows the preset, resolution and fps cap the game
-  will start with), *Game* (the switch as a row), *Test graphics* (the smoke test).
+  will start with), *Game* (the switch as a row), *Test graphics* (the smoke test), *Discord* (also in About; opens
+  `https://batinium.github.io/gta-sa-ps2-recompiled/discord.html` in the browser, the page that sends on to the invite,
+  so the invite can change without a new app; the same link as the README and the PC launcher's button beside Play).
 - **Disc**: *Choose disc image…* (system picker, checked in place by `DiscCheck`), *Import game library…*
   (`GameFiles`), and *Delete the test copy*. That last item appears only when a disc was picked **and**
   `Android/data/<pkg>/files/disc.iso` exists. It asks in a dialog first, with "Keep it" focused.

@@ -644,7 +644,7 @@ final class TouchControls extends View {
 
     /** The face buttons around (fx, fy): the PS2's diamond, and in a vehicle the accelerator lock below it. [android] The diamond
      *  keeps its shape in a vehicle: with Triggers as pedals (pad.pedals, on by default) the game takes Cross / Square as the
-     *  handbrake / radio there and RT / LT as the pedals, so send() turns the Cross / Square presses into R2 / L2 (trigPedals). */
+     *  handbrake / radio there and RT / LT as the pedals, so send() turns the presses into that layout's (TouchDriving). */
     private void addFace(float fx, float fy, float rFace, float off, float rSmall) {
         cruiseIndex = -1;
         add(BUTTON, TRIANGLE, ROUND, 2, fx, fy - off, rFace, "△", "TRIANGLE");
@@ -1530,12 +1530,9 @@ final class TouchControls extends View {
             b = out;
         }
         if (on && trigPedals && (gameState & STATE_IN_VEHICLE) != 0 && !menuOpen() && (gameState & STATE_PAUSE_MENU) == 0) {
-            // [android] Triggers as pedals: in a vehicle the game's accelerator is RT and its brake LT (Cross / Square there are
-            // the handbrake / radio), so the on-screen ✕ / □ (and the accelerator lock) press R2 / L2; menus keep the plain pad
-            if ((b & CROSS) != 0)
-                b = (b & ~CROSS) | R2;
-            if ((b & SQUARE) != 0)
-                b = (b & ~SQUARE) | L2;
+            // [android] Triggers as pedals: the game has its gamepad driving layout, the on-screen buttons keep the PS2's
+            // meanings (issue 30); menus keep the plain pad
+            b = TouchDriving.pedalPad(b);
         }
         if (on) { // the gestures' own presses, after the remap: the game's real buttons
             if (gestFire)

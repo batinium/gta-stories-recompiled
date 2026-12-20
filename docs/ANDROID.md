@@ -355,10 +355,10 @@ or signs it; `tools/update.py` and the PC launcher never download it). The maint
 `tools/prepublish_check.py --apk`. A personal build is never shared. Players who build their own app (Mobile page) update by
 building from the new source and installing over it with the same key (docs/PLAYERS_GUIDE.md "Updating").
 
-**For phones to be offered an update** the in-app updater needs a release tagged `android-vX.Y.Z-N` (see "Versions" below), with
-the APK, and `sha256:` / `game-abi:` lines in its notes. A plain `v0.3.3` release is not seen by it, and a `v0.3.3` tag has no
-build number to compare, so the maintainer makes a second release by hand, `android-v<VERSION>-<BUILD_NUMBER>` (same commit,
-same APK, not "latest"): docs/RELEASING.md "What the update checks read". The record below is how the APK releases and the
+**For phones to be offered an update** the in-app updater reads the normal release tagged `vX.Y.Z` (since 2026-12-09; the older
+`android-vX.Y.Z-N` tags still count) with the APK and `sha256:` / `game-abi:` lines in its notes; the build number `N` is 1
+unless a `build: N` line says otherwise. One normal release, no second one: docs/RELEASING.md "What the update checks read"
+(including the one-time `android-v...` bridge for phones on older builds). The record below is how the APK releases and the
 in-app updater work; the step list under "Making a release" uses the file name `GTA-Stories-Recompiled-<v>-android.apk`.
 
 Releases were published on the fork, **github.com/batinium/gta-stories-recompiled**, and the launcher updated itself
@@ -383,7 +383,7 @@ updater ignores them.
 3. Check it: `apksigner verify --print-certs` must show `3b2bc668...` (stop if not); `aapt2 dump badging` (or the launcher's About
    line once installed) shows `versionName` `X.Y.Z-N`.
 4. `shasum -a 256 app-release.apk`.
-5. Tag `android-vX.Y.Z-N` on that commit, push the tag, and create the GitHub release from it with the APK attached
+5. Tag `vX.Y.Z` on that commit (the normal release; add a `build: N` line to the notes if `N` > 1), push the tag, and create the GitHub release from it with the APK attached
    (name it `GTA-Stories-Recompiled-X.Y.Z-android.apk`, the same file as the `vX.Y.Z` release's; the updater takes the release's first `.apk` asset). The release notes
    start with a few lines for players (the launcher shows the first three, *What's new* up to fourteen) and carry
    these two lines, each on a line of its own:
@@ -402,7 +402,7 @@ updater ignores them.
 **What the launcher does** (`UpdateMenu.java`, rows in About): *Check for updates* sends one unauthenticated
 `GET https://api.github.com/repos/batinium/gta-stories-recompiled/releases` with the User-Agent
 `vcs-recomp-android-updater` (nothing about the player or the phone), picks the newest release whose tag is
-`android-v*` with an `.apk`, not a draft or pre-release, and compares it with the app's `versionName`. No releases:
+`vX.Y.Z` (or an older `android-v*`) with an `.apk`, not a draft or pre-release, and compares it with the app's `versionName`. No releases:
 "no releases yet". GitHub allows 60 such requests an hour per address. *Check at start* (off by default) does the
 same once a day when the launcher opens. When a newer one exists, *What's new* (the notes' first lines, the release
 page) and *Update* appear. *Update*:
@@ -747,7 +747,7 @@ phone yet.
 - **Sound**: `lcs_sound`'s native driver is in `libmain.so` and plays through the same SDL audio path as VCS's;
   unheard on the phone. No emulated IOP for LCS either (its ~0.2 ms a frame on the Mac is gone there too).
 - **Saves** (2026-11-18): the side panel's Save game here / Quick save reach `lcs::save::saveHere` / `quickSave` on
-  LCS, and a **Quick load** row (LCS only, press twice; VCS loads only from its frontend) `quickLoad` (slot 8): one JNI,
+  LCS, and a **Quick load** row (press twice; VCS too since 2026-12-20) `quickLoad` (slot 8): one JNI,
   `side_panel.cpp` `nativeSaveAnywhere` (moved there from `vcs_save_anywhere.cpp`) picks the game (`game::saves`). The rows' help adds
   "Not now: <reason>" from `whyNot()` (`nativeSaveWhyNot`, either game) when the panel opens. The launcher's **Saves**
   list follows the library's game: `GameFiles.dataDir` (`files/userdata-lcs`) and LCS's folder
@@ -1183,8 +1183,10 @@ Beside the pad above, set in the side panel's Controls tab (SharedPreferences `t
 - **Layouts by context** (`context_layouts`, on): in a vehicle (`vcs::trainer::inVehicle`, `nativeGameState`) the diamond
   keeps its shape (2026-12-03: the tall Gas / Brake pedals are gone; they were Cross / Square, which Triggers as pedals
   (`pad.pedals`, on by default, read from vcs.ini at each layout) turns into the handbrake / radio, so Gas did nothing) and
-  the LOCK button appears below it. With the pedals on, `send()` turns the on-screen ✕ / □ into R2 / L2 (the touch pad's
-  RT / LT, which the game takes as the pedals) in a vehicle, outside menus; off, they stay Cross / Square. Not yet checked
+  the LOCK button appears below it. With the pedals on, in a vehicle and outside menus, `send()` turns each on-screen button
+  into the one that does in the gamepad's driving layout what it does on the PS2 (`TouchDriving.java`, the same table in
+  `src/ios/ios_touch.mm`; `tools/android_driving_check.py`): ✕ / □ press RT / LT, L1 (radio) X, R1 (handbrake) A, L2 / R2 (look)
+  LB / RB. Until 0.3.4 only ✕ / □ were turned, so touch had no radio and no handbrake (issue 30). Off, they stay as they are. Not yet checked
   on the phone with a real drive. The saved names `GAS` / `BRAKE` are no longer used. Changed when no finger is down.
 - **Accelerator lock** (`cruise_button`, on): a LOCK button below the diamond in a vehicle: Gas (✕) held until Brake (□) or a
   second tap; let go in a menu or a cutscene (`nativeLookWanted` off) and on leaving the vehicle.
@@ -1318,6 +1320,34 @@ F2: every setting by page) and the controls' long-press dialog: both are rows in
   for its key, else upstream's help (`settings::Spec::help`) cut to two lines; upstream's strings are never edited for
   the panel. The Remap screens are sub-screens of the Input tab (a "‹ Back" row, Back / Circle).
 
+## The minimap's shake (issue 37, both games, all platforms)
+
+**Measured in both games in the iOS Simulator (2026-12-20), not yet on a phone**: the same slow turn with the fix off and on,
+the picture fitted against the first frame. The map's wobble went from 0.67 to 0.24 px (Vice City, worst 1.66 to 0.57) and
+0.16 to 0.01 px (Liberty City); no seams. Liberty City shows a faint 1-pixel line at the map's top edge.
+
+Both games turn and scale the map tiles' corners as floats, then cut each to a whole PS2 pixel for Im2D (VCS `FUN_003e0720`,
+LCS `FUN_003215d8`), while the texture coordinates stay the uncut corners'. Each corner steps on its own, so the streets
+shake by up to a pixel of 640x448 as the map turns or zooms. (VCS rounds to 1/16 pixel first, in `FUN_001171a8`; the cut
+then throws that away.) `src/game/radar_subpixel.cpp` / `.h`: for the radar's tile draws only (by return address), the
+corners' sixteenths are kept and go into the packet's XYZ2 in place of the game's writer (VCS `FUN_002fb690`, LCS
+`FUN_002b1390`). The game's vertices get the corners rounded down, which the HUD's anchoring still finds. Any other draw, or
+one that doesn't match, goes to the game's writer. The hook goes in before `vcs_rsl_world.cpp`'s, which captures around it.
+
+- **`VCS_RADAR_SUBPIXEL=0`** = as on the PS2 (on the phone in `files/env.txt`, below). `VCS_RADAR_LOG=<n>` logs n tiles.
+- The HUD layer still moves the tiles' outer edges to whole PS2 pixels, with the texture coordinates worked out again there
+  (`snapToPixels`): the streets move smoothly, a tile's border may repeat its last texel for under a pixel (the radar draws
+  with the texture clamped).
+- LCS clips its tiles to the radar's box instead of scissoring: the map's outer edge may lie one PS2 pixel further right or
+  lower than before. The ring should cover it: look at the top and right of the ring.
+- The blips and the ring are sprites on their own path and still step by whole pixels.
+- The pause map is untouched.
+- Check: `tools/radar_subpixel_check.cpp` (the header says how; with your own generated code it compares with the games'
+  recompiled functions): the same packets for whole-pixel corners, at most 1/16 pixel off otherwise (1 before).
+
+To prove it on a phone: `python3 tools/android.py env VCS_RADAR_SUBPIXEL=0 VCS_RADAR_LOG=100000`, play, turn slowly, read the
+`[radar]` lines (smooth floats, stepping integers); then without the first switch, compare the picture.
+
 ## Remapping
 
 - **Controller** (side panel > Input > Remap controller…): the same bindings as the PC's Gamepad page, upstream's
@@ -1370,7 +1400,11 @@ remote) is a "gamepad" too; if it was first, the real pad was never read and Aut
 
 ## Save anywhere (fork addition, all platforms)
 
-The trainer's **Save game** page (F5 or the overlay's trainer button): *Save game here* opens the game's own Save menu
+**Both games, outside the trainer too (2026-12-20):** the settings menu (the gear) has a **Save** page: *Save game here* and a
+Load button per slot (press twice), from wherever the player is. The side panel's Quick load row shows in Vice City as
+well. Vice City's saves made this way used to load as a new game; fixed (docs/TRAINER.md, game-internals.md 11l).
+
+The trainer's **Save and load** page (F5 or the overlay's trainer button): *Save game here* opens the game's own Save menu
 where the player stands, *Quick save* writes slot 8 without it, and a save made here puts the player back at that spot
 after loading if the game's load did not (docs/TRAINER.md "Save anywhere"; `src/game/vcs_save_anywhere.{h,cpp}`).
 Platform-neutral, so it is not `[android]`: its few lines in upstream files (`vcs_overrides.cpp`, `trainer_menu.cpp`,

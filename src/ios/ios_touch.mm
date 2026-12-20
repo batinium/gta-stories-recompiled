@@ -862,12 +862,14 @@ namespace vcs_ios
     }
     if (on && _trigPedals && [self inVehicle] && ![self menuOpen] && (_gameState & vcs_android::STATE_PAUSE_MENU) == 0)
     {
-        // Triggers as pedals: in a vehicle the game's accelerator is RT and its brake LT (Cross / Square there are the
-        // handbrake / radio), so the on-screen cross / square (and the accelerator lock) press R2 / L2; menus keep the plain pad
-        if ((b & CROSS) != 0)
-            b = (b & ~CROSS) | R2;
-        if ((b & SQUARE) != 0)
-            b = (b & ~SQUARE) | L2;
+        // Triggers as pedals: the game has its gamepad driving layout, the on-screen buttons keep the PS2's meanings
+        // (issue 30; Android's TouchDriving.java has the same table); menus keep the plain pad
+        const int in = b;
+        b &= ~(CROSS | SQUARE | L1 | R1 | L2 | R2);
+        const int table[][2] = {{CROSS, R2}, {SQUARE, L2}, {L1, SQUARE}, {R1, CROSS}, {L2, L1}, {R2, R1}};
+        for (const auto &t : table)
+            if ((in & t[0]) != 0)
+                b |= t[1];
     }
     const float lx = on ? _stickX : 0, ly = on ? _stickY : 0;
     if (b != _sentButtons || lx != _sentLx || ly != _sentLy || on != _sentOn)

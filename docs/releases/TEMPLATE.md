@@ -27,6 +27,7 @@ Updating keeps settings, saves and the game library.
 Bring your own discs: nothing from the games is included. Unofficial fan project, not affiliated with Rockstar or Take-Two.
 
 Source archive sha256: <64 hex digits of GTA-Stories-Recompiled-X.Y.Z-source.zip, the project's own archive (python3 tools/release.py --platform source); attach it and its .sha256>
+RecompLauncher's file: `GTA-Stories-Recompiled-X.Y.Z-recomplauncher.zip`, the same bytes (attach it and its .sha256)
 sha256: <64 hex digits of GTA-Stories-Recompiled-X.Y.Z-android.apk, on a line of its own (the in-app updater reads exactly this line; attach the APK and its .sha256)>
 
 VirusTotal (one report per file; a scanner's verdict can change, the hash does not)

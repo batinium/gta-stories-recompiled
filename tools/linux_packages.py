@@ -41,6 +41,14 @@ def family():
     return 0
 
 
+def steamos():
+    try:
+        with open("/etc/os-release", encoding="utf-8") as f:
+            return bool(re.search(r"^ID=\"?steamos\"?\s*$", f.read(), re.M))
+    except OSError:
+        return False
+
+
 def run(cmd, env=None):
     print("[packages] " + " ".join(cmd), flush=True)
     code = subprocess.call(cmd, env=env)
@@ -95,7 +103,8 @@ def install(packages, llvm_repo):
     elif fam == 1:
         run(["dnf", "install", "-y"] + packages)
     else:
-        run(["pacman", "-S", "--needed", "--noconfirm"] + packages)
+        # SteamOS lists packages as installed whose headers and .pc files its image leaves out: install those again
+        run(["pacman", "-S"] + ([] if steamos() else ["--needed"]) + ["--noconfirm"] + packages)
     print("[packages] installed: " + " ".join(packages), flush=True)
 
 

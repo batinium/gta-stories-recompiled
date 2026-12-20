@@ -43,8 +43,9 @@ def read_gradle():
 
 
 def app_version():
-    """X.Y.Z-N as build.gradle makes it (VERSION + android/BUILD_NUMBER)."""
+    """The app's versionName as build.gradle makes it: X.Y.Z (VERSION), X.Y.Z-N from build 2 on (android/BUILD_NUMBER)."""
     def read(rel):
         with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
             return f.read().strip()
-    return "%s-%s" % (read("VERSION"), read("android/BUILD_NUMBER"))
+    v, n = read("VERSION"), read("android/BUILD_NUMBER")
+    return v if n == "1" else "%s-%s" % (v, n)

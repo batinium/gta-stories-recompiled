@@ -133,6 +133,7 @@ namespace screens
         bool primary = false;
         std::string below;
         Color belowColor = theme::kFaint;
+        float heroRight = big.right(); // [fork] where the big button (and its "Checking") ends: Discord goes beside it
         if (app.gameRunning)
         {
             playing(app, {big.x, big.y, px(300), big.h});
@@ -140,7 +141,7 @@ namespace screens
             below = "The launcher comes back when the game ends.";
         }
         else if (packsLine(app, big, below))
-            ;
+            heroRight = -1; // its progress line is beside the button
         else if (!app.doctorDone || app.doctorCached)
         {
             // the last answer is on screen; this run's check is still out: nothing to press yet
@@ -148,11 +149,13 @@ namespace screens
             ui::button("Play", b, ButtonStyle::Primary, theme::icon::kPlay, false, heroSize, kFontBrand);
             ui::spinner(b.right() + px(26), b.cy(), px(8), theme::kDim, px(2));
             ui::label(kFontBody, px(theme::kBody), {b.right() + px(44), b.y, px(200), b.h}, theme::kDim, "Checking");
+            heroRight = b.right() + px(44) + measure(kFontBody, px(theme::kBody), "Checking");
             below = app.doctorCached ? buildSummary(app) : "";
         }
         else if (app.doctorFailed())
         {
             const char *label = app.doctorRunning ? "Checking..." : "Check again";
+            heroRight = fit(label, theme::icon::kRefresh).right();
             primary = ui::button(label, fit(label, theme::icon::kRefresh), ButtonStyle::Primary, theme::icon::kRefresh,
                                  !app.doctorRunning, heroSize, kFontBrand);
             if (primary || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed()))
@@ -164,6 +167,7 @@ namespace screens
         {
             // an update is offered, never forced: Play stays the big button (the game that is built still runs), the
             // update a quieter one under it (the user's choice, 2026-11-01)
+            heroRight = fit("Play", theme::icon::kPlay).right();
             primary = ui::button("Play", fit("Play", theme::icon::kPlay), ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
             if (primary || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed()))
                 play(app);
@@ -183,6 +187,7 @@ namespace screens
         }
         else if (next == "play")
         {
+            heroRight = fit("Play", theme::icon::kPlay).right();
             primary = ui::button("Play", fit("Play", theme::icon::kPlay), ButtonStyle::Primary, theme::icon::kPlay, true, heroSize, kFontBrand);
             if (primary || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed()))
                 play(app);
@@ -195,8 +200,23 @@ namespace screens
         }
         else
         {
+            heroRight = fit("Continue setup", theme::icon::kChevronRight).right();
             if (ui::button("Continue setup", fit("Continue setup", theme::icon::kChevronRight), ButtonStyle::Primary, theme::icon::kChevronRight, true, heroSize, kFontBrand))
                 openSetup(-1);
+        }
+        // [fork] Discord beside the big button, as SA's launcher has it: the project's page, which sends the browser on to
+        // the invite (it can change there without a new version). Not while the game runs (Stop is there)
+        if (!app.gameRunning && heroRight > 0)
+        {
+            constexpr const char *kDiscord = "Discord"; // a name
+            const float dw = ui::buttonWidth(kDiscord, theme::icon::kOpen);
+            const Rect d{heroRight + px(16), big.y + (big.h - px(40)) / 2, dw, px(40)};
+            if (d.right() <= left + colW)
+            {
+                if (ui::button(kDiscord, d, ButtonStyle::Secondary, theme::icon::kOpen))
+                    launcher::openUrl("https://batinium.github.io/gta-sa-ps2-recompiled/discord.html");
+                ui::tooltip(ui::id(kDiscord), d, "Chat, help and screenshots (opens your browser). Bugs go to GitHub.");
+            }
         }
         y += big.h + px(16);
         if (!below.empty())

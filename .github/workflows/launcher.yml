@@ -173,7 +173,8 @@ jobs:
           if-no-files-found: ignore
 
   # the release file: only on a tag, only the source archive (every PC system), nothing built or run (AGENTS.md,
-  # Distribution; docs/RELEASING.md). No windows-source bundle (decision 2026-12-03)
+  # Distribution; docs/RELEASING.md). No windows-source bundle (decision 2026-12-03);
+  # the same bytes also as -recomplauncher.zip, the name RecompLauncher accepts
   source:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-22.04

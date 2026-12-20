@@ -40,6 +40,7 @@
 #include "game/vcs_mods.h" // [android]
 #include "game/game_table.h" // [lcs]
 #include "game/vcs_prompts.h"
+#include "game/radar_subpixel_hooks.h"
 #include "game/vcs_rsl_native.h"
 #include "game/vcs_rsl_world.h"
 #include "ps2_runtime.h"
@@ -1201,6 +1202,7 @@ namespace
         runtime.replaceFunction(0x002723E8u, &markFrameKick);
         vcs::installDisplayHooks(runtime); // widescreen (settings menu)
         vcs::installHudHooks(runtime);     // 2D at the RenderWare level
+        vcs::radar::install(runtime, false); // the minimap at 1/16 pixel (game/radar_subpixel_hooks.h); before rslworld
         vcs::frontend::install(runtime);   // the pause menu with Enter / Escape and the mouse (game/vcs_frontend.h)
         vcs::prompts::install(runtime);    // button prompts by device (game/vcs_prompts.h; chains onto the 2D hooks above)
         vcs::freecam::install(runtime);    // the trainer's free camera (game/vcs_freecam.h)

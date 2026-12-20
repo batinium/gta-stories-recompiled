@@ -2651,6 +2651,22 @@ Read in MAIN.SCM (script-space offsets; file offset = space + 8; globals by deci
   and the cleanup. Runs from the free-roam card: $100 -> ended after the cutscene (~20 s; 2 s when the cutscene is
   skipped), money unchanged; $25,100 -> $5,100, ended passed. Nothing for the launcher to set: its notice says so.
 
+### 11l. VCS: what a save point stores, and what a load does with it (2026-12-20)
+
+Read in MAIN.SCM (script-space offsets; file offset = space + 8; globals by decimal index).
+
+- **The save subroutine 0xC646(L0 = fade back in)**, called from the save points' script at 0x1222B after it put the spawn
+  into g678..680 and the heading into g177: player control off; **g684 = 1** (busy), **g4 = 1** ("saved at a save point"),
+  g174..176 = g678..680; 04D5 (the position the save's header keeps: `FUN_003ae8f8` -> 0x70EE40); CALL 0xC4C3 (weapon types, ammo
+  and models of ten slots -> g134..143, g144..153, g154..163); 02C0 -> g164 (weapon in hand), 02FE -> g165 (armour), 0096 ->
+  g166 (money); fade out, `ACTIVATE_SAVE_MENU`, wait for 0x0261; more than 3 hours gone: the wanted level cleared; fade in
+  (L0 == 1), control on, g684 = g4 = 0.
+- **A load** restarts every script and keeps the globals. The main script tests g4: 0x7A7A (0: launches the opening), 0x7CBD
+  (0: the new-game values; else g678..680 = g174..176), 0x2AE5F (1: the player goes to business g172 or safehouse g171 when
+  one is not -1, else to g678..680 with heading g177; the weapons back with 0xC565; fade in). So a save written with
+  g4 == 0 starts the story over. `vcs_save_anywhere.cpp` runs the subroutine itself ("Save game here") or stores the same
+  globals around its slot write (quick save).
+
 ### 11k. How a mission fails on a death or an arrest, both games (2026-11-18, the border's mission fail)
 
 Read in Ghidra (both ELFs) and checked in hidden runs (docs/STORIES.md, `dualworld.cpp`).

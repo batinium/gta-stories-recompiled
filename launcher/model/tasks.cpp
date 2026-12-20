@@ -193,8 +193,8 @@ namespace launcher
                                      "It was built for a newer processor. Build again: the build is set up for this "
                                      "PC's processor. If it happens again, copy a report for help."}},
             {"missing_dll", {"A program is missing a library",
-                             "Install the latest Microsoft Visual C++ Redistributable (x64) from Microsoft, then build "
-                             "again."}},
+                             "Update GTA Stories Recompiled and build again (0.3.4 no longer needs one from your PC). "
+                             "If it happens again, copy a report for help."}},
             {"elevation_denied", {"The installer wasn't allowed to run",
                                   "Installing the build tools needs administrator rights: accept the Windows prompt."}},
             {"install_failed", {"The installer didn't finish",

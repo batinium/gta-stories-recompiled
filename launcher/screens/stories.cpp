@@ -424,7 +424,9 @@ namespace screens
                                        "the sea, east of Portland. Drive over the bridge (it ends at the airport in Vice "
                                        "City) or cross by boat, and ") +
                                (cityHero ? "Vic takes over in Vice City." :
-                                           std::string("you are still ") + (toni ? "Toni" : "Vic") + ", in Vice City.")) +
+                                           std::string("you are still ") + (toni ? "Toni" : "Vic") + ", in Vice City.") +
+                               // [fork] players took free roam for broken missions
+                               " Vice City's missions go on from your own Vice City save; without one it is free roam.") +
              px(14);
         // [hero] one hero in both cities (src/game/stories_hero.h): the other game's hero is made from its disc before Play
         {

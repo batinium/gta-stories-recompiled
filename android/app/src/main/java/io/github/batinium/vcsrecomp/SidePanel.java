@@ -234,7 +234,7 @@ final class SidePanel extends FrameLayout {
             confirmQuickSave = false;
             quickSaveRow.label = "Quick save";
         }
-        if (confirmQuickLoad && quickLoadRow != null) { // [lcs]
+        if (confirmQuickLoad && quickLoadRow != null) {
             confirmQuickLoad = false;
             quickLoadRow.label = "Quick load";
         }
@@ -593,13 +593,9 @@ final class SidePanel extends FrameLayout {
     // ---- the tabs' rows ----
     private boolean confirmQuickSave;
     private Row quickSaveRow;
-    private boolean confirmQuickLoad; // [lcs]
+    private boolean confirmQuickLoad;
     private Row quickLoadRow;
 
-    /** [lcs] the game this process runs is LCS (the library's game: GameFiles.libraryGame) */
-    private boolean lcsGame() {
-        return DiscCheck.LCS.id.equals(GameFiles.libraryGame(getContext()));
-    }
     private boolean confirmQuit, confirmReset;
 
     private void buildTab(boolean resetFocus) {
@@ -687,7 +683,7 @@ final class SidePanel extends FrameLayout {
             close();
             nativeSaveAnywhere(1);
         };
-        if (lcsGame()) { // [lcs] LCS loads a slot from anywhere (lcs_save.h quickLoad); VCS only from its frontend
+        { // both games load from anywhere (game::saves::load); the other slots are in the settings menu's Save page
             Row load = quickLoadRow = action("Quick load", "Slot 8: progress since that save is lost", null);
             load.onActivate = () -> {
                 if (!confirmQuickLoad) {
@@ -704,7 +700,7 @@ final class SidePanel extends FrameLayout {
             };
         }
         header("Tools");
-        action("Settings menu", "Every setting, by page", () -> {
+        action("Settings menu", "Every setting, by page; save and load any slot", () -> {
             close();
             TouchControls.nativeToggleMenu();
         });

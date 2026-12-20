@@ -8,6 +8,7 @@
 #include "ui/settings_menu.h"
 #include "ui/theme.h"      // [lcs] the overlay's colours per game
 #include "game/game_table.h" // [lcs] game::isLcs
+#include "game/trainer_select.h" // [fork] game::saves
 
 #include "game/vcs_input.h"
 #include "platform/platform.h"
@@ -139,6 +140,50 @@ namespace ui
             g_releaseWait = true; // the game would otherwise see Escape / B / Start held
             g_capturing.clear();
             ImGui::GetIO().ConfigFlags &= ~(ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad);
+        }
+
+        // [fork] The Save page (not settings: drawn by hand, after the settings' pages): a normal save and a load from
+        // wherever the player is (docs/TRAINER.md "Save anywhere"). The outcome is a notice on screen.
+        constexpr const char *kSavePage = "Save";
+        int g_loadSure = 0; // the slot whose Load waits for its second click
+        double g_loadSureUntil = 0.0;
+
+        void savePage()
+        {
+            namespace sa = game::saves;
+            const bool busy = sa::busy();
+            const std::string why = busy ? std::string("Busy") : sa::whyNot();
+            ImGui::SeparatorText("Save");
+            ImGui::BeginDisabled(!why.empty());
+            if (ImGui::Button("Save game here", ImVec2(-FLT_MIN, 0)))
+            {
+                close();
+                sa::saveHere();
+            }
+            ImGui::EndDisabled();
+            ImGui::TextWrapped("%s", why.empty() ? "Opens the game's own Save menu where you stand." : ("Not now: " + why + ".").c_str());
+            ImGui::Spacing();
+            ImGui::SeparatorText("Load");
+            for (const sa::Slot &s : sa::slots())
+            {
+                ImGui::PushID(s.slot);
+                const bool sure = g_loadSure == s.slot && ImGui::GetTime() < g_loadSureUntil;
+                const std::string text = sure ? "Press again to load slot " + std::to_string(s.slot)
+                                              : std::to_string(s.slot) + "   " + (s.name.empty() ? "(empty)" : s.name);
+                ImGui::BeginDisabled(s.name.empty() || busy);
+                if (ImGui::Button((text + "###load").c_str(), ImVec2(-FLT_MIN, 0)))
+                {
+                    g_loadSure = sure ? 0 : s.slot;
+                    g_loadSureUntil = ImGui::GetTime() + 3.0;
+                    if (sure)
+                    {
+                        close();
+                        sa::load(s.slot);
+                    }
+                }
+                ImGui::EndDisabled();
+                ImGui::PopID();
+            }
         }
 
         bool restartPending(const settings::Spec &s) { return s.apply == settings::Apply::Restart && settings::changedSinceStart(s.key); }
@@ -356,6 +401,8 @@ namespace ui
         for (size_t i = 0; i < pages.size(); ++i)
             if (pages[i] == page)
                 g_selectPage = static_cast<int>(i);
+        if (page == kSavePage)
+            g_selectPage = static_cast<int>(pages.size());
         if (!g_open)
             open();
     }
@@ -415,7 +462,8 @@ namespace ui
         if (!g_open)
             return;
 
-        const std::vector<std::string> pages = settings::pages();
+        std::vector<std::string> pages = settings::pages();
+        pages.push_back(kSavePage); // [fork]
         const int n = static_cast<int>(pages.size());
         if (n == 0)
             return;
@@ -504,6 +552,8 @@ namespace ui
                         labelShare = std::clamp((widest + ImGui::GetStyle().CellPadding.x * 2.0f + ImGui::GetFontSize()) / avail,
                                                 0.45f, 0.6f);
                 }
+                if (page == kSavePage)
+                    savePage();
                 for (const std::string &section : sections(page))
                 {
                     if (!section.empty())
@@ -554,7 +604,8 @@ namespace ui
                     ImGui::PopFont();
                 }
                 else
-                    ImGui::TextDisabled("Point at or select a setting to see what it does.");
+                    ImGui::TextDisabled("%s", page == kSavePage ? "Loading a save: what was not saved is lost."
+                                                                : "Point at or select a setting to see what it does.");
                 ImGui::PopTextWrapPos();
             }
             ImGui::EndChild();
@@ -563,7 +614,10 @@ namespace ui
             else
                 ImGui::TextUnformatted(" ");
 
-            if (ImGui::Button("Reset page to defaults"))
+            ImGui::BeginDisabled(page == kSavePage);
+            const bool reset = ImGui::Button("Reset page to defaults");
+            ImGui::EndDisabled();
+            if (reset)
                 for (const settings::Spec &s : settings::all())
                     if (s.page == page && s.type != settings::Type::Action)
                         settings::set(s.key, s.defaultValue);

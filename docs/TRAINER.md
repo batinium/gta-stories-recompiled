@@ -133,10 +133,11 @@ the prefs - and at +0x20 the **play time**: `CTimer` ms `0x4CD104` plus `0x48828
 session); a load reads it back in `FUN_003acef0` (0x3acf64 puts +0x20 into `0x488284`), from world init's
 `FUN_003adae0`.
 
-- **Save game here** runs `ACTIVATE_SAVE_MENU` as a short script (as the safehouse does, and the rig's `saves.py`):
-  the game's menu, its slot list with names and dates, its "Proceed with overwriting this saved game?". Nothing of
-  the trainer is in the save: its scripts are taken out when the game pauses (above), and the safehouse's own script
-  is not involved.
+- **Save game here** runs the save points' own subroutine (MAIN.SCM 0xC646, game-internals.md 11l) as a script, with the
+  player's spot and heading as the spawn: fade out, the game's Save menu with its slot list, names, dates and
+  "Proceed with overwriting this saved game?", fade back in. Until 2026-12-20 it ran `ACTIVATE_SAVE_MENU` alone, and the
+  save loaded as a **new game**: the main script takes the load path only when global 4 is 1, which that subroutine sets.
+  Refused when MAIN.SCM is not the original one at those places (a mod).
 - **Quick save** writes slot 8 without the menu: `FUN_00108128`'s calls (scan, flag, `FUN_002778a8`, flag, status,
   scan), chained as guest calls inside one `scePadRead` call (return address = scePadRead, which the hook takes as the
   next step; the pad's own answer is handed back at the end). That is between frames, before the world's update, with
@@ -144,32 +145,38 @@ session); a load reads it back in `FUN_003acef0` (0x3acf64 puts +0x20 into `0x48
   made, minus its lost pad answers. The slot-taken question is the menu's: Enter twice here.
 - **Refused** (the reason in the menu's help line and as a notice): not in a game; a mission running (`0x4CD3E7`, what
   the safehouse markers check); a script camera / cutscene (TheCamera +0x888 not 1); the free camera; the player down;
-  in a vehicle (a save does not keep it: a safehouse save is made on foot); not on foot (ped state +0x8C4 not 1); not
-  settled - in the same area and not falling / jumping / teleported for 45 frames (interior doors change the area); a
+  in a vehicle (a save does not keep it: a safehouse save is made on foot); not on foot (ped state +0x8C4 not 1); in a
+  building, a safehouse or a business site (a load brings no interior back there: use its save point); not settled - in
+  the same area and not falling / jumping / teleported for 45 frames (interior doors change the area); a
   wanted level (read with `STORE_WANTED_LEVEL` 0x0110 right before saving). The game's own idea of "no saving now"
   beyond these (VC's `IS_PLAYER_PLAYING` / control checks) is not known for VCS: the mission flag and the script
   camera cover the cases found.
-- **Where a load puts the player.** The save holds the game's world state, the player ped included; whether VCS's load
-  puts him back at that spot or somewhere of its own (a safehouse) is **not yet checked on a device**. So each save made
-  here also writes a line to `<data>/save_anywhere.txt` (`slot stamp x y z area`; `<data>` = the folder holding `mc0`),
+- **Where a load puts the player.** The save holds the game's world state, the player ped included, and the
+  main script puts him at the spawn the save's script part holds: the spot he saved at (iOS Simulator, 2026-12-20: 0.0 m
+  off, with heading, weapon, ammo and money, from slots 1 and 8, on foot, in a car, in a mission, and from a cold start).
+  As a safety net each save made here also writes a line to `<data>/save_anywhere.txt` (`slot stamp x y z area`; `<data>` = the folder holding `mc0`),
   stamp = the save's play time. After any load (`FUN_003adae0`) the stamp the load put at `0x488284` is looked up: a
   save made here (only that save: the stamp is its own, to the millisecond), and once the world has run ~90 frames,
   with no mission and the player on foot, the player is put back (`SET_AREA_VISIBLE`, `LOAD_SCENE`,
   `SET_CHAR_COORDINATES`, as the teleports) if he is more than 10 m away or in another area. A safehouse save into a
-  slot drops its line; a card copied from elsewhere has no lines (nothing moves). Heading is not restored (no checked
-  heading command for the player). The log says which case it was:
+  slot drops its line; a card copied from elsewhere has no lines (nothing moves). Heading is not part of this net (the
+  save's own spawn has it). Saves made with Save game here before 2026-12-20 still load as a new game. The log says which case it was:
   `[save-anywhere] after the load the player is at (...), N m from where he saved`.
-- **Quick load** is not offered: the game loads only from its frontend (Load Game sets up a world re-init:
-  `CTheScripts::Init` and the save's scripts, 11d); starting that from outside the menu is unexplored, and a load that
-  hangs costs the session. Use the pause menu's Game > Load Game.
-- Control channel: `saveanywhere here | quick | state` (`state`: busy, restore, why not).
+- **Load** (any slot, from anywhere): the pause menu's Load Game action `FUN_003b84f0` without the menu - scan,
+  `FUN_003adee0(slot)` (reads the file through; 0 = missing or damaged, then nothing happens), `FUN_003ac960()`, the load
+  flag `0x489F24` = 1, on which the main loop (0x21EE28) leaves the frame and sets the world up anew. Chained in
+  scePadRead like the quick save. Refused in a cutscene / script camera, in the free camera, with the game's menu open and
+  while a load still runs; a mission or a car is no obstacle (as in the pause menu). Liberty City's is `lcs_save.cpp`.
+- **Where it is**: the settings menu's **Save** page (F2, Back + Start, the gear on a phone: Save game here, and a Load
+  button per slot, pressed twice), the trainer's Save and load page, and the Android side panel's Game page.
+- Control channel: `saveanywhere here | quick | load <slot> | slots | state` (`state`: busy, restore, why not).
 - Android: the side panel can call `SidePanel.nativeSaveAnywhere(int)` (JNI
-  `Java_io_github_batinium_vcsrecomp_SidePanel_nativeSaveAnywhere`, 0 = Save game here, 1 = quick save; any thread; the
+  `Java_io_github_batinium_vcsrecomp_SidePanel_nativeSaveAnywhere`, 0 = Save game here, 1 = quick save, 2 = load slot 8; any thread; the
   outcome is a trainer notice). docs/ANDROID.md.
 
 Risks: saving outside a safehouse stores the world as it is (traffic, peds, the safehouse scripts idle) - what the
 game itself never does, though scripted "save anywhere" for the PC games works the same way. The scePadRead chain is
-new: a guest call returning into a replaced function, checked in the build only. The backups (10f) cover a save that
+new: a guest call returning into a replaced function; run in the iOS Simulator, not yet on a phone. The backups (10f) cover a save that
 goes wrong.
 
 ## Limits

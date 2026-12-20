@@ -13,6 +13,8 @@ Windows · macOS · Linux · Android · iPhone / iPad</b></p>
 
 <p align="center"><a href="https://recomplauncher.com/game/gta-stories-recompiled"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a></p>
 
+<p align="center"><a href="https://batinium.github.io/gta-sa-ps2-recompiled/discord.html"><b>Discord</b></a>: chat, help and screenshots. Bugs go to <a href="https://github.com/batinium/gta-stories-recompiled/issues">GitHub</a>, they get lost in a chat.</p>
+
 <p align="center"><a href="https://youtu.be/OvINqoUC0Uo"><img src="https://img.youtube.com/vi/OvINqoUC0Uo/maxresdefault.jpg" alt="GTA Stories Recompiled trailer" width="640"></a><br>
 <a href="https://youtu.be/OvINqoUC0Uo">Watch the trailer</a></p>
 

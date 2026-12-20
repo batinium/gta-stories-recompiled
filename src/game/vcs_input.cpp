@@ -6,6 +6,8 @@
 // (the mouse turns the on-foot camera itself).
 #include "game/vcs_input.h"
 
+#include "game/stick_run.h"
+
 #include "game/dualworld.h" // [dualworld]
 
 #include "game/vcs_aim.h"
@@ -391,18 +393,8 @@ namespace vcs::input
         std::mutex g_injectedMutex;
         float g_injectedX = 0.0f, g_injectedY = 0.0f; // "mouse <dx> <dy>" (tests): counts, as from the mouse
 
-        // The game's stick curve (FUN_002842e8, game-internals.md 12a): v = byte - 128; |v| <= 42 is 0, past that
-        // (|v| - 42) 127 / 85, truncated - the first third of the travel does nothing. The smallest deflection the game
-        // reads as `g` (-127..127) or a little more, and that deflection as the float toByte turns back into exactly
-        // that byte.
-        int rawFor(int g)
-        {
-            if (g == 0)
-                return 0;
-            const int a = std::min(42 + (std::abs(g) * 85 + 126) / 127, g < 0 ? 128 : 127);
-            return g < 0 ? -a : a;
-        }
-        float stickFloat(int raw) { return raw == 0 ? 0.0f : (raw + 0.5f) / (raw > 0 ? 127.0f : 128.0f); }
+        using stick::rawFor; // the game's stick curve and back (game/stick_run.h)
+        using stick::stickFloat;
 
         bool readPad(uint8_t *data)
         {
@@ -436,7 +428,9 @@ namespace vcs::input
                 // In a vehicle with Triggers as pedals the gamepad has its driving layout: the triggers are the pedals
                 // (below), whatever they are bound to, and a button bound to a driving control (LB / RB look, A the
                 // handbrake, X the radio) does only that there, as the Driving keys do. Without the pedals: the PS2's.
-                const bool pedals = m.pedals && gameState().driving;
+                // Not in the pause menu: A selects and X marks the map there also when it was opened in a vehicle (issue 25).
+                const GameState state = gameState();
+                const bool pedals = m.pedals && state.driving && !state.paused;
                 auto drivingSource = [&](int source) {
                     for (size_t j = 0; j < kControlCount; ++j)
                         if (kControls[j].driving && source != kPadNone && m.pad[j] == source)
@@ -853,6 +847,10 @@ namespace vcs::input
             const uint16_t word = static_cast<uint16_t>(~buttons);
             data[2] = static_cast<uint8_t>(word & 0xFF);
             data[3] = static_cast<uint8_t>(word >> 8);
+            // on foot: as fast on the diagonals as straight ahead (VCS_EVEN_RUN=0: the PS2's per-axis curve)
+            static const bool evenRun = !(std::getenv("VCS_EVEN_RUN") && std::getenv("VCS_EVEN_RUN")[0] == '0');
+            if (evenRun && !game.driving && !game.paused && !blocked && !aimAiming())
+                stick::evenRun(lx, ly);
             data[4] = toByte(rx);
             data[5] = toByte(ry);
             data[6] = toByte(lx);

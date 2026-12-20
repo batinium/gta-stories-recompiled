@@ -35,6 +35,7 @@
 #include "game/lcs_rsl.h"
 #include "game/lcs_sky.h"
 #include "game/vcs_mods.h"
+#include "game/radar_subpixel_hooks.h"
 #include "game/vcs_stream.h"
 #include "game_overrides.h"
 #include "ps2_runtime.h"
@@ -105,6 +106,7 @@ namespace
         lcs::frontend::install(runtime); // the pause menu with Enter / Escape (game/lcs_frontend.h)
         lcs::carcam::install(runtime);   // the mouse on the camera behind a vehicle (game/lcs_carcam.h)
         lcs::display::install(runtime); // widescreen: Hor+ / Vert+, culling, HUD (game/lcs_display.h)
+        vcs::radar::install(runtime, true); // the minimap at 1/16 pixel (game/radar_subpixel_hooks.h)
         lcs::world::install(runtime);   // draw distance, background pause (game/lcs_world.h); after display
         lcs::drawdist::install(runtime); // far plane / fog, scan range, guards, fast streaming (game/lcs_drawdist.h)
         lcs::population::install(runtime); // traffic / pedestrian density, cars in view kept (game/lcs_population.h)
