@@ -6,55 +6,802 @@
     {
       "id": "disc-lcs",
       "label": "Your disc image (.iso) of Liberty City Stories, USA PlayStation 2 release, serial SLUS-21423.",
-      "formats": [{ "type": "file", "extensions": ["iso"] }],
-      "check": { "iso9660": "SLUS_214.23" },
-      "optional": true
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "iso9660": "SLUS_214.23",
+        "ids": [
+          "SLUS-21423"
+        ]
+      }
     },
     {
       "id": "disc-vcs",
       "label": "Your disc image (.iso) of Vice City Stories, USA PlayStation 2 release, serial SLUS-21590.",
-      "formats": [{ "type": "file", "extensions": ["iso"] }],
-      "check": { "iso9660": "SLUS_215.90" },
-      "optional": true
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "iso9660": "SLUS_215.90",
+        "ids": [
+          "SLUS-21590"
+        ]
+      }
     }
   ],
   "start": {
-    "program": ["GTAStoriesLauncher.exe", "GTAStoriesLauncher.app", "GTAStoriesLauncher"],
-    "args": ["--play"]
+    "program": [
+      "GTAStoriesLauncher.exe",
+      "GTAStoriesLauncher.app",
+      "GTAStoriesLauncher"
+    ],
+    "args": [
+      "--play"
+    ]
   },
   "prepare": {
-    "program": ["tools\\prepare.cmd", "tools/prepare.sh"],
-    "args": ["--lcs-iso={input:disc-lcs}", "--vcs-iso={input:disc-vcs}"],
+    "program": [
+      "tools\\prepare.cmd",
+      "tools/prepare.sh"
+    ],
+    "args": [
+      "--lcs-iso={input:disc-lcs}",
+      "--vcs-iso={input:disc-vcs}"
+    ],
     "label": "Building the launcher and the game from your disc",
-    "done": ["{data}/prepare-done.json"]
+    "done": [
+      "{data}/prepare-done.json"
+    ]
   },
   "games": [
     {
       "id": "lcs",
       "name": "Grand Theft Auto: Liberty City Stories",
-      "args": ["--game", "lcs", "--iso={input:disc-lcs}"],
-      "inputs": ["disc-lcs"],
-      "saves": ["{data}/LCS/mc0"]
+      "args": [
+        "--game",
+        "lcs",
+        "--iso={input:disc-lcs}"
+      ],
+      "inputs": [
+        "disc-lcs"
+      ],
+      "saves": [
+        "{data}/LCS/mc0"
+      ]
     },
     {
       "id": "vcs",
       "name": "Grand Theft Auto: Vice City Stories",
-      "args": ["--game", "vcs", "--iso={input:disc-vcs}"],
-      "inputs": ["disc-vcs"],
-      "saves": ["{data}/VCS/mc0"]
+      "args": [
+        "--game",
+        "vcs",
+        "--iso={input:disc-vcs}"
+      ],
+      "inputs": [
+        "disc-vcs"
+      ],
+      "saves": [
+        "{data}/VCS/mc0"
+      ]
     }
   ],
-  "saves": ["{data}/VCS/mc0", "{data}/LCS/mc0"],
+  "config": [
+    {
+      "id": "vcs",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/build/vcs.ini"
+        }
+      ]
+    },
+    {
+      "id": "lcs",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/build/lcs/vcs.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "vcswindow",
+      "label": "Window mode",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "Full screen covers the monitor the window is on, at the desktop's resolution.",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "display.window": "0"
+          }
+        },
+        {
+          "label": "Full screen",
+          "set": {
+            "display.window": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.window": "1"
+      }
+    },
+    {
+      "id": "vcsscale",
+      "label": "Internal resolution",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "Draws the game at a multiple of the PS2's 640x448. 1x is the original; higher is sharper and costs GPU time.",
+      "choices": [
+        {
+          "label": "1x (original)",
+          "set": {
+            "display.scale": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "display.scale": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "display.scale": "3"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "display.scale": "4"
+          }
+        },
+        {
+          "label": "6x",
+          "set": {
+            "display.scale": "6"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "display.scale": "8"
+          }
+        },
+        {
+          "label": "Match window",
+          "set": {
+            "display.scale": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.scale": "1"
+      }
+    },
+    {
+      "id": "vcsfps",
+      "label": "Frame rate cap",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "60 is the default, 30 the original. Game speed stays right at every rate.",
+      "choices": [
+        {
+          "label": "30 (original)",
+          "set": {
+            "display.fps": "30"
+          }
+        },
+        {
+          "label": "60",
+          "set": {
+            "display.fps": "60"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "display.fps": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "display.fps": "144"
+          }
+        },
+        {
+          "label": "165",
+          "set": {
+            "display.fps": "165"
+          }
+        },
+        {
+          "label": "240",
+          "set": {
+            "display.fps": "240"
+          }
+        },
+        {
+          "label": "Display refresh",
+          "set": {
+            "display.fps": "-1"
+          }
+        },
+        {
+          "label": "Unlimited (up to 240)",
+          "set": {
+            "display.fps": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.fps": "60"
+      }
+    },
+    {
+      "id": "vcsaspect",
+      "label": "Aspect ratio",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "Widescreen shows more to the sides; 4:3 is the original picture.",
+      "choices": [
+        {
+          "label": "4:3 (original)",
+          "set": {
+            "display.aspect": "43"
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "display.aspect": "1610"
+          }
+        },
+        {
+          "label": "16:9",
+          "set": {
+            "display.aspect": "169"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "display.aspect": "219"
+          }
+        },
+        {
+          "label": "32:9",
+          "set": {
+            "display.aspect": "329"
+          }
+        },
+        {
+          "label": "Match window",
+          "set": {
+            "display.aspect": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.aspect": "43"
+      }
+    },
+    {
+      "id": "vcsmsaa",
+      "label": "Anti-aliasing (MSAA)",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "Smooths the edges of the 3D picture. Off is the original. Costs GPU time.",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "display.msaa": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "display.msaa": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "display.msaa": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "display.msaa": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "display.msaa": "1"
+      }
+    },
+    {
+      "id": "vcsaniso",
+      "label": "Texture filtering",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "help": "Keeps textures sharp at a slant, like roads into the distance. Bilinear is the original.",
+      "choices": [
+        {
+          "label": "Bilinear (original)",
+          "set": {
+            "display.aniso": "0"
+          }
+        },
+        {
+          "label": "Anisotropic 2x",
+          "set": {
+            "display.aniso": "2"
+          }
+        },
+        {
+          "label": "Anisotropic 4x",
+          "set": {
+            "display.aniso": "4"
+          }
+        },
+        {
+          "label": "Anisotropic 8x",
+          "set": {
+            "display.aniso": "8"
+          }
+        },
+        {
+          "label": "Anisotropic 16x",
+          "set": {
+            "display.aniso": "16"
+          }
+        }
+      ],
+      "defaults": {
+        "display.aniso": "0"
+      }
+    },
+    {
+      "id": "vcsvsync",
+      "label": "Vertical sync",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "advanced": true,
+      "help": "On: frames wait for the monitor's refresh. Off: shown as soon as ready, never torn.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.vsync": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.vsync": "1"
+          }
+        },
+        {
+          "label": "Off, allow tearing (VRR)",
+          "set": {
+            "display.vsync": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "display.vsync": "0"
+      }
+    },
+    {
+      "id": "vcspace",
+      "label": "Even frame pacing",
+      "group": "Vice City Stories",
+      "in": "vcs",
+      "advanced": true,
+      "help": "When the game can't hold the frame rate cap, run steadily at a lower rate. Turn off if it drops to 30 too often.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.even_pace": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.even_pace": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.even_pace": "1"
+      }
+    },
+    {
+      "id": "lcswindow",
+      "label": "Window mode",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "Full screen covers the monitor the window is on, at the desktop's resolution.",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "display.window": "0"
+          }
+        },
+        {
+          "label": "Full screen",
+          "set": {
+            "display.window": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.window": "1"
+      }
+    },
+    {
+      "id": "lcsscale",
+      "label": "Internal resolution",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "Draws the game at a multiple of the PS2's 640x448. 1x is the original; higher is sharper and costs GPU time.",
+      "choices": [
+        {
+          "label": "1x (original)",
+          "set": {
+            "display.scale": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "display.scale": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "display.scale": "3"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "display.scale": "4"
+          }
+        },
+        {
+          "label": "6x",
+          "set": {
+            "display.scale": "6"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "display.scale": "8"
+          }
+        },
+        {
+          "label": "Match window",
+          "set": {
+            "display.scale": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.scale": "1"
+      }
+    },
+    {
+      "id": "lcsfps",
+      "label": "Frame rate cap",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "60 is the default, 30 the original. Game speed stays right at every rate.",
+      "choices": [
+        {
+          "label": "30 (original)",
+          "set": {
+            "display.fps": "30"
+          }
+        },
+        {
+          "label": "60",
+          "set": {
+            "display.fps": "60"
+          }
+        },
+        {
+          "label": "120",
+          "set": {
+            "display.fps": "120"
+          }
+        },
+        {
+          "label": "144",
+          "set": {
+            "display.fps": "144"
+          }
+        },
+        {
+          "label": "165",
+          "set": {
+            "display.fps": "165"
+          }
+        },
+        {
+          "label": "240",
+          "set": {
+            "display.fps": "240"
+          }
+        },
+        {
+          "label": "Display refresh",
+          "set": {
+            "display.fps": "-1"
+          }
+        },
+        {
+          "label": "Unlimited (up to 240)",
+          "set": {
+            "display.fps": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.fps": "60"
+      }
+    },
+    {
+      "id": "lcsaspect",
+      "label": "Aspect ratio",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "Widescreen shows more to the sides; 4:3 is the original picture.",
+      "choices": [
+        {
+          "label": "4:3 (original)",
+          "set": {
+            "display.aspect": "43"
+          }
+        },
+        {
+          "label": "16:10",
+          "set": {
+            "display.aspect": "1610"
+          }
+        },
+        {
+          "label": "16:9",
+          "set": {
+            "display.aspect": "169"
+          }
+        },
+        {
+          "label": "21:9",
+          "set": {
+            "display.aspect": "219"
+          }
+        },
+        {
+          "label": "32:9",
+          "set": {
+            "display.aspect": "329"
+          }
+        },
+        {
+          "label": "Match window",
+          "set": {
+            "display.aspect": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "display.aspect": "43"
+      }
+    },
+    {
+      "id": "lcsmsaa",
+      "label": "Anti-aliasing (MSAA)",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "Smooths the edges of the 3D picture. Off is the original. Costs GPU time.",
+      "choices": [
+        {
+          "label": "Off (original)",
+          "set": {
+            "display.msaa": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "display.msaa": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "display.msaa": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "display.msaa": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "display.msaa": "1"
+      }
+    },
+    {
+      "id": "lcsaniso",
+      "label": "Texture filtering",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "help": "Keeps textures sharp at a slant, like roads into the distance. Bilinear is the original.",
+      "choices": [
+        {
+          "label": "Bilinear (original)",
+          "set": {
+            "display.aniso": "0"
+          }
+        },
+        {
+          "label": "Anisotropic 2x",
+          "set": {
+            "display.aniso": "2"
+          }
+        },
+        {
+          "label": "Anisotropic 4x",
+          "set": {
+            "display.aniso": "4"
+          }
+        },
+        {
+          "label": "Anisotropic 8x",
+          "set": {
+            "display.aniso": "8"
+          }
+        },
+        {
+          "label": "Anisotropic 16x",
+          "set": {
+            "display.aniso": "16"
+          }
+        }
+      ],
+      "defaults": {
+        "display.aniso": "0"
+      }
+    },
+    {
+      "id": "lcsvsync",
+      "label": "Vertical sync",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "advanced": true,
+      "help": "On: frames wait for the monitor's refresh. Off: shown as soon as ready, never torn.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.vsync": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.vsync": "1"
+          }
+        },
+        {
+          "label": "Off, allow tearing (VRR)",
+          "set": {
+            "display.vsync": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "display.vsync": "0"
+      }
+    },
+    {
+      "id": "lcspace",
+      "label": "Even frame pacing",
+      "group": "Liberty City Stories",
+      "in": "lcs",
+      "advanced": true,
+      "help": "When the game can't hold the frame rate cap, run steadily at a lower rate. Turn off if it drops to 30 too often.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.even_pace": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.even_pace": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.even_pace": "1"
+      }
+    }
+  ],
+  "saves": [
+    "{data}/VCS/mc0",
+    "{data}/LCS/mc0"
+  ],
   "folders": {
-    "saves": [{ "path": "{data}" }],
-    "logs": [{ "path": "{install}/build/run" }, { "path": "{install}/build/lcs/run" }]
+    "saves": [
+      {
+        "path": "{data}"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{install}/build/run"
+      },
+      {
+        "path": "{install}/build/lcs/run"
+      }
+    ]
   },
   "actions": [
-    { "id": "saves", "label": "Saves", "help": "The memory cards of both games, and their settings and caches.", "open": "saves" }
+    {
+      "id": "saves",
+      "label": "Saves",
+      "help": "The memory cards of both games, and their settings and caches.",
+      "open": "saves"
+    }
   ],
   "system": {
-    "windows": { "version": "10", "graphics": { "d3d11": "11_0" } },
-    "macos": { "version": "13", "graphics": { "metal": "3" } },
-    "linux": { "graphics": { "vulkan": "1.3" } }
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "d3d11": "11_0"
+      }
+    },
+    "macos": {
+      "version": "13",
+      "graphics": {
+        "metal": "3"
+      }
+    },
+    "linux": {
+      "graphics": {
+        "vulkan": "1.3"
+      }
+    }
   }
 }

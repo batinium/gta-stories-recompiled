@@ -82,6 +82,13 @@ Saves: 0.3.2 and older kept them in the player's own data folder; since 0.3.3 th
 `tools/prepare.py` copies the old ones there while the new card is empty (`backup.adopt_saves`). A 0.3.2 run through Proton on
 Linux kept them inside its Proton prefix: those are not found.
 
+What RecompLauncher's Launcher Support box counts (since 0.3.4): Easy Setup needs a *required* copy input (each game of the
+pack asks only for the disc in its `games[].inputs`), Verified Copies needs `check.ids` (an `iso9660` path alone does not
+count), and the settings rows write `display.*` keys into `{install}/build/vcs.ini` (Vice City Stories) and
+`{install}/build/lcs/vcs.ini` (Liberty City Stories); keep their choices in step with `src/main.cpp` when a setting changes.
+Only the file inside a published release counts. Validate: `check-jsonschema --schemafile
+https://recomplauncher.com/schema/recomplauncher.json recomplauncher.json`.
+
 `recomplauncher.json` sits at the top of the source archive, which has no launcher until it is built and (since
 2026-12-03) no Python of its own. One file serves Windows, macOS and Linux. RecompLauncher runs only programs inside the
 release (`{install}`; it never looks on the PATH) and picks the first `program` entry that is a file there, so the setup
