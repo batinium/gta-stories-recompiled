@@ -1,0 +1,10 @@
+--- !tapi-tbd
+# The C++ library's functions the game packs call (written by hand; tools/ios_pack_sdk/README.md)
+tbd-version: 4
+targets: [ arm64-ios, arm64-ios-simulator ]
+install-name: '/usr/lib/libc++.1.dylib'
+exports:
+  - targets: [ arm64-ios, arm64-ios-simulator ]
+    symbols: [ __ZNSt13runtime_errorC1EPKc, __ZNSt13runtime_errorD1Ev, __ZTISt13runtime_error, ___cxa_allocate_exception,
+               ___cxa_free_exception, ___cxa_guard_acquire, ___cxa_guard_release, ___cxa_throw, ___gxx_personality_v0 ]
+...

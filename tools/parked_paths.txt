@@ -1,0 +1,10 @@
+# Parked paths (docs/SHARED_CODE.md "Parked paths", tools/parked.py): code in the repository that is not on the shared code yet.
+# One prefix per line, in brackets the gates that still leave it out (all other gates cover it), then the reason.
+# The list only shrinks, the gates in the brackets too: each port stage takes its paths off in the same change. More needs "grow-ok: <why>".
+games/stories/common/     [shared_code] what both cities share, still on the old src/game names
+games/stories/lcs/        [shared_code] Liberty City Stories' own game code
+games/stories/vcs/        [shared_code] Vice City Stories' own game code
+games/stories/host/       [shared_code] the one-process Windows host and the DLL entries
+games/stories/src/        [shared_code] its own copies of the sound, Android and iOS code (later stages)
+games/stories/tools/      [shared_code] its own build, release, phone and test tools; the recompile tools are the shared ones
+games/stories/main.cpp    [shared_code] the start-up code, until the shared main

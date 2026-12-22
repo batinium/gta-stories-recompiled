@@ -600,6 +600,50 @@ int GSCpuBackend::LoadClutFromRect(const GSTex0Reg &tex0, const GSTexClutReg &te
         return 0;
     const bool sixteenBit = tex0.cpsm == GS_PSM_CT16 || tex0.cpsm == GS_PSM_CT16S;
     const uint32_t bytes = sixteenBit ? 2u : 4u;
+    // [sa] the usual load (CSM1: 16 x 16 or 8 x 2 entries from the rectangle's corner): rows of eight entries, each eight
+    // neighbours of the rectangle, copied as a row; the same entries of m_clut as the loop below. The loop, twice over every
+    // entry, was 7% of the GS stage in the country. PS2X_GS_CLUT_ROWS=0: the loop.
+    static const bool rows = [] {
+        const char *e = std::getenv("PS2X_GS_CLUT_ROWS");
+        return !(e && *e == '0');
+    }();
+    if (rows && tex0.csm == 0u && (sixteenBit || tex0.cpsm == GS_PSM_CT32 || tex0.cpsm == GS_PSM_CT24))
+    {
+        const bool fourBit = isFourBitIndexedPsm(tex0.psm);
+        const uint32_t count = fourBit ? 16u : 256u;
+        const uint32_t base = (static_cast<uint32_t>(tex0.csa) & (sixteenBit ? 0x1Fu : 0x0Fu)) << 4u;
+        const bool suffix = !sixteenBit && !fourBit; // a 32-bit 256-entry load starts at its CSA (loadClutEntries)
+        const uint32_t begin = suffix ? base : 0u;
+        // the entries' places: x 0..7 (4-bit) or 0..15, y 0..1 or 0..15 (the last entry is in the last row)
+        if (rectW < (fourBit ? 8u : 16u) || rectH < (fourBit ? 2u : 16u))
+            return -1;
+        if (!clutLoadWanted(tex0))
+            return 0;
+        m_texturePageCache.Invalidate();
+        m_clutHashDirty = true;
+        for (uint32_t entry = begin; entry < count; entry += 8u)
+        {
+            const uint32_t source = swizzleClutIndexCSM1(entry);
+            const uint8_t *from = rect + (static_cast<size_t>(source >> 4u) * rectW + (source & 0x0Fu)) * bytes;
+            const uint32_t to = (suffix ? entry : base + entry) & (sixteenBit ? 0x1FFu : 0x0FFu);
+            if (sixteenBit)
+                std::memcpy(&m_clut[to], from, 16u);
+            else
+            {
+                uint32_t raw[8];
+                std::memcpy(raw, from, sizeof(raw));
+                uint16_t *low = &m_clut[to], *high = &m_clut[to + 256u];
+                for (uint32_t i = 0; i < 8u; ++i)
+                {
+                    low[i] = static_cast<uint16_t>(raw[i]);
+                    high[i] = static_cast<uint16_t>(raw[i] >> 16u);
+                }
+                m_clutDirtyChunks |= 1u << ((to + 256u) >> 4u);
+            }
+            m_clutDirtyChunks |= 1u << (to >> 4u);
+        }
+        return 1;
+    }
     auto inside = [&](uint32_t x, uint32_t y) { return x < rectW && y < rectH && x < 64u && y < 32u; }; // one page, any BW
     // every source pixel first, so a refusal changes nothing (CBP0 / CBP1 included)
     bool all = true;
@@ -633,8 +677,62 @@ void GSCpuBackend::LoadClutUnlocked(const GSTex0Reg &tex0, const GSTexClutReg &t
     // [gta-recomp] CLUT loads read VRAM directly on the GS: never through the (stale) texture page cache.
     m_texturePageCache.Invalidate();
     m_clutHashDirty = true;
+    // [sa] the usual load (CSM1, from a 16 x 16 block corner): each entry at its fixed place from the CBP, the same four blocks'
+    // layout for every CBP. PS2X_GS_CLUT_PLACES=0: the addressing per entry; =2: both, compared.
+    static const int places = [] {
+        const char *e = std::getenv("PS2X_GS_CLUT_PLACES");
+        return e && *e ? std::atoi(e) : 1;
+    }();
+    if (places && tex0.csm == 0u && (tex0.cpsm == GS_PSM_CT32 || tex0.cpsm == GS_PSM_CT24 || tex0.cpsm == GS_PSM_CT16 || tex0.cpsm == GS_PSM_CT16S))
+    {
+        struct Places
+        {
+            uint16_t at[4][256]; // CT32, CT24, CT16, CT16S: the byte from the CBP's block, by y * 16 + x
+            Places()
+            {
+                const uint32_t formats[4] = {GS_PSM_CT32, GS_PSM_CT24, GS_PSM_CT16, GS_PSM_CT16S};
+                for (uint32_t f = 0; f < 4u; ++f)
+                    for (uint32_t i = 0; i < 256u; ++i)
+                    {
+                        uint32_t bits = 0u, bit = 0u;
+                        GSMem::PixelBits(formats[f], 0u, 1u, i & 15u, i >> 4u, bit, bits);
+                        at[f][i] = static_cast<uint16_t>(bit / 8u);
+                    }
+            }
+        };
+        static const Places table;
+        const uint16_t *const at = table.at[tex0.cpsm == GS_PSM_CT32 ? 0 : tex0.cpsm == GS_PSM_CT24 ? 1 : tex0.cpsm == GS_PSM_CT16 ? 2 : 3];
+        const uint32_t base = tex0.cbp * 256u;
+        static constexpr uint32_t kVram = 4u * 1024u * 1024u;
+        if (tex0.cpsm == GS_PSM_CT16 || tex0.cpsm == GS_PSM_CT16S)
+            loadClutEntries<true>(tex0, texclut, [&](uint32_t, uint32_t x, uint32_t y) {
+                uint16_t v;
+                std::memcpy(&v, m_vram + ((base + at[y * 16u + x]) & (kVram - 2u)), 2u);
+                return uint32_t{v};
+            });
+        else
+        {
+            const uint32_t keep = tex0.cpsm == GS_PSM_CT24 ? 0x00FFFFFFu : 0xFFFFFFFFu;
+            loadClutEntries<true>(tex0, texclut, [&](uint32_t, uint32_t x, uint32_t y) {
+                uint32_t v;
+                std::memcpy(&v, m_vram + ((base + at[y * 16u + x]) & (kVram - 4u)), 4u);
+                return v & keep;
+            });
+        }
+        if (places != 2)
+            return;
+        static uint64_t checked = 0, differing = 0;
+        const auto quick = m_clut;
+        loadClutEntries<true>(tex0, texclut, [&](uint32_t w, uint32_t x, uint32_t y) { return ReadVramUnlocked(tex0.cpsm, tex0.cbp, w, x, y); });
+        if (quick != m_clut && differing++ < 20u)
+            std::fprintf(stderr, "[gs-clut] cpsm %u cbp %u csa %u differs\n", tex0.cpsm, tex0.cbp, tex0.csa);
+        if ((++checked & 0xFFFFu) == 0u)
+            std::fprintf(stderr, "[gs-clut] %llu palette loads checked, %llu differ\n", (unsigned long long)checked, (unsigned long long)differing);
+        return;
+    }
+    // [sa] read in place (ReadTextureVramUnlocked copied the whole 8 KB page first, for each load)
     loadClutEntries<true>(tex0, texclut, [&](uint32_t sourceWidth, uint32_t x, uint32_t y) {
-        return ReadTextureVramUnlocked(tex0.cpsm, tex0.cbp, sourceWidth, x, y);
+        return ReadVramUnlocked(tex0.cpsm, tex0.cbp, sourceWidth, x, y);
     });
 }
 

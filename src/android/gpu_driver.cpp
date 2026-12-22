@@ -1,112 +1,117 @@
-// [android] Custom GPU drivers through libadrenotools (gpu_driver.h; docs/ANDROID.md "Custom GPU drivers").
-// Built into vcs_rhi when VCS_GPU_DRIVERS is on (Android, not a both-cities guest).
+// [android] See gpu_driver.h.
 #include "android/gpu_driver.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
-#include <adrenotools/driver.h>
+#define VK_USE_PLATFORM_ANDROID_KHR 1
+#include <vulkan/vulkan.h> // the NDK's headers: this file only needs the types
 
-#include <cerrno>
 #include <cstdio>
+#include <cstdlib>
 #include <dlfcn.h>
 #include <mutex>
-#include <string>
-#include <sys/stat.h>
-#include <unistd.h>
 
-namespace gpudriver
+#if defined(SA_HAVE_ADRENOTOOLS)
+#include <adrenotools/driver.h>
+#endif
+
+namespace sa_android
 {
     namespace
     {
         std::once_flag g_once;
-        void *g_proc = nullptr;
-        std::string g_name;
+        PFN_vkGetInstanceProcAddr g_gipa = nullptr;
 
-        // a folder / file name the launcher made: no path parts, nothing hidden
-        bool plainName(const std::string &s)
+        void noteFallback(const std::string &why)
         {
-            if (s.empty() || s.size() > 128 || s[0] == '.')
-                return false;
-            for (char c : s)
-                if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '.' || c == '_' ||
-                      c == '-' || c == '+'))
-                    return false;
-            return true;
+            std::fprintf(stderr, "[android] custom GPU driver not used: %s; the system driver instead\n", why.c_str());
+            const char *app = sa_env::nonEmpty("SA_APP_DIR");
+            if (!app)
+                return;
+            if (std::FILE *f = std::fopen((std::string(app) + "/logs/driver_fallback.txt").c_str(), "w"))
+            {
+                std::fprintf(f, "%s\n", why.c_str());
+                std::fclose(f);
+            }
         }
 
-        bool makeDir(const std::string &dir)
+        void load()
         {
-            return ::mkdir(dir.c_str(), 0700) == 0 || errno == EEXIST;
-        }
-
-        void open()
-        {
-            if (!selected())
+            const char *dir = sa_env::nonEmpty("SA_GPU_DRIVER_DIR"), *lib = sa_env::nonEmpty("SA_GPU_DRIVER_LIB");
+            if (!dir || !lib)
+                return;
+            // SA_GPU_DRIVER_OFF=1 (files/env.txt): the system driver for this start whatever the launcher chose, a tester's way
+            // back when a chosen driver breaks the game (docs/DEBUGGING.md)
+            if (sa_env::nonZero("SA_GPU_DRIVER_OFF"))
             {
-                std::fprintf(stderr, "[gpu-driver] system driver%s\n",
-                             std::getenv("VCS_GPU_DRIVER") && *std::getenv("VCS_GPU_DRIVER") ? " (VCS_GPU_DRIVERS=0)" : "");
+                noteFallback("SA_GPU_DRIVER_OFF is set");
                 return;
             }
-            const std::string name = std::getenv("VCS_GPU_DRIVER");
-            const char *libEnv = std::getenv("VCS_GPU_DRIVER_LIB");
-            const char *appEnv = std::getenv("VCS_APP_DIR");
-            const char *hookEnv = std::getenv("VCS_NATIVE_LIB_DIR");
-            const std::string lib = libEnv ? libEnv : "";
-            if (!plainName(name) || !plainName(lib) || !appEnv || !*appEnv || !hookEnv || !*hookEnv)
+#if defined(SA_HAVE_ADRENOTOOLS)
+            std::string folder = dir;
+            if (folder.back() != '/')
+                folder += '/'; // libadrenotools joins the folder and the name as they are
+            const char *hooks = sa_env::nonEmpty("SA_GPU_HOOK_DIR"), *tmp = sa_env::nonEmpty("SA_GPU_TMP_DIR");
+            if (!hooks)
             {
-                std::fprintf(stderr, "[gpu-driver] failed: bad selection (driver '%s', library '%s', app dir %s, native "
-                                     "lib dir %s): using the system driver\n",
-                             name.c_str(), lib.c_str(), appEnv ? "set" : "unset", hookEnv ? "set" : "unset");
+                noteFallback("no hook library folder (SA_GPU_HOOK_DIR)");
                 return;
             }
-            const std::string root = std::string(appEnv) + "/gpu_drivers/";
-            const std::string dir = root + name + "/"; // adrenotools appends the library's name to it as it is
-            const std::string tmp = root + "tmp/";     // only used below API 29 (memfd otherwise): created anyway
-            const std::string redirect = root + "redirect/";
-            makeDir(root);
-            makeDir(tmp);
-            makeDir(redirect);
-            struct stat st{};
-            if (::stat((dir + lib).c_str(), &st) != 0 || !S_ISREG(st.st_mode))
-            {
-                std::fprintf(stderr, "[gpu-driver] failed: %s%s is missing: using the system driver\n", dir.c_str(), lib.c_str());
-                return;
-            }
-            std::fprintf(stderr, "[gpu-driver] loading '%s' (%s, %lld KB) through adrenotools, hooks from %s\n", name.c_str(),
-                         lib.c_str(), static_cast<long long>(st.st_size / 1024), hookEnv);
-            std::fflush(stderr);
-            // The file redirect sends the driver's own file writes (shader caches, debug dumps) to our private folder
-            void *handle = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM | ADRENOTOOLS_DRIVER_FILE_REDIRECT,
-                                                      tmp.c_str(), hookEnv, dir.c_str(), lib.c_str(), redirect.c_str(), nullptr);
+            dlerror();
+            void *handle = adrenotools_open_libvulkan(RTLD_NOW | RTLD_LOCAL, ADRENOTOOLS_DRIVER_CUSTOM, tmp, hooks, folder.c_str(),
+                                                      lib, nullptr, nullptr);
             if (!handle)
             {
-                const char *why = dlerror();
-                std::fprintf(stderr, "[gpu-driver] failed: adrenotools_open_libvulkan returned nothing (%s): using the system "
-                                     "driver\n",
-                             why ? why : "no dlerror; see the hook_impl / linkernsbypass lines in logcat");
+                const char *e = dlerror();
+                noteFallback(std::string("libadrenotools could not load ") + lib + (e ? std::string(": ") + e : std::string()));
                 return;
             }
-            void *proc = dlsym(handle, "vkGetInstanceProcAddr");
-            if (!proc)
+            g_gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(handle, "vkGetInstanceProcAddr"));
+            if (!g_gipa)
             {
-                std::fprintf(stderr, "[gpu-driver] failed: no vkGetInstanceProcAddr in the hooked libvulkan.so: using the system "
-                                     "driver\n");
+                noteFallback(std::string(lib) + " has no vkGetInstanceProcAddr");
                 return;
             }
-            g_proc = proc;
-            g_name = name;
-            std::fprintf(stderr, "[gpu-driver] loaded '%s': the Vulkan backend uses it (the [rhi] gpu: lines below show the "
-                                 "driver the device reports)\n",
-                         name.c_str());
+            std::fprintf(stderr, "[android] custom GPU driver %s%s loaded through libadrenotools\n", folder.c_str(), lib);
+#else
+            noteFallback("this build has no custom driver support (built without libadrenotools)");
+#endif
         }
     }
 
-    void *load()
+    void *customVulkanLoader()
     {
-        std::call_once(g_once, open);
-        return g_proc;
+        std::call_once(g_once, load);
+        return reinterpret_cast<void *>(g_gipa);
     }
 
-    const char *activeName()
+    bool customDriverActive() { return customVulkanLoader() != nullptr; }
+
+    std::string driverDescription()
     {
-        return g_name.c_str();
+        if (!customDriverActive())
+            return "system driver";
+        const char *name = sa_env::nonEmpty("SA_GPU_DRIVER_NAME");
+        return std::string("custom driver ") + (name ? name : sa_env::nonEmpty("SA_GPU_DRIVER_LIB"));
+    }
+
+    bool createCustomSurface(void *instance, void *nativeWindow, uint64_t *surface)
+    {
+        if (!g_gipa || !instance || !nativeWindow)
+            return false;
+        auto create = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(
+            g_gipa(static_cast<VkInstance>(instance), "vkCreateAndroidSurfaceKHR"));
+        if (!create)
+            return false;
+        VkAndroidSurfaceCreateInfoKHR ci{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+        ci.window = static_cast<ANativeWindow *>(nativeWindow);
+        VkSurfaceKHR made = VK_NULL_HANDLE;
+        const VkResult r = create(static_cast<VkInstance>(instance), &ci, nullptr, &made);
+        if (r != VK_SUCCESS)
+        {
+            std::fprintf(stderr, "[android] vkCreateAndroidSurfaceKHR (custom driver): %d\n", static_cast<int>(r));
+            return false;
+        }
+        *surface = reinterpret_cast<uint64_t>(made);
+        return true;
     }
 }

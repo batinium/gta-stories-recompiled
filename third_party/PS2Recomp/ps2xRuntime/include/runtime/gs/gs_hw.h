@@ -14,6 +14,8 @@
 
 #include <cstdint>
 #include <memory>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace rhi
@@ -53,7 +55,37 @@ public:
     // Game thread, at VBlankStart: close the frame's command list (privRegs: PMODE..BGCOLOR in GS order).
     virtual void endFrame(const uint64_t (&privRegs)[15]) = 0;
     virtual GSHwPresenter &presenter() = 0;
+    // [sa] The game time of the frame the next endFrame closes (ns on the host clock, the clock the game ran the frame
+    // at) and the host time it started: the frame interpolation's time line (gsHwSetFrameInterpolation). The thread that
+    // calls endFrame, right before it; a frame without one has 0 (no interpolation from or to it).
+    virtual void setFrameStamp(int64_t stampNs, int64_t startNs)
+    {
+        (void)stampNs;
+        (void)startNs;
+    }
 };
+
+// [sa] Frame interpolation (native draws only). With frames shown as the game finishes them (gsHwSetShowEveryFrame) and
+// a game slower than the host frames, the host frames between two game frames show the newest frame again with every
+// native draw (GSNativeDraw: the world, vehicles, peds) drawn at a matrix between the previous frame's and this one's
+// (matched by vertex content, texture and screen position; a draw with no match, a camera cut or a teleport is drawn
+// as recorded). Everything else (GS primitives: HUD, particles, sky, shadows) is drawn as recorded, so it moves at the
+// game's rate. The native picture lags the newest game frame by up to one game frame (the interpolation's delay).
+// Off by default. Any thread.
+void gsHwSetFrameInterpolation(bool on);
+bool gsHwFrameInterpolation();
+bool gsHwFrameInterpolationActive(); // [sa] on and shown as it goes (host pacing): the held frame is drawn again between frames
+// [sa] Main thread (after executeAndGetDisplay): the game time the picture shows (the frame stamps, setFrameStamp,
+// interpolated), 0 if unknown; and the time from the newest frame's start to its first execution (0 if unknown).
+int64_t gsHwShownStampNs();
+int64_t gsHwStartToShowNs();
+// [sa] Main thread: how many game frames the renderer has shown so far (the present timeline's game frame id).
+uint64_t gsHwShownSerial();
+// [sa] CAMSTRAFE, main thread: the last executed batch drew nothing and shows the same buffer as the one before (a VBlank
+// without a game frame at VBlank pacing): the same picture again. The serial above does not count it.
+bool gsHwLastBatchBlank();
+// [sa] Counters of the interpolation since the last reset (control channel): frames, replays, matched draws, cuts.
+std::string gsHwInterpReport(bool reset);
 
 std::unique_ptr<GSHwBackendHandle> makeHwRasterBackend(const GSHwOptions &options);
 
@@ -80,35 +112,75 @@ void gsHwSetHudSqueezeVertical(float factor);
 // positions (x, y pairs in pixels, XYOFFSET removed). Squeezed (as above) towards the anchor: the left edge, the right
 // edge or the middle; Stretch keeps the 640-wide position (full-screen draws). None = the squeeze heuristic alone.
 // Called on the thread that processes GS packets; set it from any thread. nullptr = off.
-enum : uint8_t
+// [sa] 16 bits: the horizontal kinds need 4 (the scope's value 8 collided with the cluster flag in the old 3 + flags layout)
+enum : uint16_t
 {
     GSHwAnchorNone = 0,
     GSHwAnchorCentre,
     GSHwAnchorLeft,
     GSHwAnchorRight,
     GSHwAnchorStretch,
-    GSHwAnchorHorizontal = 0x07, // [gta-recomp] the values above
+    GSHwAnchorHide, // [sa] the primitive is not drawn (an element the player hides)
+    GSHwAnchorKeep, // [sa] not a HUD / menu primitive (the sun and moon sprites, already placed for the wide view): no squeeze, no layer, no menu frame
+    // [sa] sniper scope: Fill = the primitive covers the whole picture (its vertices go to the 640x448 corners, drawn
+    // like a stretched fade, so the scope's black surround reaches the screen edges); Scope = squeezed about the middle by
+    // the factor that makes the 4:3 frame's 640x448 units square pixels (the scope texture is round), whatever the HUD layout
+    GSHwAnchorFill,
+    GSHwAnchorScope,
+    // [sa] Sprite = a screen-space sprite sized in the guest's pixels (the sun, clouds, coronas / lamp glows, lens-flare ghosts): its
+    // position is right in the wide view, its size is not (the guest's quads are square in the 640x448 frame, so every one came out
+    // aspect / (4:3) too wide): each triangle's x is squeezed about its sprite's middle by the HUD squeeze (and y by the Vert+ one) - the
+    // sprite keeps its place and its 4:3 shape. The middle: the bounding box's, or A-C of a cb2d quad's (A,B,C) / (C,D,A) pair (they turn).
+    // No layer, no menu frame.
+    GSHwAnchorSprite,
+    GSHwAnchorHorizontal = 0x0F, // [gta-recomp] the values above
     // [gta-recomp] or'ed in: the HUD part the player can move and resize (gsHwSetHudPart): the radar, the top-right
     // cluster (clock, weapon, health, money, wanted level). Neither: not movable.
-    GSHwAnchorPartCluster = 0x08,
-    GSHwAnchorPartRadar = 0x40,
+    GSHwAnchorPartCluster = 0x10,
+    GSHwAnchorPartRadar = 0x80,
     // [gta-recomp] or'ed in, Vert+ only (gsHwSetHudSqueezeVertical): squeezed towards the top or bottom edge instead of
     // the middle. Neither: the middle. Ignored with Stretch.
-    GSHwAnchorTop = 0x10,
-    GSHwAnchorBottom = 0x20,
+    GSHwAnchorTop = 0x20,
+    GSHwAnchorBottom = 0x40,
     // [gta-recomp] or'ed in: the primitive is the game's menu. A frame with menu primitives and no 3D is shown at 4:3 at
     // once (the pause menu), not after the half-second the 3D history takes.
-    GSHwAnchorMenu = 0x80,
+    GSHwAnchorMenu = 0x100,
+    // [sa] HUD layout: or'ed in, a HUD part by number (2..7, gsHwSetHudPart) for the game's other movable blocks (the weapon,
+    // the bars, the clock, the money, the wanted level). Takes precedence over the two flags above. 0: none.
+    GSHwAnchorPartIndex = 0x0E00,
 };
-using GSHwAnchorFn = uint8_t (*)(const float *xy, uint32_t count);
+constexpr int GSHwAnchorPartShift = 9; // [sa] (anchor & GSHwAnchorPartIndex) >> GSHwAnchorPartShift = the part's number
+constexpr int GSHwHudParts = 8;        // [sa] gsHwSetHudPart's parts: 0 radar, 1 cluster, 2..7 by GSHwAnchorPartIndex
+using GSHwAnchorFn = uint16_t (*)(const float *xy, uint32_t count);
 void gsHwSetHudClassifier(GSHwAnchorFn fn);
 
+// [sa] The same with what the draw is (the classifier above only sees geometry): the producing VU1 program (0 = PATH2),
+// the GS depth test (1 = ALWAYS), whether it samples a render target, and whether the frame has drawn any 3D yet (the HUD
+// comes after it; a frame without is a menu or a fade). Asked for the game's 2D draws only (gsDrawSourceIm2D; PATH1
+// ones without a render-target texture, any depth test: the radar's map tile tests depth against its mask). Takes precedence over gsHwSetHudClassifier. SA_HUD_CLASSIFY=0
+// switches the PATH1 hook and the ZTST rule below off (the earlier behaviour).
+struct GSHwDrawInfo
+{
+    uint32_t program;
+    uint8_t ztst;
+    uint8_t texIsRt;
+    uint8_t had3d;
+    uint8_t tme;
+    uint8_t zFar;  // every vertex at the far plane (Z >= 0.99999)
+    uint16_t texW, texH;
+    uint16_t scx0, scx1, scy0, scy1; // [sa] the draw's scissor (PS2 pixels, before any squeeze): the radar's draws carry the radar's
+};
+using GSHwAnchorExFn = uint16_t (*)(const float *xy, uint32_t count, const GSHwDrawInfo &info);
+void gsHwSetHudClassifierEx(GSHwAnchorExFn fn);
+// [sa] counters for the diagnostics: primitives the classifier named an element, and ones it hid (since the last call)
+void gsHwHudStats(uint64_t &classified, uint64_t &hidden);
+
 // [gta-recomp] [android] The player's HUD layout (the on-screen layout editor): part 0 the radar, 1 the top-right
-// cluster. Scaled by `scale` about the part's corner (cx, cy: 640x448 units, before any widescreen squeeze) and moved by
+// cluster ([sa] 2..7: GSHwAnchorPartIndex). Scaled by `scale` about the part's corner (cx, cy: 640x448 units, before any widescreen squeeze) and moved by
 // (dx, dy) in the picture's 640x448 units (after it). Any thread; scale 1 and no move: as the game draws it.
 void gsHwSetHudPart(int part, float cx, float cy, float dx, float dy, float scale);
 
-// [gta-recomp] Button prompt glyphs (src/game/vcs_prompts.cpp): a 2D primitive the game drew as a button glyph is drawn
+// [gta-recomp] Button prompt glyphs (a host-side glyph classifier): a 2D primitive the game drew as a button glyph is drawn
 // from a host-made glyph atlas instead of the game's texture. The classifier gets the primitive's vertices (x, y pairs in
 // pixels, XYOFFSET removed, as for the HUD classifier) and, for a glyph, fills `hit`: per vertex the atlas coordinates
 // (0..1) and an x offset in pixels (a glyph wider than the game's box grows to the left), and whether it is the text's
@@ -124,6 +196,77 @@ void gsHwSetGlyphClassifier(GSHwGlyphFn fn);
 // draw. Call it on the thread that processes GS packets (through ps2_render_worker::runOnGsStage), so the frames
 // recorded after it - whose classifier answers name its cells - draw from it.
 void gsHwSetGlyphAtlas(uint32_t width, uint32_t height, std::shared_ptr<const std::vector<uint32_t>> pixels);
+// [sa] A host-made texture for native draws (GSNativeDraw::hostTexture): RGBA8, alpha in the PS2's 0..128 scale. The key's
+// top byte must be 0xF2 (no GS texture key has it); registering a key again replaces its pixels at the next use. Any thread.
+void gsHwRegisterHostTexture(uint64_t key, uint32_t width, uint32_t height, std::shared_ptr<const std::vector<uint32_t>> pixels);
+// [sa] The same with a mip chain made by the caller (levels 1.. one after the other, as gsHwBuildMipChain makes them; empty =
+// none). Any thread.
+void gsHwRegisterHostTextureMips(uint64_t key, uint32_t width, uint32_t height, std::shared_ptr<const std::vector<uint32_t>> pixels,
+                                 std::shared_ptr<const std::vector<uint32_t>> mips);
+// [sa] The renderer's mip chain of a w x h RGBA8 texture: levels 1.. down to 1x1 one after the other (box filter). Any thread.
+void gsHwBuildMipChain(const std::vector<uint32_t> &base, uint32_t width, uint32_t height, std::vector<uint32_t> &out);
+
+// [sa] Texture replacement by upload content (docs/MODS.md "Textures"): a texture the GS stage makes from an intact whole
+// upload (content-keyed, see gsHwSetBlockContentKeys) is looked up by that upload's content hash; a match draws a host
+// texture (gsHwRegisterHostTexture) instead. Two variants per replacement: `fullKey` (any size, with a mip chain; drawn
+// through a hardware trilinear sampler, so the game's texture coordinates map onto it whatever its size) for draws with
+// plain repeat / clamp wrapping, `fitKey` (the original texture's size; may equal fullKey) for region wraps. Key top bytes
+// 0xF2F4 (full) / 0xF2F5 (fit). A paletted texture whose index data several entries share is told apart by the hash of the
+// upload at its CLUT base (clutHash 0 = any). Not matched: render targets, partial uploads, textures written over since.
+struct GSHwTexReplacement
+{
+    uint32_t id = 0;       // the caller's number (requests, hit counts)
+    uint64_t fullKey = 0;  // 0xF2F4...
+    uint64_t fitKey = 0;   // 0xF2F5... or fullKey
+    uint64_t clutHash = 0; // 0 = any CLUT
+    // [sa] fullKey 0: "no replacement" - another disc texture with the same index data and this CLUT keeps the game's texture
+};
+struct GSHwTexReplaceTable
+{
+    std::unordered_map<uint64_t, std::vector<GSHwTexReplacement>> byUpload; // upload content hash (both kinds, see below)
+};
+// Takes effect at the GS stage's next texture bind; nullptr / empty = none. Any thread.
+void gsHwSetTextureReplacements(std::shared_ptr<const GSHwTexReplaceTable> table);
+// Called (GS stage thread) once per replacement id and table the first time a draw matches it while its host texture is not
+// registered yet: the caller decodes it (elsewhere) and registers it; the draw uses the game's texture meanwhile.
+using GSHwTexReplaceRequestFn = void (*)(uint32_t id);
+void gsHwSetTextureReplaceRequest(GSHwTexReplaceRequestFn fn);
+// Off: every texture as the game sends it (the table stays). Any thread.
+void gsHwSetTextureReplaceEnabled(bool on);
+// Binds that drew a replacement since the last reset, per id (and their total). The probe (diagnostics: how many textures
+// an index can know): the distinct content hashes of content-keyed textures made since it was switched on or last taken,
+// in `others` how many textures were made that are not content-keyed (no replacement can match those), and the textured
+// draws (binds) of either kind.
+std::vector<std::pair<uint32_t, uint64_t>> gsHwTextureReplaceHits(bool reset, uint64_t &total);
+void gsHwTextureProbe(bool on);
+std::vector<uint64_t> gsHwTextureProbeTake(size_t *others = nullptr, uint64_t *keyedBinds = nullptr, uint64_t *otherBinds = nullptr);
+// The two content hashes the renderer keys uploads by: `plain` (GS stage, a copied upload) and `interned` (the VIF1 chain's
+// image store, PS2X_CHAIN_IMAGES). An index of the game's texture data stores both.
+void gsHwUploadHashes(const uint8_t *data, uint32_t size, uint64_t &plain, uint64_t &interned);
+// [sa] Bumped when a host model mesh (meshKey top byte 0xF3) was drawn without its vertices while the renderer did not
+// have it (a dropped device, a cache reset): the caller sends its vertices again. Any thread.
+uint64_t gsHwHostMeshResets();
+// [sa] SA_WORLD_MESH_HINT: hinted world draws whose mesh the renderer did not have (a draw lost; the submitter forgets what it sent). Any thread.
+uint64_t gsHwWorldHintMisses();
+// [sa] Host textures and host model meshes no longer used (a mod model unloaded): the textures are forgotten now, and both
+// are deleted from the renderer at the start of the next frame recorded. Any thread.
+void gsHwReleaseHost(const std::vector<uint64_t> &textures, const std::vector<uint64_t> &meshes);
+// [sa] Default byte caps of the renderer's texture / mesh caches (0 = none), used when SA_TEX_CAP_MB / SA_MESH_CAP_MB are not set.
+// Call before the first frame (the caps are read once). Phones pass a share of what the system lets the app hold.
+void gsHwSetDefaultMemoryCaps(uint64_t textureBytes, uint64_t meshBytes);
+// [sa] A host texture whose CPU pixels the renderer drops once its GPU copy exists (SA_HOST_TEX_DROP=0 keeps them); the owner
+// can make them again. When a texture without pixels has to be handed to the GPU again (anisotropic filtering toggled), the
+// renderer calls the hook (GS stage thread; it must not block), skips the draw, and the owner re-registers the key later
+// (any thread). Registering a key again replaces it.
+void gsHwRegisterHostTextureReloadable(uint64_t key, uint32_t width, uint32_t height, std::shared_ptr<const std::vector<uint32_t>> pixels);
+using GSHwHostReloadFn = void (*)(uint64_t key);
+void gsHwSetHostTextureReload(GSHwHostReloadFn fn);
+// [sa] Host texture memory: pixels held on the CPU side now, textures whose pixels were dropped after upload, reloads asked for.
+struct GSHwHostTexStats
+{
+    uint64_t textures = 0, cpuBytes = 0, droppedTextures = 0, droppedBytesTotal = 0, reloadsAsked = 0;
+};
+GSHwHostTexStats gsHwHostTextureStats();
 // [gta-recomp] Glyph draws recorded so far (the prompts check).
 uint64_t gsHwGlyphDraws();
 
@@ -137,6 +280,13 @@ void gsHwSetAspectWidening(float widening);
 // [gta-recomp] "Reduce Post Processing Effects": the motion blur as before 2026-11-13 - the last picture blended at the
 // game's strength once a frame (no frame history, no weaker blend above 30 fps / 1x). Any thread; takes effect at once.
 void gsHwSetReducedPostFx(bool on);
+// [sa] Motion blur (the blended full-screen frame copy, SA: FBP 210 added over the frame): 0 off (consumed, not drawn),
+// 1 as the game (default), 2 strong (3x the game's blend). The colour grading / light smear composite is separate and
+// untouched. Any thread; takes effect at once.
+void gsHwSetMotionBlurMode(int mode);
+// [sa] How many blended frame copies were consumed (mode 0) / drawn (modes 1, 2) since the start. Any thread.
+void gsHwMotionBlurStats(uint64_t &consumed, uint64_t &drawn);
+uint64_t gsHwHeatHazeDraws(); // [sa] heat haze draws (FBP 210 squares) told apart from the speed blur and drawn as the game does
 // [gta-recomp] [lcs] The native trails pass's buffer (nativeTrails): false (the default) its PS2 size, 512 x 448 (times the
 // widening) at any internal resolution - the downsampled copy it blends and adds back is a 512-wide picture; true as
 // many pixels as the frame target, its reads of the frame at full resolution, so the copy blended back is as sharp as
@@ -160,6 +310,60 @@ int64_t gsHwFrameBuildNs();
 void gsHwSetFrameSize(uint32_t width, uint32_t height);
 // [gta-recomp] The size the picture is shown at (the window's letterboxed area); 0 = the render targets' size.
 void gsHwSetOutputSize(uint32_t width, uint32_t height);
+// [sa] Render resolution (docs/UPSCALING.md): the native frame (internal scale 0, "Match window") drawn at `percent` of the
+// window's letterboxed size (25..100; 100 = as before). Below 100 the display texture keeps that size (no HUD layer) and the
+// presenter enlarges it, through its upscaler when one is on. The caller scales the size it passes to gsHwSetFrameSize. Any thread.
+void gsHwSetRenderPercent(int percent);
+int gsHwRenderPercent();
+// [sa] The presenter has an upscaler on (docs/UPSCALING.md): a frame sized by the frame size (native frame, or an integer scale
+// widened for widescreen) is handed over at its own size instead of blitted bilinearly to the output size here. Any thread.
+void gsHwSetDisplayAtFrameSize(bool on);
+// [sa] P3 (docs/UPSCALING.md "The HUD after the upscaler"): with the motion vectors on, also hand over the picture as it was
+// just before the game's 2D (HUD, text, radar) in each 3D frame (GsHwMotionFrame::hudless), for the upscaler to enlarge without
+// the HUD and frame generation's HUD-less input. Off (the default): nothing is copied. Any thread. Stats: snapshots taken,
+// pictures handed over with one.
+void gsHwSetHudless(bool on);
+void gsHwHudlessStats(uint64_t &shots, uint64_t &shown);
+// [sa] Inputs of a temporal upscaler / frame generator (docs/UPSCALING.md "Motion vectors"). GsHwMotionVectors: after each
+// frame's 3D the renderer draws its native draws again into a motion target (where each pixel was in the previous frame:
+// the frame interpolation's pairing, interp_pair.h, gives each draw its previous matrix; draws without one and the rest of
+// the picture take the camera's own motion from the depth) and copies the depth. GsHwMotionJitter: the frame's 3D draws are
+// offset by a sub-pixel jitter that changes every frame (Halton 2, 3 over `jitterPhases` frames; the HUD, 2D and the
+// screen effects are not). 0 (the default): none of it runs and the picture is drawn exactly as before. Any thread.
+enum : int
+{
+    GsHwMotionVectors = 1,
+    GsHwMotionJitter = 2,
+};
+void gsHwSetMotion(int flags, int jitterPhases = 8);
+int gsHwMotion();
+struct GsHwMotionFrame
+{
+    rhi::Texture *color = nullptr;  // the display texture (as executeAndGetDisplay hands it over)
+    rhi::Texture *motion = nullptr; // RG16F, region as color: previous minus current position per pixel, in its pixels (y down)
+    rhi::Texture *depth = nullptr;  // D32F, region as color: the frame's depth (larger = nearer)
+    uint32_t width = 0, height = 0; // the used region of all three, from (0, 0)
+    float jitterX = 0.0f, jitterY = 0.0f; // the sub-pixel offset the 3D was drawn at, in its pixels (+x right, +y down)
+    bool reset = false;             // a camera cut or teleport (the pairing found a new picture), a new size: drop the history
+    uint64_t serial = 0;            // changes with every new picture (a frame or an interpolated replay)
+    // [sa] the camera, from the frame's first native draw's GS window matrix (motionCamera): near / far = the camera depths where
+    // the depth buffer is 1 / 0 (S.w units, the game's world units), fields of view in degrees over the shown PS2 frame
+    bool haveCamera = false;
+    float nearPlane = 0.0f, farPlane = 0.0f, fovX = 0.0f, fovY = 0.0f;    // [sa] P3: the same region before the game's 2D was drawn (gsHwSetHudless), or null
+    rhi::Texture *hudless = nullptr;
+};
+// Main thread, after executeAndGetDisplay: the shown picture's motion inputs; false when it has none (off, a 2D frame, MSAA).
+bool gsHwMotionFrame(GsHwMotionFrame &out);
+// `upscale mv`: 0 off, 1 the motion vectors shown instead of the picture (hue = direction, `px` pixels = full colour), 2 the
+// same over the picture. Any thread.
+void gsHwSetMotionView(int mode, float px);
+// One line of key=value counters: native draws recorded, by where their motion came from (pair / camera / none), cuts,
+// the jitter, the motion passes; `why=` when the motion vectors cannot be made (MSAA). Main thread.
+std::string gsHwMotionReport();
+// The motion target's statistics, read back (slow: diagnostics): share of pixels moving more than 0.05 px, mean and largest
+// length, share of pixels a native draw wrote (the rest has the camera's motion). False before a motion frame. Main thread.
+bool gsHwMotionStats(double &movingPct, double &meanPx, double &maxPx, double &objectPct);
+void gsHwAskMotionStats(); // the next motion frame is read back for gsHwMotionStats (that frame's camera motion is lost: reset)
 // [gta-recomp] Render targets named by what they are (docs/FULLY_NATIVE.md step 3d): the game says which buffer (FBP,
 // FBW) is which. windowScale: drawn at the native frame's scale (gsHwSetFrameSize) like the picture's own targets
 // instead of 1x - for a buffer only sampled, never shown or copied 1:1, whose detail grows with it (VCS's reflection

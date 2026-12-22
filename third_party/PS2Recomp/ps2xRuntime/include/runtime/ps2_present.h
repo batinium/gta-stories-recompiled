@@ -14,6 +14,17 @@ void ps2PresentGameFrame();
 // Any thread: on = frames end at ps2PresentGameFrame (VBlanks only as the fallback); off = at every VBlank (default).
 void ps2SetPresentOnGameFrames(bool on);
 
+// [sa] Game thread, at the start of a game frame: its game time and host start time (ns, host clock), handed to the
+// renderer with the frame end of the frame it presents next (GSHwBackendHandle::setFrameStamp, the frame
+// interpolation's time line). A flip may come before or after the next frame's start: kept in order, two at most.
+void ps2PushGameFrameStamp(int64_t stampNs, int64_t startNs);
+// [sa jrec] Any thread: when the last game frame ended (ps2PresentGameFrame; ns, the steady_clock base; 0 = none yet).
+int64_t ps2LastGameFrameEndNs();
+// [sa] Game thread: the host frame period the main loop runs at (ns, 0 before it is known) - the pacing grid.
+int64_t ps2HostFramePeriodNs();
+// [sa] Game thread: the number of the host tick ps2WaitHostTick took last.
+uint64_t ps2TakenHostTick();
+
 // [gta-recomp] Host-paced game frames (docs/PERFORMANCE.md 19): the main thread's frame start - its input just read -
 // starts the game's next frame, so the game reads fresh input and its frame is ready for the next host frame. Main thread:
 // ps2HostTick() right after reading the input. Game thread: ps2WaitHostTick() at the end of a game frame waits for a tick

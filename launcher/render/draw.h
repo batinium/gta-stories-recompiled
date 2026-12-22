@@ -29,20 +29,21 @@ namespace render
         kLine = 3,   // antialiased segment with round caps
         kArc = 4,    // antialiased arc with round caps (spinners, rings)
         kQuad = 5,   // a filled convex quadrilateral, antialiased (corners in uv and radii)
+        kImage = 6,  // a picture: RGB planes in the glyph atlas (render/image.h), rounded corners
     };
 
     // Keep in sync with Instance in render/d3d11/ui.hlsl.
     struct Instance
     {
         float rect[4];   // x0 y0 x1 y1
-        float uv[4];     // glyph: atlas texel rect; line: endpoints; arc: start angle, sweep, radius, thickness
+        float uv[4];     // glyph, image: atlas texel rect; line: endpoints; arc: start angle, sweep, radius, thickness
         float radii[4];  // corner radii: tl, tr, br, bl
         float clip[4];   // x0 y0 x1 y1
         Color color0;    // fill / gradient start / glyph / shadow / line colour
         Color color1;    // gradient end
         Color border;
         uint32_t kind;
-        float params[4]; // x = border width, y = shadow sigma / glyph blur radius, z = line thickness, w = gradient (0 vertical, 1 horizontal)
+        float params[4]; // x = border width, y = shadow sigma / glyph blur radius, z = line thickness / image plane step, w = gradient (0 vertical, 1 horizontal)
     };
     static_assert(sizeof(Instance) == 96, "Instance is 96 bytes");
 
@@ -110,4 +111,11 @@ namespace render
     // a convex quadrilateral, corners in order around it (x0 y0 x1 y1 x2 y2 x3 y3)
     void quad(const float corners[8], Color color);
     void glyph(Rect r, const float uv[4], Color color, float blur = 0); // blur: a radius in pixels
+
+    // A picture: w x h RGB bytes (top row first) stretched over r, bilinear, with rounded corners, faded by `alpha` (and the
+    // opacity stack). The first time `id` is drawn the picture goes into the glyph atlas as three R8 planes (no texture of
+    // its own, so every backend draws it with the one shader) and stays there until the atlas is cleared; then the next
+    // draw places it again. `id` names these very pixels: another picture or size needs another id. False when it could
+    // not be placed this frame (the atlas is full: it is cleared at the next frame and the picture placed then).
+    bool image(Rect r, uint64_t id, int w, int h, const uint8_t *rgb, float alpha, Corners radius);
 }

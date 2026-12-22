@@ -34,11 +34,31 @@ namespace ps2perf
         constexpr const char *kCounterNames[kCounters] = {"draws", "verts", "tex_uploads", "dma_tags", "vu1_programs",
                                                           "gs_draws", "gs_verts", "gs_vu1", "gs_hle", "gs_path2", "gs_path3",
                                                           "native_draws", "hud_draws", "post_draws", "packed_draws",
-                                                          "packed_verts", "tex_create_us", "tex_kb", "tex_decode_us"};
+                                                          "packed_verts", "tex_create_us", "tex_kb", "tex_decode_us",
+                                                          "sa_world_draws", "sa_world_verts", "sa_veh_draws", "sa_veh_verts",
+                                                          "sa_ped_draws", "sa_ped_verts", "sa_2d_draws", "sa_2d_verts",
+                                                          "sa_post_draws", "sa_post_verts", "sa_hud_classified", "sa_hud_hidden"};
         constexpr size_t kFirstSourceCounter = static_cast<size_t>(Counter::GsDraws); // [gta-recomp] summaryLine
+        constexpr size_t kFirstSaCounter = static_cast<size_t>(Counter::SaWorldDraws); // [sa] SA_DRAW_STATS=1
 
+        // [sa] The phases' clock (PhaseScope runs at every DMA kick, ~1,000 times a frame). On ARM64 the counter register itself: macOS's
+        // clock_gettime was 1.4 % of the game thread. Only differences are used. PS2X_PERF_CLOCK=0: the host's clock, as before.
         uint64_t nowNs()
         {
+#if defined(__aarch64__) && !defined(_WIN32)
+            static const uint64_t scale = [] { // ns per tick, 32 bits of fraction
+                const char *v = std::getenv("PS2X_PERF_CLOCK");
+                uint64_t hz = 0;
+                __asm__ volatile("mrs %0, cntfrq_el0" : "=r"(hz));
+                return (v && *v == '0') || hz == 0u ? uint64_t(0) : static_cast<uint64_t>((static_cast<unsigned __int128>(1000000000u) << 32) / hz);
+            }();
+            if (scale != 0u)
+            {
+                uint64_t ticks = 0;
+                __asm__ volatile("mrs %0, cntvct_el0" : "=r"(ticks));
+                return static_cast<uint64_t>((static_cast<unsigned __int128>(ticks) * scale) >> 32);
+            }
+#endif
             return static_cast<uint64_t>(
                 std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow().time_since_epoch()).count());
         }
@@ -61,6 +81,7 @@ namespace ps2perf
         std::atomic<uint64_t> g_phaseNs[kPhases];
         std::atomic<uint64_t> g_workerNs{0};
         std::atomic<uint64_t> g_gsStageNs{0}; // [gta-recomp]
+        std::atomic<float> g_lastPhaseMs[3] = {{0.0f}, {0.0f}, {0.0f}}; // [sa jrec] lastPhases
         std::atomic<float> g_lastFrameMs{0.0f}, g_lastBusyMs{0.0f}; // [gta-recomp] lastFrame
         std::atomic<uint64_t> g_counters[kCounters];
         std::atomic<uint64_t> g_hostFrames{0}, g_hostNs{0}, g_glNs{0};
@@ -99,7 +120,7 @@ namespace ps2perf
                 std::fprintf(g_csv, ",%s_ms", p);
             for (const char *c : kCounterNames)
                 std::fprintf(g_csv, ",%s", c);
-            std::fprintf(g_csv, ",host_fps,host_ms,gl_ms,audio_ms,underruns,host_max_ms\n"); // [gta-recomp] host_max_ms
+            std::fprintf(g_csv, ",host_fps,host_ms,gl_ms,audio_ms,underruns,host_max_ms,worker_ms,gs_ms\n"); // [gta-recomp] host_max_ms; [sa] worker / GS stage
             std::fprintf(stderr, "[perf] recording to %s\n", name.c_str());
         }
 
@@ -109,8 +130,7 @@ namespace ps2perf
                 return;
             std::fclose(g_csv);
             g_csv = nullptr;
-            std::fprintf(stderr, "[perf] recording saved: %s (summarise with: python tools/perf_report.py %s)\n", g_csvName.c_str(),
-                         g_csvName.c_str());
+            std::fprintf(stderr, "[perf] recording saved: %s (plain CSV: one row per sample)\n", g_csvName.c_str());
         }
 
         std::string timestampedName()
@@ -148,6 +168,7 @@ namespace ps2perf
             uint64_t underruns = 0;
             double workerMs = 0.0;
             double gsMs = 0.0;
+            double hostMaxMs = 0.0; // [sa] the longest host frame in the window (the 5 s log line)
         };
 
         Summary summarize(const std::vector<Sample> &s)
@@ -178,6 +199,7 @@ namespace ps2perf
                 r.underruns += x.underruns;
                 r.workerMs += x.workerMs;
                 r.gsMs += x.gsMs;
+                r.hostMaxMs = std::max<double>(r.hostMaxMs, x.hostMaxMs);
             }
             const double n = static_cast<double>(s.size());
             for (double &p : r.phaseMs)
@@ -249,6 +271,8 @@ namespace ps2perf
             }
             g_lastFrameMs.store(s.frameMs, std::memory_order_relaxed); // [gta-recomp] lastFrame
             g_lastBusyMs.store(s.phaseMs[0] + s.phaseMs[1] + s.phaseMs[2], std::memory_order_relaxed);
+            for (int i = 0; i < 3; ++i) // [sa jrec] lastPhases
+                g_lastPhaseMs[i].store(s.phaseMs[i], std::memory_order_relaxed);
             s.audioMs = ps2AudioQueuedMs();
             const uint64_t underruns = ps2AudioUnderrunCount();
             s.underruns = static_cast<uint32_t>(underruns - g_lastUnderruns);
@@ -271,7 +295,8 @@ namespace ps2perf
                 std::fprintf(g_csv, ",%.3f", p);
             for (uint32_t c : s.counters)
                 std::fprintf(g_csv, ",%u", c);
-            std::fprintf(g_csv, ",%.1f,%.3f,%.3f,%.1f,%u,%.3f\n", s.hostFps, s.hostMs, s.glMs, s.audioMs, s.underruns, s.hostMaxMs);
+            std::fprintf(g_csv, ",%.1f,%.3f,%.3f,%.1f,%u,%.3f,%.3f,%.3f\n", s.hostFps, s.hostMs, s.glMs, s.audioMs, s.underruns, s.hostMaxMs,
+                         s.workerMs, s.gsMs);
             if (s.t - g_lastSummaryT >= 5.0)
             {
                 // one line per 5 s on stderr, for logs of scripted runs
@@ -287,10 +312,11 @@ namespace ps2perf
                 const Summary r = summarize(window);
                 std::fprintf(stderr,
                              "[perf] t=%.0fs game %.1f fps (avg %.1f p95 %.1f max %.1f ms) vbl %.1f/s | ee game %.1f render %.1f iop %.1f wait %.1f ms"
-                             " | %.0f draws %.0fk verts %.0f tex %.0f tags %.0f vu1 | host %.0f fps gl %.1f ms | audio %.0f ms %llu underruns\n",
+                             " | %.0f draws %.0fk verts %.0f tex %.0f tags %.0f vu1 | host %.0f fps gl %.1f ms (max %.1f) | worker %.1f gs %.1f ms"
+                             " | audio %.0f ms %llu underruns\n", // [sa] host max, worker / GS stage (docs/PERFORMANCE.md, mobile)
                              s.t, r.fps, r.avgMs, r.p95, r.maxMs, r.vblanksPerS, r.phaseMs[0], r.phaseMs[1], r.phaseMs[2], r.phaseMs[3],
                              r.counters[0], r.counters[1] / 1000.0, r.counters[2], r.counters[3], r.counters[4], r.hostFps, r.glMs,
-                             r.audioMs, static_cast<unsigned long long>(r.underruns));
+                             r.hostMaxMs, r.workerMs, r.gsMs, r.audioMs, static_cast<unsigned long long>(r.underruns));
                 std::fflush(g_csv);
             }
         }
@@ -519,6 +545,7 @@ namespace ps2perf
         // [gta-recomp] The game-state panel (setInfoProvider): under the perf panel, or beside it when the screen has no
         // room below; at the perf panel's font size, narrower only to fit the screen.
         InfoProvider g_infoProvider; // main thread
+        std::function<void()> g_f3Hook; // main thread ([sa] setF3Hook)
 
         void drawInfoPanel(const PanelRect &perf)
         {
@@ -629,16 +656,30 @@ namespace ps2perf
         g_lastHostNs = now;
     }
 
+    namespace
+    {
+        std::function<bool(bool)> g_keyTest; // [sa] setKeyTest
+        bool toolKeyPressed(bool perfLog)
+        {
+            return g_keyTest ? g_keyTest(perfLog) : ps2control::keyPressed(perfLog ? platform::KEY_F4 : platform::KEY_F3);
+        }
+    }
+
     void drawOverlay(bool handleKeys)
     {
-        if (handleKeys && ps2control::keyPressed(platform::KEY_F3))
-            g_overlay = !g_overlay;
+        if (handleKeys && toolKeyPressed(false))
+        {
+            if (g_f3Hook)
+                g_f3Hook(); // [sa] the host cycles its debug pages (off -> perf -> ...) and calls setOverlay
+            else
+                g_overlay = !g_overlay;
+        }
         bool recording;
         std::string csvName;
         std::vector<Sample> samples;
         {
             std::lock_guard<std::mutex> lock(g_mutex);
-            if (handleKeys && ps2control::keyPressed(platform::KEY_F4))
+            if (handleKeys && toolKeyPressed(true))
             {
                 g_logFromEnv = true; // a manual toggle wins over PS2X_PERF_LOG
                 if (g_csv)
@@ -730,10 +771,21 @@ namespace ps2perf
 
     void setInfoProvider(InfoProvider provider) { g_infoProvider = std::move(provider); }
 
+    void setF3Hook(std::function<void()> hook) { g_f3Hook = std::move(hook); }
+
+    void setKeyTest(std::function<bool(bool perfLog)> test) { g_keyTest = std::move(test); }
+
     void lastFrame(float &frameMs, float &busyMs)
     {
         frameMs = g_lastFrameMs.load(std::memory_order_relaxed);
         busyMs = g_lastBusyMs.load(std::memory_order_relaxed);
+    }
+
+    void lastPhases(float &gameMs, float &renderMs, float &iopMs)
+    {
+        gameMs = g_lastPhaseMs[0].load(std::memory_order_relaxed);
+        renderMs = g_lastPhaseMs[1].load(std::memory_order_relaxed);
+        iopMs = g_lastPhaseMs[2].load(std::memory_order_relaxed);
     }
 
     std::string summaryLine()
@@ -756,8 +808,13 @@ namespace ps2perf
                    static_cast<unsigned long long>(g_probedFrames.load())) + // [gta-recomp] brightness probe
                fmt(" worker_ms=%.1f gs_ms=%.1f", r.workerMs, r.gsMs) + // [gta-recomp] render submission worker, its GS stage
                [&] { // [gta-recomp] draw sources
+                   static const bool saDrawStats = [] {
+                       const char *e = std::getenv("SA_DRAW_STATS");
+                       return e && e[0] && e[0] != '0';
+                   }();
+                   const size_t end = saDrawStats ? kCounters : kFirstSaCounter; // [sa] SA_DRAW_STATS=1
                    std::string s;
-                   for (size_t c = kFirstSourceCounter; c < kCounters; ++c)
+                   for (size_t c = kFirstSourceCounter; c < end; ++c)
                        s += fmt(" %s=%.1f", kCounterNames[c], r.counters[c]);
                    return s;
                }();

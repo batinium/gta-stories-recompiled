@@ -326,12 +326,42 @@ namespace
                expect(executor.lastGp == 0x89AB0u, "timer callback lost the registering module GP") &&
                expect(timrman.nextEventCycle(1000u) == 300u, "timer callback return did not rearm compare");
     }
+
+    // [sa] A thread whose slice is interrupted by another's (an interrupt or handler in the middle of it) is the running one again after it
+    bool testNestedSlice()
+    {
+        IopMemory memory;
+        IopKernel kernel(memory);
+        kernel.reset();
+        constexpr uint32_t descriptor = 0x2400u;
+        const auto start = [&](uint32_t priority)
+        {
+            const uint32_t words[5] = {0x02000000u, 0u, 0x3000u, 0x400u, priority};
+            (void)memory.writeRam(descriptor, words, sizeof(words));
+            IopCpuState cpu{};
+            cpu.gpr[4] = descriptor;
+            (void)kernel.dispatchThreadImport(4u, cpu, 0u);
+            cpu.gpr[4] = cpu.gpr[2];
+            (void)kernel.dispatchThreadImport(6u, cpu, 0u);
+        };
+        start(40u);
+        IopThread *outer = kernel.beginNextReady(0u);
+        start(20u);
+        IopThread *inner = kernel.beginNextReady(0u);
+        if (!expect(outer != nullptr && inner != nullptr && inner != outer, "the second thread got no slice inside the first one's"))
+            return false;
+        kernel.endTimeslice(*inner, 0xFFFFFFFCu);
+        if (!expect(kernel.isThreadCpu(outer->cpu), "after the inner slice the outer thread is not the running one"))
+            return false;
+        kernel.endTimeslice(*outer, 0xFFFFFFFCu);
+        return expect(!kernel.isThreadCpu(outer->cpu) && !kernel.isThreadCpu(inner->cpu), "a thread still counts as running after all slices");
+    }
 }
 
 int main()
 {
     if (!testLoadcoreRebootLibraryMode() || !testCdvdSpecialControl() || !testCdvdSearchFile() ||
-        !testTimrmanPeriodicCallback())
+        !testTimrmanPeriodicCallback() || !testNestedSlice())
         return 1;
     std::cout << "ps2xIOP import tests passed\n";
     return 0;

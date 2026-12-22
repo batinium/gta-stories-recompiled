@@ -1,11 +1,11 @@
-// The game's own settings, for the Game settings sheet (screens/game_settings.cpp; docs/LAUNCHER.md "Game settings").
+// The game's own settings, for the Game settings page (screens/game_settings.cpp; docs/LAUNCHER.md "Game settings"): for a game whose
+// program lists them (core/game.h settingsDump).
 //
-// One source: the game's settings registry (src/settings). The sheet asks the built game for it - `lcs.exe
-// --dump-settings-json` (vcs.exe likewise) prints every setting's key, page, section, label, help, type, range,
-// choices, this run's locks and the value vcs.ini holds, and exits without a window or a disc - so nothing here lists a
-// setting by hand. A change is written to the same vcs.ini the game reads (next to its exe: build/lcs/vcs.ini,
-// build/vcs.ini), the way the game writes it (settings.cpp save(): its line rewritten in place, else appended, every
-// other line kept), and applies when the game starts next.
+// One source: the game's settings registry (src/settings). The page asks the built game for it: `<program> --dump-settings-json`
+// prints every setting's key, page, section, label, help, type, range, choices, this run's locks and the value its settings file
+// holds, and exits without a window or a disc, so nothing here lists a setting by hand. A change is written to the settings file
+// the game reads (next to its program), the way the game writes it (its line rewritten in place, else appended, every other line
+// kept), and applies when the game starts next.
 #pragma once
 
 #include "json.h"
@@ -22,7 +22,7 @@ namespace launcher
     class GameSettings
     {
     public:
-        // the game's exe (its folder holds vcs.ini): asks it again when it is another exe or a newer build than the last
+        // the game's exe (its folder holds the settings file): asks it again when it is another exe or a newer build than the last
         // answer's, or `again`
         void load(const std::filesystem::path &exe, bool again = false);
         void poll(); // the dump's output, every frame while loading
@@ -33,8 +33,8 @@ namespace launcher
         std::string error;       // why there is no schema (the exe missing, the dump failed)
         std::filesystem::path exe, ini;
 
-        int value(const std::string &key) const; // vcs.ini's value as the dump read it, with the changes made here
-        // writes key=value into vcs.ini; false (and `error` set) when the file can't be written or the value is refused
+        int value(const std::string &key) const; // the file's value as the dump read it, with the changes made here
+        // writes key=value into the settings file; false (and `error` set) when the file can't be written or the value is refused
         bool set(const std::string &key, int value, std::string &error);
         // every listed setting back to its default (one rewrite)
         bool resetAll(const std::vector<std::string> &keys, std::string &error);

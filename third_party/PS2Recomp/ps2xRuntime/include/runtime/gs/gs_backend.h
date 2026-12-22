@@ -3,6 +3,7 @@
 #include "runtime/gs/gs_types.h"
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -36,13 +37,27 @@ struct GSNativeDraw
     };
     uint32_t kind = 0;
     bool transient = false;         // vertices change from draw to draw: sent with the frame, not cached
-    uint64_t meshKey = 0;           // content hash of the vertex data
+    uint64_t meshKey = 0;           // content hash of the vertex data ([sa] transient: the batch's identity from frame to frame
+                                    // for the frame interpolation, 0 = none)
     const void *vertices = nullptr; // vertexCount * vertexStride bytes (read only when the mesh is not cached)
     uint32_t vertexStride = 0;
     uint32_t vertexCount = 0;
     uint32_t drawCount = 0;         // vertices drawn (a strip)
     float constants[124] = {};      // the vertex program's parameters (layout per kind, gs_draw.hlsl cbuffer Native)
     uint32_t constantCount = 0;
+    // [sa] a host texture (gsHwRegisterHostTexture) drawn instead of the GS texture state: 0 = none. Modulated, bilinear,
+    // wrapped; its alpha in the PS2's 0..128 scale. Meshes keyed with the top byte 0xF3 are host models: never evicted.
+    uint64_t hostTexture = 0;
+    // [sa] SA_WORLD_GPU_MESH: `vertices` are the RAW VU1 input quadwords of a d806 batch (vertexCount x 48 bytes: position
+    // int32 x3 + ADC, uv int32 x2, four colour words day << 8 | night), meshKey their content hash. The renderer builds the
+    // GPU mesh (triangle list, static ADC applied, plane vectors for the back-face test) once per key and the vertex shader
+    // does the rest (gs_draw.hlsl vs_world_mesh). drawCount = 3 * the triangles the mesh has. Kind VcsWorld, not transient.
+    bool rawWorld = false;
+    // [sa] SA_WORLD_MESH_HINT, for rawWorld draws. 0: the renderer owns the mesh's residency (evicts it by its LRU, needs the vertices
+    // whenever it does not have the mesh). 1: the submitter owns it - `vertices` are sent, the mesh is created if missing and then kept
+    // until the submitter releases it (GSRasterBackend::ReleaseWorldMeshes). 2: a hint - NO vertices, the submitter knows the mesh is
+    // resident (it sent it with 1 earlier on the same ordered queue and has not released it); the draw is made from the resident mesh.
+    uint8_t worldResidency = 0;
 };
 
 class GSRasterBackend
@@ -56,6 +71,14 @@ public:
     {
         (void)draw;
         return false;
+    }
+
+    // [sa] SA_WORLD_MESH_HINT: the submitter lets go of these world meshes (GSNativeDraw::worldResidency 1). Advisory: a mesh the
+    // frame being recorded still draws may stay (then the renderer manages it again until it is sent with residency 1 again).
+    virtual void ReleaseWorldMeshes(const uint64_t *keys, size_t count)
+    {
+        (void)keys;
+        (void)count;
     }
 
     // [gta-recomp] false: not supported (the caller lets the VU run instead)

@@ -2,7 +2,7 @@
 # built from pinned sources into build/build-tools/shader-tools by tools/shader_tools.py - nothing to install. The pins
 # follow the Vulkan headers' (src/rhi). tools/deps.py bundles these sources for offline builds (deps/).
 cmake_minimum_required(VERSION 3.21)
-project(vcs_shader_tools LANGUAGES C CXX)
+project(sa_shader_tools LANGUAGES C CXX)
 
 include(FetchContent)
 
@@ -38,4 +38,4 @@ FetchContent_MakeAvailable(glslang spirv_cross)
 
 # both programs next to each other at the top of the build folder
 set_target_properties(glslang-standalone spirv-cross PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
-add_custom_target(vcs_shader_tools ALL DEPENDS glslang-standalone spirv-cross)
+add_custom_target(sa_shader_tools ALL DEPENDS glslang-standalone spirv-cross)

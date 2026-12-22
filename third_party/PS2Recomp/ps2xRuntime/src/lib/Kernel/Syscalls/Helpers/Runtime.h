@@ -121,6 +121,9 @@ inline std::string translatePs2Path(const char *ps2Path)
     auto resolveWithBase = [&](const std::filesystem::path &base, const std::string &suffix) -> std::string
     {
         const std::string normalizedSuffix = normalizePs2PathSuffix(suffix);
+        for (const auto &part : std::filesystem::path(normalizedSuffix)) // [gta-recomp] never out of the base folder (ps2_vfs.cpp)
+            if (part == "..")
+                return {};
         std::filesystem::path resolved = base;
         if (!normalizedSuffix.empty())
         {
@@ -137,9 +140,7 @@ inline std::string translatePs2Path(const char *ps2Path)
         return resolveWithBase(getConfiguredCdRoot(), parsed.path);
     case ps2x::iop::Ps2PathDevice::MemoryCard0:
         return resolveWithBase(getConfiguredMcRoot(), parsed.path);
-    case ps2x::iop::Ps2PathDevice::NativeHost:
-        return std::filesystem::path(parsed.path).lexically_normal().string();
-    default:
+    default: // [gta-recomp] also NativeHost: no program is loaded from a path of this computer
         return {};
     }
 }

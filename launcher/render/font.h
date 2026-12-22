@@ -33,6 +33,7 @@ namespace render
         int size = 0;
         std::vector<uint8_t> pixels;
         uint32_t generation = 0; // the texture is recreated when it changes (it grew or was cleared)
+        uint32_t resets = 0;     // times it was cleared (growing keeps what is in it): placed pictures go with a reset
         int shelfX = 0, shelfY = 0, shelfH = 0;
         int dirtyX0 = 0, dirtyY0 = 0, dirtyX1 = 0, dirtyY1 = 0; // changed since the last upload (x0 >= x1: clean)
         bool clearPending = false;
@@ -55,6 +56,10 @@ namespace render
     void fontsShutdown();
     void fontsBeginFrame();  // a full atlas is cleared here, never mid-frame
     void fontsClearCache();  // the DPI changed: everything rasterises again at the new sizes
+
+    // a block of w x h R8 texels (rows of w bytes) into the shared atlas, at (x, y); false when it is full (then it is
+    // cleared at the next frame, never mid-frame, and the caller places it again). Pictures: render/image.cpp.
+    bool atlasPut(int w, int h, const uint8_t *texels, int &x, int &y);
 
     // false when the font fell back to another (kFontBrand without Pricedown installed)
     bool fontFound(Font font);

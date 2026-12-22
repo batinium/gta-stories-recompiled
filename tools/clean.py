@@ -5,7 +5,7 @@
     python tools/clean.py --apply              delete it
     python tools/clean.py --apply --keep-days 7    ... but keep anything changed in the last 7 days
 
-Kept always (PROTECTED): the game at the top of build/ (vcs.exe, its DLLs, vcs.pdb, vcs.ini), the builds (release,
+Kept always (PROTECTED): the game at the top of build/ (sa, sa.exe, its DLLs, sa.pdb, sa.ini), the builds (release,
 tools, analyzer, iop_tests), the downloaded CMake / Ninja (build-tools), the ELF / VU1 extracts, analysis dumps,
 the rig's card copies (build/rig/saves), the regression baseline, the reference scenes capture
 (build/scenes/reference), the PGO profile and the cached compiler environment. Outside build/ nothing is touched:
@@ -20,11 +20,14 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import games  # noqa: E402
+
+GAME = games.use_tools()["build_folder"]["program"]  # sa, vcs
 import toolchain as tc  # noqa: E402
 
 PROTECTED = [
     "release", "tools", "build-tools", "analyzer", "iop_tests", "elf", "vu1", "analysis",
-    "rig/saves", "regress/baseline", "scenes/reference", "pgo/vcs.profdata", "msvc_env.json",
+    "rig/saves", "regress/baseline", "scenes/reference", "pgo/%s.profdata" % GAME, "msvc_env.json",
 ]
 
 
@@ -32,17 +35,7 @@ def norm(path):
     return os.path.normcase(os.path.abspath(path))
 
 
-def size_of(path):
-    if os.path.isfile(path):
-        return os.path.getsize(path)
-    total = 0
-    for base, _, files in os.walk(path):
-        for name in files:
-            try:
-                total += os.path.getsize(os.path.join(base, name))
-            except OSError:
-                pass
-    return total
+size_of = tc.sa_paths.path_size  # bytes in a file or a folder (tools/sa_paths.py)
 
 
 def newest(path):
@@ -58,16 +51,13 @@ def newest(path):
     return latest
 
 
-def writable_retry(func, path, _):
-    """rmtree's error handler: read-only files (git packs of fetched dependencies) are made writable and retried."""
-    os.chmod(path, stat.S_IWRITE)
-    func(path)
+writable_retry = tc.sa_paths.writable_retry  # rmtree's handler: read-only files made writable and retried
 
 
 def is_game_file(name):
-    """The game at the top of build/: vcs.exe, its symbols, its DLLs and the player's vcs.ini (build.py)."""
+    """The game at the top of build/: sa.exe, its symbols, its DLLs and the player's sa.ini (build.py)."""
     lower = name.lower()
-    return lower in ("vcs", "vcs.exe", "vcs.pdb", "vcs.ini") or lower.endswith(".dll")
+    return lower in (GAME, GAME + ".exe", GAME + ".pdb", GAME + ".ini") or lower.endswith(".dll")
 
 
 def candidates(build, protected, keep_after):
@@ -129,7 +119,7 @@ def main():
         try:
             if os.path.isdir(path) and not os.path.islink(path):
                 if sys.version_info >= (3, 12):
-                    shutil.rmtree(path, onexc=writable_retry)
+                    shutil.rmtree(path, onexc=writable_retry)  # py-ok: behind the 3.12 test
                 else:
                     shutil.rmtree(path, onerror=writable_retry)
             else:

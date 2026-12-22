@@ -3,28 +3,27 @@
 
 Scans .data/.rodata/.sdata-like sections for 32-bit words pointing into .text
 that fall in a gap between known functions (vtables, callback tables). Writes
-them to game/vcs/extra_functions.csv (merged by make_config.py); each one ends
+them to game/sa/extra_functions.csv (merged by make_config.py); each one ends
 at the next known or new function start.
 
-    python -I tools/find_missing_functions.py build/elf/SLUS_215.90 ghidra/export/functions.csv
-    python -I tools/find_missing_functions.py <elf> <functions.csv> game/lcs/extra_functions.csv   (another game)
+    python -I tools/find_missing_functions.py build/sa/elf/SLUS_209.46 game/sa/functions.csv
 """
 import bisect
 import csv
+import os
 import struct
 import sys
 
-OUT = "game/vcs/extra_functions.csv"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import elfio  # noqa: E402  the section headers
+
+OUT = "game/sa/extra_functions.csv"
 LABEL_PREFIXES = ("entry_", "caseD_", "default", "LAB_", "switchD_")
 
 
 def sections(d):
-    shoff = struct.unpack_from("<I", d, 0x20)[0]
-    shnum, shstrndx = struct.unpack_from("<HH", d, 0x30)
-    secs = [struct.unpack_from("<10I", d, shoff + i * 40) for i in range(shnum)]
-    base = secs[shstrndx][4]
-    for s in secs:
-        yield d[base + s[0]:d.index(b"\0", base + s[0])].decode(), s
+    for raw, s in elfio.elf_sections(d):
+        yield raw.decode(), s
 
 
 def main(elf, csv_path, out=OUT):

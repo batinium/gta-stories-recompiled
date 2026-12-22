@@ -5,7 +5,7 @@
 // integer stores and two short copies (no allocation, no formatting); the text is made only by dump(). Written by the
 // thread that records commands; dump() may run on it too (vkQueueSubmit is called there), a racing reader at worst sees
 // a half-written entry.
-// Header only and free of Vulkan types, so tools/ tests can include it.
+// Header only and free of Vulkan types.
 #pragma once
 
 #include <atomic>

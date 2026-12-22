@@ -19,6 +19,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <string>
@@ -406,7 +407,7 @@ void register_ps2_runtime_expansion_tests()
                      "callee should still execute normally");
         });
 
-        tc.Run("dispatchGuestBranch jump returns to central dispatcher without nesting", [](TestCase &t)
+        tc.Run("dispatchGuestBranch jump runs its target in place", [](TestCase &t)
         {
             PS2Runtime runtime;
             runtime.registerFunction(0x3400u, &testGuestJumpTargetHandler);
@@ -426,10 +427,13 @@ void register_ps2_runtime_expansion_tests()
 
             t.IsFalse(continuedInCaller,
                       "jump should stop the current generated wrapper");
-            t.Equals(gGuestJumpTargetCount.load(std::memory_order_relaxed), 0u,
-                     "jump target must not execute on a nested host stack frame");
+            // [sa] PS2X_TAIL_CALLS=0: left to the central dispatcher, which finds the target in the pc
+            const char *tail = std::getenv("PS2X_TAIL_CALLS");
+            const uint32_t runs = tail && tail[0] == '0' ? 0u : 1u;
+            t.Equals(gGuestJumpTargetCount.load(std::memory_order_relaxed), runs,
+                     "the jump's target runs once, before the jump comes back");
             t.Equals(ctx.pc, 0x3400u,
-                     "central dispatcher should receive the exact jump target");
+                     "the pc is where the target left it");
         });
 
         tc.Run("dispatchGuestBranch call returns false when callee transfers elsewhere", [](TestCase &t)

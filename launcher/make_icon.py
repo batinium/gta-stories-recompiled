@@ -1,27 +1,26 @@
 #!/usr/bin/env python3
-"""Draws GTA Stories Recompiled's icon: Liberty City at night from the water - a suspension bridge's tower close on the left,
-its cable sagging past a big amber moon to a far tower, a lit skyline behind the deck, a crimson sky over navy water
-and the moon broken up on the waves. Colours are LCS's (docs/LCS.md: amber #F9B035, crimson #AC0000, navy). And
-lcs.exe's (src/lcs.ico): the same scene by day, in amber with a pale sun, so the launcher and the game don't look alike
-in Explorer or the taskbar. vcs.exe keeps upstream's own icon (src/vcs.ico, drawn by upstream's make_icon.py, kept as
-it is). Our own drawing from plain shapes: no game, Rockstar or console art. Standard library only.
+"""Draws the icon of GTA San Andreas Recompiled's launcher: a sunset over the hills of a West Coast city - a big low
+sun in a plum-to-gold sky, a downtown cluster of towers against it, two palms in silhouette on the near ridge. The
+colours are the launcher's own (ui/theme.h: sunset orange, gold, plum, a Grove green rim on the ridge). Our own drawing
+from plain shapes: no game, Rockstar or console art, no logo or typeface. Standard library only.
 
-    python launcher/make_icon.py            writes launcher/launcher.ico (16, 20, 24, 32, 40, 48, 64, 256 px),
-                                            launcher/launcher.png (256 px: the Linux .desktop entry's and the
-                                            AppImage's icon), src/lcs.ico (the same sizes, by day) and Android's
-                                            adaptive icon (android/app/src/main/res/drawable/ic_launcher_*.xml)
-    python launcher/make_icon.py --png DIR  also writes each size as DIR/launcher_<size>.png and DIR/lcs_<size>.png
-    python launcher/make_icon.py --header OUT.h   only the X11 window icon (_NET_WM_ICON: 32, 64, 128 px as
-                                            ARGB) as a C header - launcher/CMakeLists.txt runs it on Linux
-    python launcher/make_icon.py --icns OUT.icns  only the macOS app icon (PNG entries 16 - 256 px) - the
-                                            launcher's CMakeLists.txt runs it on macOS for GTAStoriesLauncher.app
+    python launcher/make_icon.py                  writes launcher/launcher.ico (16 - 256 px, the Windows resource) and
+                                                  launcher/launcher.png (256 px, the Linux .desktop entry's icon)
+    python launcher/make_icon.py --png DIR        also writes each size as DIR/launcher_<size>.png
+    python launcher/make_icon.py --header OUT.h   only the X11 window icon (_NET_WM_ICON: 32, 64, 128 px as ARGB) as a
+                                                  C header - launcher/CMakeLists.txt runs it on Linux
+    python launcher/make_icon.py --icns OUT.icns  only the macOS app icon (PNG entries 16 - 1024 px) - launcher/CMakeLists.txt
+                                                  runs it on macOS for GTASALauncher.app
+    python launcher/make_icon.py --art FILE ...   another game's drawing: FILE is Python with a scene() like the one here
+                                                  (games/stories/launcher/icon.py); --out DIR: where the .ico and .png go
+    python launcher/make_icon.py --android RES    only the Android app icon: RES/mipmap-<density>/ic_launcher.png
+                                                  (48 - 192 px) - tools/android.py runs it for the APK
 
-One scene for every output: it is laid out in Android's 108 x 108 adaptive-icon grid (the 66 dp safe circle in the
-middle, the 72 dp square around it what a launcher shows) from rectangles, circles, polygons and quadratic Bezier
-strokes, which this script both rasterises (the desktop icons: the 72 dp square in a rounded square) and writes as
-Android vector path data, so the two never drift apart. Small sizes draw less: no lit windows or bridge hangers up to
-32 px, no stars below 64.
+The scene is laid out on a 108 x 108 grid; the icon shows its middle 72 x 72 square in a rounded square, from
+rectangles, circles, polygons and quadratic Bezier strokes the rasteriser below fills with exact coverage. Small sizes
+draw less (no lit windows below 40 px, no palm fronds' second layer below 32).
 """
+import importlib.util
 import math
 import os
 import struct
@@ -29,8 +28,22 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.normpath(os.path.join(HERE, ".."))
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
+import pngio  # noqa: E402  PNG chunks / filters / writer (tools/pngio.py)
 SIZES = [16, 20, 24, 32, 40, 48, 64, 256]
+
+# A finished picture to use instead of the drawn scene: a square PNG (8-bit RGB / RGBA, 1024 px is best), the path relative
+# to launcher/, e.g. "art/icon.png". Empty: the scene below. Every size (.ico, .icns, Android, X11) is that picture reduced
+# by area averaging and cut to the same rounded square. Small sizes get no extra simplification: pick art that reads at 16 px.
+ICON_SOURCE = ""
+# tools/make_icon.py makes build/icon/icon_1024.png from the player's own disc (never committed). When it exists it is the
+# icon, otherwise the drawn scene stays: a clone without a disc builds with the neutral art.
+_MADE = os.path.join(os.path.dirname(HERE), "build", "icon", "icon_1024.png")
+if not ICON_SOURCE and os.path.isfile(_MADE) and "--drawn" not in sys.argv:  # --drawn: the launcher of another game
+    ICON_SOURCE = os.path.relpath(_MADE, HERE)
+ART = os.path.abspath(sys.argv[sys.argv.index("--art") + 1]) if "--art" in sys.argv else ""
+if ART:
+    ICON_SOURCE = ""
 
 
 def rgb(v):
@@ -51,272 +64,130 @@ def hash01(n):
 # ---------------------------------------------------------------------------------------------------------- the scene
 # Fills: ("solid", rgb), ("vgrad", y0, y1, [(offset, rgb)]), ("radial", cx, cy, r, [(offset, rgb, alpha)]).
 # Primitives: ("rect", x0, y0, x1, y1), ("circle", cx, cy, r), ("poly", [points]), ("quad", p0, p1, p2, width) - a
-# stroked quadratic Bezier (butt caps). A shape: dict(name, prims, fill, alpha, mono, min_size): mono is its alpha in
-# the monochrome layer (None: left out), min_size the smallest raster size that draws it.
+# stroked quadratic Bezier - and ("taper", p0, p1, p2, w0, w1). A shape: dict(prims, fill, alpha, min_size).
 
-NIGHT = dict(
-    sky=[(0, 0x1C1838), (0.42, 0x4A1630), (0.78, 0xB02620), (1, 0xF2683A)],
-    sea=[(0, 0x7A2222), (0.3, 0x3A1428), (1, 0x14102A)],
-    far=0x6A1E2E, city_top=0x5A2648, city_bottom=0x2A1230, rim=0xF07A4A, window=0xFFC560, bridge=0x07061A,
-    moon=[(0, 0xFFD98A), (0.55, 0xF9B035), (1, 0xF08A1C)], glow=0xF9B035, shimmer=0xF9B035, stars=True)
-DAY = dict(
-    sky=[(0, 0xFFE2A6), (0.6, 0xFBBE4E), (1, 0xF07A26)],
-    sea=[(0, 0xB8301A), (1, 0x5A0A14)],
-    far=0xD0602A, city_top=0xC0442A, city_bottom=0x8A2018, rim=0xFFE0A0, window=0xFFE6B0, bridge=0x5E0812,
-    moon=[(0, 0xFFFBEF), (1, 0xFFF0D0)], glow=0xFFF4DC, shimmer=0xFFE6B0, stars=False)
+SKY = [(0, 0x1B1033), (0.38, 0x4C1A4A), (0.7, 0xC2452E), (0.9, 0xF5902F), (1, 0xFFC45A)]
+SUN = (63.0, 60.0, 15.5)
+SUN_FILL = [(0, 0xFFF0B8), (0.5, 0xFFC04A), (1, 0xF7822A)]
+HORIZON = 72.0
+FAR_HILLS = 0x5E2546
+TOWERS_TOP, TOWERS_BOTTOM = 0x3A173C, 0x24102C
+RIM = 0xFFB060
+WINDOW = 0xFFD27A
+RIDGE = 0x130A1A
+GROVE = 0x4CC27A
+PALM = 0x0B0612
 
-HORIZON = 68.0
-MOON = (68.0, 35.5, 9.5)
-# the skyline: (left, right, top, crown) - crown 0 flat, 1 a setback, 2 two setbacks and a spire, 3 a pyramid roof
-BUILDINGS = [(13.5, 19.5, 50, 1), (19.5, 25.5, 43, 0), (25.5, 31.5, 53, 3),
-             (46.5, 51.5, 46, 0), (51.5, 57.5, 37, 2), (57.5, 62.5, 49, 1), (62.5, 68.0, 53, 0),
-             (68.0, 73.0, 47, 3), (73.0, 79.0, 41, 1), (84.5, 90.0, 46, 0), (90.0, 96.0, 52, 1)]
+# the towers downtown: (left, right, top, crown) - crown 0 flat, 1 a setback, 2 a slim top and a mast
+TOWERS = [(36.0, 40.0, 60, 0), (40.0, 44.5, 52, 2), (44.5, 48.0, 62, 1), (48.0, 52.0, 56, 1), (52.0, 55.0, 64, 0),
+          (71.0, 74.5, 62, 1), (74.5, 78.5, 55, 2), (78.5, 82.0, 63, 0)]
 
 
-def parabola(xa, ya, xb, yb, ym):
-    """The hanging cable y = a (x - xm)^2 + ym through (xa, ya) and (xb, yb), lowest at ym; returns its exact
-    quadratic Bezier and (xm, a, ym)."""
-    ra, rb = math.sqrt(ym - ya), math.sqrt(ym - yb)
-    xm = (xa * rb + xb * ra) / (ra + rb)
-    a = (ya - ym) / (xa - xm) ** 2
-    cx = (xa + xb) / 2
-    cy = ya + 2 * a * (xa - xm) * (cx - xa)
-    return ((xa, ya), (cx, cy), (xb, yb)), (xm, a, ym)
+def ridge(points, bottom=108.0):
+    """A filled hill line through `points` (left to right), down to `bottom`, clockwise."""
+    return ("poly", [(points[0][0], bottom)] + points + [(points[-1][0], bottom)])
 
 
-def far_row():
-    rects, x, i = [], 0.0, 0
-    while x < 108:
-        w = 3.0 + 3.5 * hash01(3 * 97 + i * 13)
-        h = 1.5 + 5.5 * hash01(3 * 97 + i * 13 + 5)
-        rects.append(("rect", x, HORIZON - h, min(108.0, x + w + 0.05), HORIZON + 0.5))
-        x += w
-        i += 1
-    return rects
+def hill_points(x0, x1, base, amp, seed, n=28):
+    pts = []
+    for i in range(n + 1):
+        x = x0 + (x1 - x0) * i / n
+        y = base - amp * (0.55 * math.sin(x * 0.075 + seed) + 0.3 * math.sin(x * 0.19 + seed * 2.1) +
+                          0.15 * math.sin(x * 0.41 + seed * 0.7))
+        pts.append((round(x, 2), round(y, 2)))
+    return pts
 
 
-def skyline():
-    bodies, rims, windows = [], [], []
-    for b, (x0, x1, top, crown) in enumerate(BUILDINGS):
-        w = x1 - x0
-        bodies.append(("rect", x0, top, x1, HORIZON + 0.6))
+def each_tower(specs, foot, bodies, rims, rim):
+    """Every tower of a skyline: its body down to `foot`, then (number, left, right, top, crown, roofs) for the caller to build its
+    crown and windows, then a rim of light `rim` high on each roof."""
+    for b, (x0, x1, top, crown) in enumerate(specs):
+        bodies.append(("rect", x0, top, x1, foot))
         tops = [(x0, x1, top)]
-        if crown == 1:
-            bodies.append(("rect", x0 + w * 0.2, top - 2.6, x1 - w * 0.2, top + 0.1))
-            tops.append((x0 + w * 0.2, x1 - w * 0.2, top - 2.6))
-        elif crown == 2:
-            bodies += [("rect", x0 + w * 0.15, top - 3.0, x1 - w * 0.15, top + 0.1),
-                       ("rect", x0 + w * 0.32, top - 6.0, x1 - w * 0.32, top + 0.1),
-                       ("rect", x0 + w * 0.5 - 0.45, top - 11.0, x0 + w * 0.5 + 0.45, top + 0.1)]
-            tops += [(x0 + w * 0.15, x1 - w * 0.15, top - 3.0), (x0 + w * 0.32, x1 - w * 0.32, top - 6.0)]
-        elif crown == 3:  # clockwise, as the rectangles are (one fill rule for all)
-            bodies.append(("poly", [(x0, top + 0.1), (x0 + w / 2, top - 3.6), (x1, top + 0.1)]))
-        rims += [("rect", a, y, c, y + 0.75) for a, c, y in tops]  # the sky's glow on the roofs
-        cols = max(1, int((w - 1.6) / 1.9))  # lit windows: a grid, about 40 % on
-        left = x0 + (w - (cols - 1) * 1.9 - 0.9) / 2
-        y, row = top + 2.2, 0
-        while y < HORIZON - 2.0:
-            for c in range(cols):
-                if hash01(b * 131 + row * 17 + c + 3) < 0.42:
-                    wx = round(left + c * 1.9, 2)
-                    windows.append(("rect", wx, round(y, 2), round(wx + 0.9, 2), round(y + 1.25, 2)))
-            y += 2.7
-            row += 1
-    return bodies, rims, windows
+        yield b, x0, x1, top, crown, tops
+        rims += [("rect", a, y, c, y + rim) for a, c, y in tops]
 
 
-def shimmer(cx, y0):
-    """The moon on the water: broken dashes down a column, narrower and fainter going out."""
-    rows = ((0.0, 16.0, 1.5, 0.9, 0.62), (3.6, 12.0, 1.3, 0.72, 0.3), (7.0, 8.5, 1.15, 0.55, 0.7),
-            (10.2, 5.5, 1.0, 0.42, 0.4), (13.2, 3.0, 0.9, 0.32, None))
+def setback(bodies, tops, x0, x1, top, inset, up):
+    """A narrower storey on a tower: its rectangle, and its roof for the rim of light."""
+    w = x1 - x0
+    bodies.append(("rect", x0 + w * inset, top - up, x1 - w * inset, top + 0.1))
+    tops.append((x0 + w * inset, x1 - w * inset, top - up))
+
+
+def lit_windows(b, x0, w, top, until, margin, pitch, size, step, salt, chance):
+    """The lit windows of tower number b: a grid from `top` down to `until`, `chance` of them on (the same ones every time)."""
     out = []
-    for dy, w, th, alpha, split in rows:
-        x0, x1 = cx - w / 2, cx + w / 2
-        pieces = [(x0, x1)] if split is None else [(x0, x0 + w * split - 0.9), (x0 + w * split + 0.9, x1)]
-        out.append(([("rect", round(a, 2), y0 + dy, round(b, 2), round(y0 + dy + th, 2)) for a, b in pieces], alpha))
+    ww, wh = size
+    cols = max(1, int((w - margin) / pitch))
+    left = x0 + (w - (cols - 1) * pitch - ww) / 2
+    y, row = top, 0
+    while y < until:
+        for c in range(cols):
+            if hash01(b * 131 + row * 17 + c + salt) < chance:
+                wx = round(left + c * pitch, 2)
+                out.append(("rect", wx, round(y, 2), round(wx + ww, 2), round(y + wh, 2)))
+        y += step
+        row += 1
     return out
 
 
-def scene(p):
-    """(background shapes, foreground shapes) for a palette."""
-    S = lambda name, prims, fill, alpha=1.0, mono=None, min_size=0: dict(
-        name=name, prims=prims, fill=fill, alpha=alpha, mono=mono, min_size=min_size)
-    solid = lambda v: ("solid", rgb(v))
-    bg = [S("the sky: night up high, a crimson glow down to the horizon", [("rect", 0, 0, 108, HORIZON)],
-            ("vgrad", 0, HORIZON, [(o, rgb(c)) for o, c in p["sky"]])),
-          S("the water", [("rect", 0, HORIZON, 108, 108)],
-            ("vgrad", HORIZON, 108, [(o, rgb(c)) for o, c in p["sea"]])),
-          S("the far shore: a low row of buildings in the haze", far_row(), solid(p["far"]), 0.9)]
-    if p["stars"]:
-        bg.append(S("a few stars", [("circle", x, y, r) for x, y, r in
-                                    ((27, 25, 0.55), (23, 36, 0.4), (49, 23, 0.45), (86, 27, 0.4), (57, 29, 0.3))],
-                    ("solid", rgb(0xF4E8E0)), 0.7, min_size=64))
-
-    mx, my, mr = MOON
-    g = rgb(p["glow"])
-    R = mr + 12
-    bodies, rims, windows = skyline()
-    deck = 65.4  # the deck hides the horizon line
-    T, F = 27.0, 47.5  # the near and far towers' tops
-    main, (xm, a, ym) = parabola(39.0, T, 82.4, F, 63.0)
-    side, (xs, as_, ys) = parabola(39.0, T, -6.0, 66.0, 66.4)
-    tail, _ = parabola(82.4, F, 112.0, 66.0, 66.4)
-    hangers = []
-    for x in [48.6 + 4.6 * k for k in range(7)]:
-        y = a * (x - xm) ** 2 + ym
-        hangers.append(("rect", round(x - 0.42, 2), round(y, 2), round(x + 0.42, 2), deck + 0.2))
-    for x in [29.4 - 4.6 * k for k in range(7)]:
-        y = as_ * (x - xs) ** 2 + ys
-        hangers.append(("rect", round(x - 0.42, 2), round(y, 2), round(x + 0.42, 2), deck + 0.2))
-    steel = [("rect", 0, deck, 108, HORIZON + 0.6),
-             # the near tower: two legs into the water, a cap, two cross beams
-             ("rect", 33.2, T, 36.6, 92), ("rect", 41.4, T, 44.8, 92), ("rect", 32.2, T - 1.9, 45.8, T + 1.5),
-             ("rect", 35.6, T + 10.0, 42.4, T + 12.4), ("rect", 35.6, T + 23.0, 42.4, T + 25.2),
-             # the far tower
-             ("rect", 79.2, F, 80.9, HORIZON), ("rect", 83.9, F, 85.6, HORIZON), ("rect", 78.6, F - 1.6, 86.2, F + 0.4),
-             ("rect", 80.4, F + 6.5, 84.4, F + 7.7),
-             ("quad",) + main + (1.9,), ("quad",) + side + (1.9,), ("quad",) + tail + (1.5,)]
-    fg = [S("the moon's glow", [("circle", mx, my, R)],
-            ("radial", mx, my, R, [(0, g, 0.42), (mr / R, g, 0.42), (0.62, g, 0.16), (1, g, 0.0)])),
-          S("the moon", [("circle", mx, my, mr)], ("vgrad", my - mr, my + mr, [(o, rgb(c)) for o, c in p["moon"]]),
-            mono=0.4),
-          S("the skyline", bodies, ("vgrad", 36, HORIZON, [(0, rgb(p["city_top"])), (1, rgb(p["city_bottom"]))]),
-            mono=0.62),
-          S("the sky's light on the roofs", rims, solid(p["rim"]), 0.85),
-          S("lit windows", windows, solid(p["window"]), 0.9, min_size=40)]
-    for i, (prims, alpha) in enumerate(shimmer(mx, HORIZON + 2.2)):
-        fg.append(S("the moon on the water" if i == 0 else None, prims, solid(p["shimmer"]), alpha, mono=alpha * 0.55))
-    fg += [S("the bridge: deck, towers and cables", steel, solid(p["bridge"]), mono=1.0),
-           S("the hangers", hangers, solid(p["bridge"]), mono=1.0, min_size=40)]
-    return bg, fg
-
-
-# ------------------------------------------------------------------------------------------ [stories] the mixed logo
-# GTA Stories (both cities at once, docs/STORIES.md): the two icons this project has had, joined - Liberty City's
-# suspension bridge and amber moon at night on the left (the scene above), its deck crossing the water to Vice City's
-# striped neon sun and a palm at dusk on the right (the earlier Android icon, commit de712bd). The skies and the water
-# blend from one city's colours into the other's between x 44 and 64. The launcher draws the same shapes itself
-# (launcher/screens/stories.cpp storiesLogo, from these numbers) for the GTA Stories tab; this writes it as PNGs
-# (--stories DIR) to look at, or to become the app icon one day (not done: the app icon stays the bridge and moon).
-STORIES_SKY_L = [(0, 0x1C1838), (0.42, 0x4A1630), (0.78, 0xB02620), (1, 0xF2683A)]
-STORIES_SKY_R = [(0, 0x120C2A), (0.45, 0x2A1446), (0.8, 0x6A2462), (1, 0xE0508E)]
-STORIES_SEA_L = [(0, 0x7A2222), (0.3, 0x3A1428), (1, 0x14102A)]
-STORIES_SEA_R = [(0, 0x4A1A56), (0.3, 0x2A1446), (1, 0x0E0A22)]
-STORIES_BLEND = (44.0, 64.0)
-STORIES_MOON = (41.0, 37.0, 7.5)
-STORIES_SUN = (74.0, 59.5, 13.0)
-STORIES_TOWER = 27.0  # the near tower's centre (its top: 30)
-STORIES_PALM = 0x0C0820
-# the palm: its trunk (a tapered quadratic: base, control, top, width at the base, at the top) and fronds (each a
-# tapered quadratic from the crown)
-STORIES_TRUNK = ((80.5, 89.0), (81.5, 70.0), (77.5, 50.5), 2.6, 1.5)
-STORIES_CROWN = (77.5, 50.0)
-STORIES_FRONDS = [((64.5, 55.5), (69.5, 44.5)), ((65.5, 44.0), (71.0, 41.5)), ((73.5, 37.0), (75.0, 40.5)),
-                  ((85.5, 39.5), (82.0, 39.0)), ((90.0, 47.0), (85.5, 41.5)), ((87.5, 55.5), (85.5, 48.0))]
-
-
-def stories_scene():
-    """The mixed logo's shapes (one list, back to front)."""
-    S = lambda name, prims, fill, alpha=1.0, min_size=0: dict(
-        name=name, prims=prims, fill=fill, alpha=alpha, mono=None, min_size=min_size)
-    solid = lambda v: ("solid", rgb(v))
-    vg = lambda y0, y1, stops: ("vgrad", y0, y1, [(o, rgb(c)) for o, c in stops])
-    x0, x1 = STORIES_BLEND
-    shapes = [
-        S("the sky: Liberty City's night on the left, Vice City's dusk on the right", [("rect", 0, 0, 108, HORIZON)],
-          ("hblend", x0, x1, vg(0, HORIZON, STORIES_SKY_L), vg(0, HORIZON, STORIES_SKY_R))),
-        S("the water, the same", [("rect", 0, HORIZON, 108, 108)],
-          ("hblend", x0, x1, vg(HORIZON, 108, STORIES_SEA_L), vg(HORIZON, 108, STORIES_SEA_R))),
-        S("stars", [("circle", x, y, r) for x, y, r in
-                    ((23, 25, 0.5), (31, 22, 0.4), (52, 24, 0.45), (60, 31, 0.35), (86, 26, 0.45), (69, 21, 0.4))],
-          solid(0xF4E8E0), 0.7, min_size=64)]
-    # the moon and its glow
-    mx, my, mr = STORIES_MOON
-    g = rgb(0xF9B035)
-    R = mr + 10
-    shapes += [S("the moon's glow", [("circle", mx, my, R)],
-                 ("radial", mx, my, R, [(0, g, 0.4), (mr / R, g, 0.4), (0.62, g, 0.14), (1, g, 0.0)])),
-               S("the moon", [("circle", mx, my, mr)], vg(my - mr, my + mr, NIGHT["moon"]))]
-    # the sun: solid above its middle, then stripes thinning toward the horizon (de712bd's)
-    sx, sy, sr = STORIES_SUN
-    shapes.append(S("the sun's glow", [("circle", sx, sy, sr + 9)],
-                    ("radial", sx, sy, sr + 9, [(0, rgb(0xFF5AAE), 0.35), (sr / (sr + 9), rgb(0xFF5AAE), 0.3),
-                                                (1, rgb(0xFF5AAE), 0.0)])))
-    bands = [(sy - sr, sy - 1.0), (sy + 0.4, sy + 2.6), (sy + 3.6, sy + 5.4), (sy + 6.3, sy + 7.7)]
-    sun = []
-    for b0, b1 in bands:
-        b1 = min(b1, HORIZON)
-        if b1 <= b0:
-            continue
-        # the disc's slice between b0 and b1: a polygon along the circle
-        pts = []
-        for i in range(17):
-            y = b0 + (b1 - b0) * i / 16
-            pts.append((sx + math.sqrt(max(0.0, sr * sr - (y - sy) ** 2)), y))
-        for i in range(17):
-            y = b1 - (b1 - b0) * i / 16
-            pts.append((sx - math.sqrt(max(0.0, sr * sr - (y - sy) ** 2)), y))
-        sun.append(("poly", pts))
-    shapes.append(S("the neon sun, setting in stripes", sun,
-                    vg(sy - sr, HORIZON, [(0, 0xFFD27A), (0.5, 0xFF8A7A), (1, 0xFF5AAE)])))
-    # Liberty City's skyline behind the bridge, low (the left of the icon)
-    bodies, rims = [], []
-    for x0_, x1_, top, crown in ((10.0, 16.0, 50.0, 1), (16.0, 22.0, 46.0, 0), (33.0, 38.5, 55.0, 3), (38.5, 44.0, 51.0, 1),
-                                 (44.0, 49.0, 57.0, 0), (49.0, 54.0, 60.0, 0)):
-        w = x1_ - x0_
-        bodies.append(("rect", x0_, top, x1_, HORIZON + 0.6))
-        rims.append(("rect", x0_, top, x1_, top + 0.75))
+def towers():
+    bodies, rims, windows = [], [], []
+    for b, x0, x1, top, crown, tops in each_tower(TOWERS, HORIZON + 1, bodies, rims, 0.7):
+        w = x1 - x0
         if crown == 1:
-            bodies.append(("rect", x0_ + w * 0.2, top - 2.4, x1_ - w * 0.2, top + 0.1))
-            rims.append(("rect", x0_ + w * 0.2, top - 2.4, x1_ - w * 0.2, top - 1.65))
-        elif crown == 3:
-            bodies.append(("poly", [(x0_, top + 0.1), (x0_ + w / 2, top - 3.4), (x1_, top + 0.1)]))
-    shapes += [S("Liberty City's skyline", bodies, vg(44, HORIZON, [(0, 0x5A2648), (1, 0x2A1230)])),
-               S("the sky's light on its roofs", rims, solid(0xF07A4A), 0.85)]
-    # the light on the water: the moon's broken amber dashes, the sun's pink stripes, a teal wave
-    for i, (prims, alpha) in enumerate(shimmer(mx, HORIZON + 2.2)):
-        shapes.append(S("the moon on the water" if i == 0 else None, [p for p in prims], solid(0xF9B035), alpha * 0.9))
-    for k, (w, dy, a) in enumerate(((20.0, 2.0, 0.55), (15.0, 5.0, 0.42), (10.5, 8.4, 0.32), (6.5, 12.0, 0.24))):
-        shapes.append(S("the sun on the water" if k == 0 else None,
-                        [("rect", sx - w / 2, HORIZON + dy, sx + w / 2, HORIZON + dy + 1.2)], solid(0xFF5AAE), a))
-    waves = [("quad", (58 + 6 * i, 78.0), (61 + 6 * i, 76.0 if i % 2 == 0 else 80.0), (64 + 6 * i, 78.0), 1.3)
-             for i in range(6)]
-    shapes.append(S("a wave", waves, solid(0x3FE0CF), 0.85, min_size=40))
-    # the bridge: the near tower on the left, its cables, the deck crossing the water to Vice City's shore
-    T = 30.0
-    deck = 65.4
-    tx = STORIES_TOWER
-    main, (xm, a, ym) = parabola(tx + 3.0, T, 70.0, deck + 0.2, deck + 0.6)  # it meets the deck at its end
-    side, (xs, as_, ys) = parabola(tx - 3.0, T, -6.0, 66.0, 66.4)
-    hangers = []
-    for x in [tx + 7.0 + 4.4 * k for k in range(8)]:
-        y = a * (x - xm) ** 2 + ym
-        if y < deck - 0.8:
-            hangers.append(("rect", round(x - 0.4, 2), round(y, 2), round(x + 0.4, 2), deck + 0.2))
-    for x in [tx - 7.0 - 4.4 * k for k in range(5)]:
-        y = as_ * (x - xs) ** 2 + ys
-        hangers.append(("rect", round(x - 0.4, 2), round(y, 2), round(x + 0.4, 2), deck + 0.2))
-    steel = [("rect", 0, deck, 72.0, HORIZON + 0.6),
-             ("rect", tx - 4.4, T, tx - 1.6, 84.0), ("rect", tx + 1.6, T, tx + 4.4, 84.0),
-             ("rect", tx - 5.4, T - 1.9, tx + 5.4, T + 1.5),
-             ("rect", tx - 1.8, T + 10.0, tx + 1.8, T + 12.2), ("rect", tx - 1.8, T + 22.0, tx + 1.8, T + 24.0),
-             ("quad",) + main + (1.7,), ("quad",) + side + (1.7,)]
-    shapes += [S("the bridge", steel, solid(0x07061A)), S("its hangers", hangers, solid(0x07061A), min_size=40)]
-    # the towers' red lights
-    shapes.append(S("the tower's light", [("circle", tx, T - 2.6, 0.7)], solid(0xFF3B2B), 0.9, min_size=48))
-    # the palm against the sun
-    (b, c, t, w0, w1) = STORIES_TRUNK
-    palm = [("taper", b, c, t, w0, w1)]
-    for end, ctrl in STORIES_FRONDS:
-        palm.append(("taper", STORIES_CROWN, ctrl, end, 2.0, 0.35))
-    palm += [("circle", 76.8, 51.6, 1.0), ("circle", 78.6, 51.9, 0.9)]
-    shapes.append(S("the palm", palm, solid(STORIES_PALM)))
-    return shapes
+            setback(bodies, tops, x0, x1, top, 0.22, 2.4)
+        elif crown == 2:
+            setback(bodies, tops, x0, x1, top, 0.25, 3.4)
+            bodies.append(("rect", x0 + w * 0.5 - 0.35, top - 9.0, x0 + w * 0.5 + 0.35, top + 0.1))
+        windows += lit_windows(b, x0, w, top + 2.0, HORIZON - 3.0, 1.4, 1.8, (0.8, 1.1), 2.5, 5, 0.38)
+    return bodies, rims, windows
 
 
-def render_stories(size):
-    """The mixed logo as a desktop icon (the 72 dp view in a rounded square), PNG bytes."""
-    return render(size, shapes=stories_scene())
+def palm(base, top, lean, size):
+    """A palm: a tapered curved trunk and a crown of drooping fronds (quadratic strokes)."""
+    (bx, by), (tx, ty) = base, top
+    trunk = [("taper", (bx, by), (bx + lean, (by + ty) / 2), (tx, ty), 2.4 * size, 1.1 * size)]
+    fronds = []
+    for ang, reach, droop in ((-170, 14, 6), (-140, 12, 6), (-108, 9, 3), (-72, 9, 3), (-40, 12, 6), (-10, 14, 6)):
+        a = math.radians(ang)
+        ex, ey = tx + math.cos(a) * reach * size, ty + math.sin(a) * reach * size + droop * size
+        mx, my = tx + math.cos(a) * reach * 0.5 * size, ty + math.sin(a) * reach * 0.5 * size - 1.5 * size
+        fronds.append(("taper", (tx, ty), (mx, my), (ex, ey), 2.6 * size, 0.4 * size))
+    return trunk, fronds
+
+
+def scene():
+    """The shapes, back to front."""
+    S = lambda prims, fill, alpha=1.0, min_size=0: dict(prims=prims, fill=fill, alpha=alpha, min_size=min_size)
+    solid = lambda v: ("solid", rgb(v))
+    sx, sy, sr = SUN
+    glow = rgb(0xFFB347)
+    R = sr + 16
+    bodies, rims, windows = towers()
+    far = hill_points(-2, 110, 68.5, 4.2, 1.3)
+    near = hill_points(-2, 110, 80.0, 6.5, 4.1)
+    trunk1, fronds1 = palm((31.0, 90.0), (34.5, 56.0), -3.5, 0.95)
+    trunk2, fronds2 = palm((85.0, 88.0), (81.5, 64.0), 3.0, 0.72)
+    return [
+        S([("rect", 0, 0, 108, 108)], ("vgrad", 10, HORIZON + 6, [(o, rgb(c)) for o, c in SKY])),
+        S([("circle", x, y, r) for x, y, r in ((30, 26, 0.5), (47, 22, 0.4), (86, 24, 0.45), (74, 31, 0.35))],
+          ("solid", rgb(0xF8E6E0)), 0.6, min_size=64),
+        S([("circle", sx, sy, R)], ("radial", sx, sy, R, [(0, glow, 0.5), (sr / R, glow, 0.45), (0.7, glow, 0.14),
+                                                           (1, glow, 0.0)])),
+        S([("circle", sx, sy, sr)], ("vgrad", sy - sr, sy + sr, [(o, rgb(c)) for o, c in SUN_FILL])),
+        S([ridge(far)], solid(FAR_HILLS), 0.95),
+        S(bodies, ("vgrad", 42, HORIZON, [(0, rgb(TOWERS_TOP)), (1, rgb(TOWERS_BOTTOM))])),
+        S(rims, solid(RIM), 0.85),
+        S(windows, solid(WINDOW), 0.85, min_size=40),
+        S([ridge(near)], solid(RIDGE)),
+        S([("quad",) + tuple(seg) + (0.9,) for seg in
+           [((p[0], p[1] + 0.1), ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + 0.1), (q[0], q[1] + 0.1))
+            for p, q in zip(near, near[1:])]], solid(GROVE), 0.9),
+        S(trunk1 + trunk2, solid(PALM)),
+        S(fronds1 + fronds2, solid(PALM)),
+    ]
 
 
 # ------------------------------------------------------------------------------------------------------- rasteriser
@@ -404,7 +275,7 @@ def paint(fill, x, y):
     """(rgb, alpha) of a fill at (x, y) in the icon's grid."""
     if fill[0] == "solid":
         return fill[1], 1.0
-    if fill[0] == "hblend":  # [stories] two fills, the left one up to x0, the right one from x1, smoothly between
+    if fill[0] == "hblend":  # two fills, the left one up to x0, the right one from x1, smoothly between
         _, x0, x1, left, right = fill
         u = min(1.0, max(0.0, (x - x0) / (x1 - x0)))
         u = u * u * (3 - 2 * u)
@@ -433,17 +304,83 @@ def rounded_square(size):
     return [pts]
 
 
-def render(size, pal=NIGHT, pixels_only=False, shapes=None):
-    """The desktop icon: the launcher's 72 dp view of the scene in a rounded square, as PNG bytes (or raw RGBA).
-    shapes: another scene's (back to front) instead of the bridge's with `pal` ([stories] the mixed logo)."""
+def read_png(path):
+    """(width, height, [r, g, b, a] floats 0..1 per pixel) of an 8-bit, non-interlaced RGB / RGBA / grey PNG."""
+    with open(path, "rb") as f:
+        data = f.read()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        raise SystemExit("ICON_SOURCE is not a PNG: " + path)
+    idat, w = b"", 0
+    for kind, body in pngio.chunks(data):
+        if kind == b"IHDR":
+            w, h, depth, ctype, _, _, interlace = struct.unpack(">IIBBBBB", body)
+            if depth != 8 or interlace or ctype not in (0, 2, 4, 6):
+                raise SystemExit("ICON_SOURCE: 8-bit RGB / RGBA / grey, not interlaced, please: " + path)
+        elif kind == b"IDAT":
+            idat += body
+    bpp = {0: 1, 2: 3, 4: 2, 6: 4}[ctype]
+    raw, stride, prev, out = zlib.decompress(idat), w * bpp, bytearray(w * bpp), []
+    for y in range(h):
+        ft, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        pngio.unfilter_row(ft, line, prev, bpp)
+        for x in range(w):
+            px = line[x * bpp:(x + 1) * bpp]
+            if bpp <= 2:
+                out.append((px[0] / 255, px[0] / 255, px[0] / 255, (px[1] if bpp == 2 else 255) / 255))
+            else:
+                out.append((px[0] / 255, px[1] / 255, px[2] / 255, (px[3] if bpp == 4 else 255) / 255))
+        prev = line
+    return w, h, out
+
+
+_SOURCE = {}
+
+
+def source_pixels(size):
+    """ICON_SOURCE reduced to size x size by area averaging (premultiplied), as R, G, B, A lists."""
+    if "img" not in _SOURCE:
+        _SOURCE["img"] = read_png(os.path.join(HERE, ICON_SOURCE))
+    w, h, px = _SOURCE["img"]
+    n = size * size
+    R, G, B, A = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
+    for y in range(size):
+        y0, y1 = int(y * h / size), max(int(y * h / size) + 1, int((y + 1) * h / size))
+        for x in range(size):
+            x0, x1 = int(x * w / size), max(int(x * w / size) + 1, int((x + 1) * w / size))
+            r = g = b = a = 0.0
+            for sy in range(y0, y1):
+                row = sy * w
+                for sx in range(x0, x1):
+                    p = px[row + sx]
+                    r += p[0] * p[3]
+                    g += p[1] * p[3]
+                    b += p[2] * p[3]
+                    a += p[3]
+            k, cnt = y * size + x, (y1 - y0) * (x1 - x0)
+            R[k], G[k], B[k], A[k] = r / cnt, g / cnt, b / cnt, a / cnt
+    return R, G, B, A
+
+
+def art_scene():
+    """The shapes of --art's file (it takes rgb and hash01 from here)."""
+    sys.modules.setdefault("make_icon", sys.modules[__name__])
+    spec = importlib.util.spec_from_file_location("icon_art", ART)
+    art = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(art)
+    return getattr(art, "app_scene", art.scene)()  # app_scene: the app's icon when it is another one than the desktop's
+
+
+def render(size, pixels_only=False, shapes=None):
+    """The icon: the 72-unit view of the scene in a rounded square, as PNG bytes (or raw RGBA)."""
     view, span = 18.0, 72.0
     sc = size / span
     tf = lambda p: ((p[0] - view) * sc, (p[1] - view) * sc)
     n = size * size
     R, G, B, A = [0.0] * n, [0.0] * n, [0.0] * n, [0.0] * n
     if shapes is None:
-        bg, fg = scene(pal)
-        shapes = bg + fg
+        shapes = [] if ICON_SOURCE else art_scene() if ART else scene()
+    if ICON_SOURCE:
+        R, G, B, A = source_pixels(size)
     for shape in shapes:
         if size < shape["min_size"]:
             continue
@@ -473,130 +410,7 @@ def render(size, pal=NIGHT, pixels_only=False, shapes=None):
         rows.append(bytes(row))
     if pixels_only:
         return b"".join(r[1:] for r in rows)  # RGBA, no filter bytes
-
-    def chunk(kind, data):
-        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
-
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(b"".join(rows), 9)) + chunk(b"IEND", b""))
-
-
-# --------------------------------------------------------------------------------------------- Android vector layers
-def num(v):
-    s = "%.2f" % v
-    s = s.rstrip("0").rstrip(".")
-    return "0" if s == "-0" else s
-
-
-def path_data(prims):
-    out = []
-    for prim in prims:
-        kind = prim[0]
-        if kind == "rect":
-            _, x0, y0, x1, y1 = prim
-            out.append("M%s,%sH%sV%sH%sZ" % (num(x0), num(y0), num(x1), num(y1), num(x0)))
-        elif kind == "circle":
-            _, cx, cy, r = prim
-            out.append("M%s,%sa%s,%s 0,1 1,%s,0a%s,%s 0,1 1,-%s,0Z" % (
-                num(cx - r), num(cy), num(r), num(r), num(2 * r), num(r), num(r), num(2 * r)))
-        elif kind == "poly":
-            pts = prim[1]
-            out.append("M" + "L".join("%s,%s" % (num(x), num(y)) for x, y in pts) + "Z")
-        elif kind == "quad":
-            _, p0, p1, p2, _w = prim
-            out.append("M%s,%sQ%s,%s %s,%s" % tuple(num(v) for v in p0 + p1 + p2))
-    return " ".join(out)
-
-
-def argb(c, a=1.0):
-    return "#%02X%02X%02X%02X" % tuple(int(min(1, max(0, v)) * 255 + 0.5) for v in (a,) + tuple(c))
-
-
-def wrap(text, indent, width=118):
-    """Path data on lines of at most `width` characters."""
-    lines, line = [], ""
-    for tok in text.split(" "):
-        if line and len(indent) + len(line) + 1 + len(tok) > width:
-            lines.append(line)
-            line = tok
-        else:
-            line = (line + " " + tok) if line else tok
-    lines.append(line)
-    return ("\n" + indent).join(lines)
-
-
-def vector_paths(shapes, mono=False):
-    out = []
-    ind = "        "
-    for s in shapes:
-        alpha = s["mono"] if mono else s["alpha"]
-        if alpha is None:
-            continue
-        if s["name"]:
-            out.append("    <!-- %s -->" % s["name"])
-        fills = [p for p in s["prims"] if p[0] != "quad"]
-        strokes = [p for p in s["prims"] if p[0] == "quad"]
-        fill = ("solid", (1.0, 1.0, 1.0)) if mono else s["fill"]
-        if fills:
-            data = wrap(path_data(fills), ind + "    ")
-            if fill[0] == "solid":
-                out.append('    <path android:fillColor="%s"\n%sandroid:pathData="%s" />' % (
-                    argb(fill[1], alpha), ind, data))
-            else:
-                if fill[0] == "vgrad":
-                    _, y0, y1, stops = fill
-                    grad = ('android:type="linear"\n%s        android:startX="54" android:startY="%s"\n'
-                            '%s        android:endX="54" android:endY="%s"' % (ind, num(y0), ind, num(y1)))
-                    items = [(o, c, alpha) for o, c in stops]
-                else:
-                    _, cx, cy, r, stops = fill
-                    grad = ('android:type="radial"\n%s        android:centerX="%s" android:centerY="%s"\n'
-                            '%s        android:gradientRadius="%s"' % (ind, num(cx), num(cy), ind, num(r)))
-                    items = [(o, c, a * alpha) for o, c, a in stops]
-                body = "\n".join('%s        <item android:offset="%s" android:color="%s" />' % (ind, num(o), argb(c, a))
-                                 for o, c, a in items)
-                out.append('    <path android:pathData="%s">\n%s<aapt:attr name="android:fillColor">\n'
-                           '%s    <gradient\n%s        %s>\n%s\n%s    </gradient>\n%s</aapt:attr>\n    </path>' % (
-                               data, ind, ind, ind, grad, body, ind, ind))
-        for q in strokes:
-            out.append('    <path android:strokeColor="%s" android:strokeWidth="%s"\n%sandroid:pathData="%s" />' % (
-                argb(fill[1], alpha), num(q[4]), ind, path_data([q])))
-    return "\n".join(out)
-
-
-VECTOR_HEAD = """<?xml version="1.0" encoding="utf-8"?>
-<!-- [android] %s
-     Generated by launcher/make_icon.py (the scene's single source; edit it there and rerun) - do not edit. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-"""
-
-
-def write_android(folder):
-    bg, fg = scene(NIGHT)
-    files = {
-        "ic_launcher_background.xml": ("The app icon's background (our own drawing, no game or console art): Liberty "
-                                       "City's night sky,\n     crimson at the horizon, over navy water and a low far "
-                                       "shore.", vector_paths(bg)),
-        "ic_launcher_foreground.xml": ("The app icon's foreground (our own drawing, no game or console art): a "
-                                       "suspension bridge's\n     tower and cable against a big amber moon and a lit "
-                                       "skyline, the moon broken on the water. The moon, the\n     cable's sag and "
-                                       "the reflection keep inside the adaptive icon's 66 dp safe circle; the near "
-                                       "tower,\n     the deck and the skyline's ends run past it on purpose, cut by "
-                                       "the mask like a photo's edge.", vector_paths(fg)),
-        "ic_launcher_monochrome.xml": ("The app icon for themed icons (Android 13+ tints it): the bridge in full, "
-                                       "the skyline, moon and\n     its reflection fainter so the bridge reads "
-                                       "against them.", vector_paths(fg, mono=True)),
-    }
-    for name, (comment, body) in files.items():
-        path = os.path.join(folder, name)
-        with open(path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(VECTOR_HEAD % comment + body + "\n</vector>\n")
-        print("wrote " + os.path.normpath(path))
+    return pngio.encode(size, size, b"".join(rows), colour=6)
 
 
 # ----------------------------------------------------------------------------------------------------------- writers
@@ -624,13 +438,25 @@ def write_header(path):
 def write_icns(path):
     """Apple's icon container: 'icns', its length, then (type, length, PNG) entries."""
     entries = b""
-    for kind, size in ((b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128), (b"ic08", 256)):
+    for kind, size in ((b"icp4", 16), (b"icp5", 32), (b"icp6", 64), (b"ic07", 128), (b"ic08", 256),
+                        (b"ic09", 512), (b"ic10", 1024)):
         data = render(size)
         entries += kind + struct.pack(">I", 8 + len(data)) + data
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
         f.write(b"icns" + struct.pack(">I", 8 + len(entries)) + entries)
     os.replace(tmp, path)
+
+
+def write_android(res):
+    """The Android launcher icon at each screen density (mdpi 48 px ... xxxhdpi 192 px)."""
+    for density, size in (("mdpi", 48), ("hdpi", 72), ("xhdpi", 96), ("xxhdpi", 144), ("xxxhdpi", 192)):
+        folder = os.path.join(res, "mipmap-" + density)
+        os.makedirs(folder, exist_ok=True)
+        tmp = os.path.join(folder, "ic_launcher.png.tmp")
+        with open(tmp, "wb") as f:
+            f.write(render(size))
+        os.replace(tmp, os.path.join(folder, "ic_launcher.png"))
 
 
 def write_ico(path, images):
@@ -646,35 +472,27 @@ def write_ico(path, images):
 
 
 def main():
-    if "--stories" in sys.argv:  # [stories] the mixed logo, to look at (the app icon is not changed)
-        folder = sys.argv[sys.argv.index("--stories") + 1]
-        os.makedirs(folder, exist_ok=True)
-        for s in (16, 18, 24, 32, 48, 64, 72, 128, 256, 512):
-            with open(os.path.join(folder, "stories_%d.png" % s), "wb") as f:
-                f.write(render_stories(s))
-        print("wrote " + os.path.join(folder, "stories_<size>.png"))
-        return
     if "--icns" in sys.argv:
         write_icns(sys.argv[sys.argv.index("--icns") + 1])
         return
     if "--header" in sys.argv:
         write_header(sys.argv[sys.argv.index("--header") + 1])
         return
-    for name, pal, ico, png in (("launcher", NIGHT, os.path.join(HERE, "launcher.ico"), os.path.join(HERE, "launcher.png")),
-                                ("lcs", DAY, os.path.join(ROOT, "src", "lcs.ico"), None)):
-        images = [render(s, pal) for s in SIZES]
-        if "--png" in sys.argv:
-            folder = sys.argv[sys.argv.index("--png") + 1]
-            os.makedirs(folder, exist_ok=True)
-            for s, data in zip(SIZES, images):
-                with open(os.path.join(folder, "%s_%d.png" % (name, s)), "wb") as f:
-                    f.write(data)
-        write_ico(ico, images)
-        if png:
-            with open(png, "wb") as f:
-                f.write(images[-1])
-            print("wrote " + os.path.normpath(png))
-    write_android(os.path.join(ROOT, "android", "app", "src", "main", "res", "drawable"))
+    if "--android" in sys.argv:
+        write_android(sys.argv[sys.argv.index("--android") + 1])
+        return
+    images = [render(s) for s in SIZES]
+    if "--png" in sys.argv:
+        folder = sys.argv[sys.argv.index("--png") + 1]
+        os.makedirs(folder, exist_ok=True)
+        for s, data in zip(SIZES, images):
+            with open(os.path.join(folder, "launcher_%d.png" % s), "wb") as f:
+                f.write(data)
+    out = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else HERE
+    write_ico(os.path.join(out, "launcher.ico"), images)
+    with open(os.path.join(out, "launcher.png"), "wb") as f:
+        f.write(images[-1])
+    print("wrote " + os.path.normpath(os.path.join(out, "launcher.png")))
 
 
 if __name__ == "__main__":

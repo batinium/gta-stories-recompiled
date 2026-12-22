@@ -21,6 +21,8 @@ namespace ps2x::iop::detail
     void IopRpcBridge::reset()
     {
         m_servers.clear();
+        m_queueThreads.clear();
+        m_handlerThread = -1;
         m_nextDmaId = 1u;
         m_sifInitialized = false;
     }
@@ -148,8 +150,6 @@ namespace ps2x::iop::detail
         case 10:
         case 11:
         case 14: // InitRpc
-        case 15:
-        case 16:
             setV0(0);
             return true;
         case 12: // sceSifSendCmd
@@ -230,10 +230,31 @@ namespace ps2x::iop::detail
             setV0(server.serverData);
             return true;
         }
+        case 15: // sceSifBindRpc: to a server on the EE
+        {
+            // [sa] Modules ask again until the client's server field (+0x24) is set, so it has to say what is there.
+            const uint32_t client = cpu.gpr[4];
+            const uint32_t server = m_host.eeRpcServer(cpu.gpr[5]);
+            if (client != 0u)
+                m_memory.write32(client + 0x24u, server);
+            setV0(0);
+            return true;
+        }
+        case 16: // sceSifCallRpc: to a server on the EE
+        {
+            // [sa] Finished at once; the EE's handler does not run. No game here needs it to yet (docs/PS2RECOMP_PATCHES.md).
+            static bool said = false;
+            if (!said)
+                m_host.log(LogLevel::Warning, "[IOP] a module calls an RPC server on the EE: its handler is not run");
+            said = true;
+            setV0(0);
+            return true;
+        }
         case 18:
             setV0(0);
             return true;
         case 19: // SetRpcQueue
+            m_queueThreads[cpu.gpr[4]] = static_cast<int>(cpu.gpr[5]);
             setV0(cpu.gpr[4]);
             return true;
         case 20:
@@ -292,6 +313,15 @@ namespace ps2x::iop::detail
             }
         }
 
+        struct HandlerThread // [sa] for handlerPriority(); a handler can end up in here again
+        {
+            int &slot;
+            int before;
+            ~HandlerThread() { slot = before; }
+        } handlerThread{m_handlerThread, m_handlerThread};
+        const auto queueThread = m_queueThreads.find(server.queue);
+        m_handlerThread = queueThread != m_queueThreads.end() ? queueThread->second : -1;
+
         uint32_t returnPointer = executor.executeGuestFunction(server.function,
                                                                request.function,
                                                                server.buffer,
@@ -318,6 +348,12 @@ namespace ps2x::iop::detail
         result.signalNowaitCompletion = true;
         result.signalCompletion = true;
         return result;
+    }
+
+    uint32_t IopRpcBridge::handlerPriority() const
+    {
+        const auto thread = m_kernel.threads().find(m_handlerThread);
+        return thread != m_kernel.threads().end() ? thread->second.priority : UINT32_MAX;
     }
 
     void IopRpcBridge::onSifTransfer(const SifTransfer &transfer)

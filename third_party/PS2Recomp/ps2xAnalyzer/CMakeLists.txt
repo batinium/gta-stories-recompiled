@@ -23,6 +23,13 @@ set(PS2ANALYZER_LIB_SOURCES
     src/toml_generator.cpp
 )
 
+# [sa] The Sony SDK symbol table (a 12 MB header made from Sony's libraries) is not part of this repository.
+# ON: compile your own copy of sce_symbol_database_data.h from PS2X_SCE_SYMBOLS_DIR. OFF: a stub; the analyzer
+# still runs, and can read a database from disk (third argument), see docs/ANALYZER_SYMBOLS.md.
+option(PS2X_WITH_SCE_SYMBOLS "Compile the SCE symbol database from PS2X_SCE_SYMBOLS_DIR into the analyzer" OFF)
+set(PS2X_SCE_SYMBOLS_DIR "${PS2X_ROOT_DIR}/../../internal/local-data" CACHE PATH
+    "Folder with sce_symbol_database_data.h (used when PS2X_WITH_SCE_SYMBOLS is ON)")
+
 add_library(ps2_analyzer_lib STATIC ${PS2ANALYZER_LIB_SOURCES})
 
 target_include_directories(ps2_analyzer_lib PUBLIC
@@ -30,6 +37,15 @@ target_include_directories(ps2_analyzer_lib PUBLIC
     ${PS2X_ROOT_DIR}/ps2xRecomp/include
     ${PS2X_ROOT_DIR}/ps2xRuntime/include
 )
+
+if(PS2X_WITH_SCE_SYMBOLS)
+    if(NOT EXISTS "${PS2X_SCE_SYMBOLS_DIR}/sce_symbol_database_data.h")
+        message(FATAL_ERROR "PS2X_WITH_SCE_SYMBOLS=ON but ${PS2X_SCE_SYMBOLS_DIR}/sce_symbol_database_data.h is missing; "
+                            "generate it from your own SDK (docs/ANALYZER_SYMBOLS.md) or set PS2X_WITH_SCE_SYMBOLS=OFF")
+    endif()
+    target_include_directories(ps2_analyzer_lib PRIVATE "${PS2X_SCE_SYMBOLS_DIR}")
+    target_compile_definitions(ps2_analyzer_lib PRIVATE PS2X_WITH_SCE_SYMBOLS=1)
+endif()
 
 target_link_libraries(ps2_analyzer_lib PUBLIC
     ps2_recomp_lib

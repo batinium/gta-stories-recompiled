@@ -280,6 +280,16 @@ public:
     void requestStop();
     void postEvent(EeEvent event);
     [[nodiscard]] bool checkpointDue(uint32_t cycles = kGeneratedCheckpointCycles) noexcept;
+    // [sa] EE executor thread: while deferred (depth > 0) checkpointDue answers false (cycles still counted, a due deadline
+    // still marked pending), so a short guest call made by a host hook runs to its end instead of unwinding to the
+    // scheduler mid-body; the first checkpoint after the last resume takes what came due. Only around short calls that
+    // never wait (no semaphore / VSync wait inside): a stop request still unwinds.
+    void deferCheckpoints() noexcept { ++m_deferCheckpoints; }
+    void resumeCheckpoints() noexcept
+    {
+        if (m_deferCheckpoints)
+            --m_deferCheckpoints;
+    }
     void accountCycles(uint32_t cycles) noexcept;
     EeFastClock &fastClock() noexcept { return m_clock; } // [gta-recomp] PS2Runtime's inline fast paths
     // [gta-recomp] Guest work charged at 1/2^shift of the estimated cycles (EeFastClock::chargeShift). Frame-rate
@@ -291,6 +301,14 @@ public:
     // independent timing), whose idle time would otherwise not advance emulated time. Never moves the clock past
     // the chain: an EE ahead of it is held at every due VBlank until that VBlank's real-time moment.
     void syncToRealTime(uint64_t maxCycles) noexcept;
+    // [sa] EE executor, from a game's idle thread (a lowest-priority thread that only spins on a branch): one "idle"
+    // step instead of one loop iteration. A spinning idle thread is always ready, so the scheduler never reaches its
+    // own idle wait; each iteration costs a dispatch (host clock read, locks) but is charged only a few EE cycles, so
+    // emulated time - VBlanks, timers and the IOP - crawled at ~1/3 of real time whenever the game waited (loading).
+    // realTime: the clock is brought up to real time and the host thread sleeps until the next deadline or event (at
+    // most maxWaitUs). !realTime: the clock jumps to the next deadline (at most maxWaitUs of EE time per step), so an
+    // emulated IOP gets its time at host speed; due deadlines still wait for their real-time moment.
+    void idleStep(bool realTime, uint32_t maxWaitUs) noexcept;
     [[nodiscard]] bool isExecutingGuest() const noexcept;
 
     // Kernel object API. All calls except postEvent/requestStop execute on the
@@ -343,6 +361,10 @@ public:
     int setIrqHandlerEnabled(bool dmac, int id, bool enabled);
     int setIrqCauseEnabled(bool dmac, uint32_t cause, bool enabled);
     void dispatchIrq(bool dmac, uint32_t cause);
+    // [sa] EE executor: queue only the handler at `handler` registered for `cause` (as dispatchIrq would, its own gp and
+    // argument), e.g. a game's VBlank flip handler run outside a VBlank (frame-rate independent pacing). false: no such
+    // enabled handler.
+    bool dispatchIrqHandler(bool dmac, uint32_t cause, uint32_t handler);
     void setVSyncFlag(uint32_t flagAddress, uint32_t tickAddress);
     [[nodiscard]] uint64_t currentVSyncTick() const noexcept;
     uint32_t setGsVSyncCallback(uint32_t callback, uint32_t gp, uint32_t sp);
@@ -435,6 +457,7 @@ private:
     int m_currentThreadId = 0;
     bool m_rescheduleRequested = false;
     bool m_timeSliceExpired = false;
+    uint32_t m_deferCheckpoints = 0; // [sa] deferCheckpoints
     bool m_insideInterrupt = false;
     uint32_t m_pendingEeTimerInterrupts = 0;
     uint64_t m_lastVBlankCycle = 0; // [gta-recomp] the last VBlank start on the chain (syncToRealTime)

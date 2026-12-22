@@ -2,11 +2,16 @@
 // the same SDL3 platform layer, Vulkan RHI, presenter and Dear ImGui overlay the game uses, drawing a moving test
 // picture at the PS2's 640x448. It checks the NDK toolchain, the device's Vulkan driver, texture uploads, the UI
 // shaders, touch / gamepad input and the background -> foreground surface swap (rhi::Device::recreateSurface).
-// Log: adb logcat -s vcs
+// The on-screen touch controls (src/platform/touch) are drawn by the platform layer as in the game. SA_TOUCH_EDIT=1
+// (the launcher's Controls > Edit layout): their layout editor over the test picture; Done leaves.
+// Log: adb logcat -s sa
 #include <SDL3/SDL_main.h>
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include "android/android_log.h"
+#include "android/device_status.h"
 #include "platform/platform.h"
+#include "platform/touch/touch.h"
 #include "render/presenter.h"
 #include "rhi/rhi.h"
 
@@ -16,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 namespace
@@ -74,11 +80,12 @@ namespace
 
 int main(int, char **)
 {
-    vcs_android::redirectStdioToLogcat("vcs");
+    sa_android::redirectStdioToLogcat(SA_SMOKE_TAG);
     std::fprintf(stderr, "[smoke] start\n");
+    sa_android::startBlackScreenWatchdog(); // [android] device_status.h
 
     platform::WindowDesc wd;
-    wd.title = "VCS Recomp (Android smoke test)";
+    wd.title = SA_SMOKE_NAME " (Android graphics test)";
     wd.width = 1280;
     wd.height = 720;
     wd.vulkan = true;
@@ -109,10 +116,18 @@ int main(int, char **)
     // the camera-drag test: the mouse captured for a while (as the game does while playing), its motion summed
     std::chrono::steady_clock::time_point lookTestUntil{};
     float lookX = 0.0f, lookY = 0.0f;
+    const bool editor = sa_env::is1("SA_TOUCH_EDIT");
+    if (editor)
+    {
+        std::fprintf(stderr, "[smoke] touch layout editor\n");
+        touch::setEditing(true);
+    }
     while (!platform::quitRequested())
     {
         platform::pumpEvents();
         if (platform::keyPressed(platform::KEY_ESCAPE)) // Back (platform_sdl3.cpp): leave the test
+            break;
+        if (editor && touch::takeEditDone()) // the editor's Done: back to the launcher
             break;
         if (platform::inBackground())
         {
@@ -147,23 +162,28 @@ int main(int, char **)
 
         present::beginFrame();
         platform::beginFrame();
-        // top centre: clear of the on-screen controls (shoulders in the top corners, sticks and buttons at the sides)
-        ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.14f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.0f));
-        ImGui::Begin("VCS Recomp - Android smoke test");
-        ImGui::Text("GPU: %s", present::device()->adapterName().c_str());
-        ImGui::Text("Window: %dx%d   %.1f fps", w, h, ImGui::GetIO().Framerate);
-        ImGui::Text("Surface generation: %u", platform::surfaceGeneration());
-        ImGui::Text("Gamepad: %s", platform::gamepadConnected() ? platform::gamepadName() : "(none)");
-        drawPadState(lookTestUntil, lookX, lookY);
-        float mx = 0, my = 0;
-        if (platform::mousePosition(mx, my))
-            ImGui::Text("Pointer: %.0f, %.0f", mx, my);
-        static int taps = 0;
-        if (ImGui::Button("Tap me"))
-            ++taps;
-        ImGui::SameLine();
-        ImGui::Text("%d", taps);
-        ImGui::End();
+        if (!editor) // the editor: only the controls and their toolbar over the picture
+        {
+            // top centre: clear of the on-screen controls (shoulders in the top corners, sticks and buttons at the sides)
+            ImGui::SetNextWindowPos(ImVec2(w * 0.5f, h * 0.14f), ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.0f));
+            ImGui::Begin(SA_SMOKE_NAME " - graphics test");
+            ImGui::Text("GPU: %s", present::device()->adapterName().c_str());
+            ImGui::Text("Window: %dx%d   %.1f fps", w, h, ImGui::GetIO().Framerate);
+            ImGui::Text("Surface generation: %u", platform::surfaceGeneration());
+            ImGui::Text("Gamepad: %s", platform::gamepadConnected() ? platform::gamepadName() : "(none)");
+            drawPadState(lookTestUntil, lookX, lookY);
+            float mx = 0, my = 0;
+            if (platform::mousePosition(mx, my))
+                ImGui::Text("Pointer: %.0f, %.0f", mx, my);
+            static int taps = 0;
+            if (ImGui::Button("Tap me"))
+                ++taps;
+            ImGui::SameLine();
+            ImGui::Text("%d", taps);
+            if (ImGui::Button("Edit the touch layout"))
+                touch::setEditing(true);
+            ImGui::End();
+        }
         platform::endUiFrame();
 
         platform::windowSize(w, h);

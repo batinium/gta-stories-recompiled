@@ -35,7 +35,7 @@ int main(int argc, char *argv[])
     }
     else
     {
-        std::cout << "SCE symbol DB: embedded\n\n";
+        std::cout << "SCE symbol DB: built in when compiled in (PS2X_WITH_SCE_SYMBOLS, docs/ANALYZER_SYMBOLS.md), else none\n\n";
     }
 
     try

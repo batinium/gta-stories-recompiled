@@ -38,6 +38,7 @@ add_library(ps2_test_lib STATIC
     src/ps2_recompiler_tests.cpp
     src/ps2_runtime_expansion_tests.cpp
     src/ps2_float_semantics_tests.cpp
+    src/ps2_chain_async_tests.cpp
 )
 
 target_include_directories(ps2_test_lib PRIVATE
@@ -45,6 +46,7 @@ target_include_directories(ps2_test_lib PRIVATE
     ${PS2X_ROOT_DIR}/ps2xRecomp/include
     ${PS2X_ROOT_DIR}/ps2xAnalyzer/include
     ${PS2X_ROOT_DIR}/ps2xRuntime/include
+    ${PS2X_ROOT_DIR}/ps2xRuntime/host_include
     ${PS2X_ROOT_DIR}/ps2xRuntime/src/lib
 )
 

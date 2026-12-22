@@ -61,6 +61,9 @@ namespace ps2recomp
                 }
             }
             config.outputWorkerThreads = static_cast<uint32_t>(clampedOutputWorkers);
+            // [sa] register_functions.cpp in parts (0: by size, 1: one file, N: N parts)
+            config.registerSplit = static_cast<uint32_t>(std::clamp<int64_t>(
+                toml::find_or<int64_t>(general, "register_split", config.registerSplit), 0, 256));
             config.patchSyscalls = toml::find_or<bool>(general, "patch_syscalls", config.patchSyscalls);
             config.patchCop0 = toml::find_or<bool>(general, "patch_cop0", config.patchCop0);
             config.patchCache = toml::find_or<bool>(general, "patch_cache", config.patchCache);
@@ -292,6 +295,7 @@ namespace ps2recomp
         general["single_file_output"] = config.singleFileOutput;
         general["low_memory_mode"] = config.lowMemoryMode;
         general["output_worker_threads"] = static_cast<int64_t>(config.outputWorkerThreads);
+        general["register_split"] = static_cast<int64_t>(config.registerSplit);
         general["patch_syscalls"] = config.patchSyscalls;
         general["patch_cop0"] = config.patchCop0;
         general["patch_cache"] = config.patchCache;

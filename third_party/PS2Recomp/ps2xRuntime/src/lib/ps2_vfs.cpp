@@ -344,8 +344,16 @@ bool PS2Vfs::resolveHostPath(std::string_view path, const PS2VfsMounts &mounts, 
         return false;
     if (parsed.device == ps2x::iop::Ps2PathDevice::NativeHost)
     {
+        // [gta-recomp] a mod's script can write any path text into the game's memory: a path of this computer counts only inside a mount
         result = std::filesystem::path(parsed.path).lexically_normal();
-        return !result.empty();
+        for (const std::filesystem::path &root : {mounts.hostRoot, mounts.cdRoot, mounts.memoryCard0Root})
+        {
+            const std::filesystem::path relative = root.empty() ? root : result.lexically_relative(root.lexically_normal());
+            if (!relative.empty() && *relative.begin() != "..")
+                return true;
+        }
+        result.clear();
+        return false;
     }
 
     std::filesystem::path base;

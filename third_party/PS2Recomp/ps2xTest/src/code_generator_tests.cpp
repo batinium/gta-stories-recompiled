@@ -774,6 +774,45 @@ void register_code_generator_tests()
                  "the second handler address must dispatch to its owner wrapper");
     });
 
+    tc.Run("[sa] registration splits into parts that register the same slots", [](TestCase &t) {
+        std::vector<Function> functions;
+        std::unordered_map<uint32_t, std::string> names;
+        for (uint32_t i = 0; i < 40; ++i)
+        {
+            Function f;
+            f.name = "f" + std::to_string(i);
+            f.start = 0x100000u + i * 0x10u;
+            f.end = f.start + 0x10u;
+            f.isRecompiled = true;
+            f.isStub = false;
+            functions.push_back(f);
+            names[f.start] = f.name;
+        }
+        CodeGenerator gen({}, {});
+        gen.setRenamedFunctions(names);
+        const std::string whole = gen.generateFunctionRegistration(functions, {});
+        const FunctionRegistrationFiles one = gen.generateFunctionRegistrationFiles(functions, {}, 1u);
+        const FunctionRegistrationFiles autoSplit = gen.generateFunctionRegistrationFiles(functions, {}, 0u);
+        const FunctionRegistrationFiles split = gen.generateFunctionRegistrationFiles(functions, {}, 4u);
+
+        t.IsTrue(one.main == whole && one.parts.empty(), "one file is the upstream output");
+        t.IsTrue(autoSplit.main == whole && autoSplit.parts.empty(), "a small table is not split by size");
+        t.IsTrue(split.parts.size() == 4u, "four parts asked, four parts written");
+        size_t lines = 0;
+        for (const std::string &part : split.parts)
+        {
+            size_t at = 0;
+            while ((at = part.find("u, f", at)) != std::string::npos)
+            {
+                ++lines;
+                ++at;
+            }
+        }
+        t.IsTrue(lines == 40u, "the parts hold every entry exactly once");
+        t.IsTrue(split.main.find("ps2RegisterFunctionsPart03();") != std::string::npos, "the main file calls every part");
+        t.IsTrue(split.main.find("g_ps2RecompiledFunctionTable[0]") == std::string::npos, "the main file holds no entry");
+    });
+
     tc.Run("external mid-function entry can register to the owner wrapper", [](TestCase &t) {
         Function caller;
         caller.name = "caller";
@@ -2011,28 +2050,34 @@ void register_code_generator_tests()
 
             Instruction inst{};
             inst.rd = 7;
+            inst.rt = 1;
             inst.vectorInfo.fsf = 2;
+            inst.vectorInfo.vectorField = 0x8; // .x
 
             std::string vrnext = gen.translateVU_VRNEXT(inst);
             printGeneratedCode("VU random helpers emit line comments on separate lines - VRNEXT", vrnext);
-            t.IsTrue(vrnext.find("// Simple LFSR-based random number generation (PS2-like behavior)\n"
-                                 "    uint32_t feedback") != std::string::npos,
+            t.IsTrue(vrnext.find("// LFSR step: bit 4 xor bit 22 in at bit 0, 23 bits kept, exponent of 1.0\n"
+                                 "    r = ") != std::string::npos,
                      "VRNEXT should place the generated line comment on its own line");
+            // [gta-recomp] VRNEXT writes the new R into ft's dest fields (vrnext.x $vf1, $R: lane x of vf1)
+            t.IsTrue(vrnext.find("_mm_set_epi32(0, 0, 0, -1); ctx->vu0_vf[1] = _mm_blendv_ps(ctx->vu0_vf[1], ctx->vu0_r") != std::string::npos,
+                     "VRNEXT should write R into ft.x");
+
+            std::string vrget = gen.translateVU_VRGET(inst);
+            t.IsTrue(vrget.find("ctx->vu0_vf[1] = _mm_blendv_ps(ctx->vu0_vf[1], ctx->vu0_r") != std::string::npos,
+                     "VRGET should write R into ft");
 
             std::string vrinit = gen.translateVU_VRINIT(inst);
             printGeneratedCode("VU random helpers emit line comments on separate lines - VRINIT", vrinit);
-            t.IsTrue(vrinit.find("// PS2 uses a specific LFSR initialization pattern\n"
-                                 "    if (seed == 0) seed = 1;") != std::string::npos,
+            t.IsTrue(vrinit.find("// R = the 23 low bits of fs.fsf, exponent of 1.0\n"
+                                 "    ctx->vu0_r = ") != std::string::npos,
                      "VRINIT should place the generated line comment on its own line");
 
             std::string vrxor = gen.translateVU_VRXOR(inst);
             printGeneratedCode("VU random helpers emit line comments on separate lines - VRXOR", vrxor);
-            t.IsTrue(vrxor.find("// XOR the current random value with the data from the VU vector register\n"
-                                "    __m128i xored") != std::string::npos,
-                     "VRXOR should keep the XOR comment on its own line");
-            t.IsTrue(vrxor.find("// Apply a simple mixing function similar to PS2's LFSR\n"
-                                "    __m128i mixed") != std::string::npos,
-                     "VRXOR should keep the LFSR comment on its own line");
+            t.IsTrue(vrxor.find("// R ^= the 23 low bits of fs.fsf, exponent of 1.0\n"
+                                "    ctx->vu0_r = ") != std::string::npos,
+                     "VRXOR should keep the comment on its own line");
         });
 
         tc.Run("resolveStubTarget allows leading underscore alias", [](TestCase &t) {

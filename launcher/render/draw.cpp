@@ -1,6 +1,11 @@
 #include "draw.h"
 
+#include "font.h"
+
+#include <algorithm>
 #include <cstring>
+#include <unordered_map>
+#include <vector>
 
 namespace render
 {
@@ -230,5 +235,62 @@ namespace render
         std::memcpy(i->uv, uv, sizeof(i->uv));
         i->color0 = faded(color);
         i->params[1] = std::max(blur, 0.0f);
+    }
+
+    namespace
+    {
+        struct Placed
+        {
+            int x = 0, y = 0, w = 0, h = 0; // the red plane's texels; green and blue follow h + 1 rows apart each
+        };
+        std::unordered_map<uint64_t, Placed> g_placed; // pictures in the atlas since its last reset
+        uint32_t g_placedReset = ~0u;
+    }
+
+    bool image(Rect r, uint64_t id, int w, int h, const uint8_t *rgb, float alpha, Corners radius)
+    {
+        if (r.w <= 0 || r.h <= 0 || w <= 0 || h <= 0 || !rgb || alpha <= 0)
+            return true;
+        if (g_placedReset != atlas.resets) // the atlas was cleared: everything placed in it is gone
+        {
+            g_placed.clear();
+            g_placedReset = atlas.resets;
+        }
+        auto it = g_placed.find(id);
+        if (it == g_placed.end())
+        {
+            // the three planes one under the other, an empty row between them
+            const int stride = h + 1, rows = 3 * h + 2;
+            std::vector<uint8_t> block(size_t(w) * size_t(rows), 0);
+            for (int c = 0; c < 3; ++c)
+                for (int y = 0; y < h; ++y)
+                {
+                    uint8_t *dst = &block[size_t(c * stride + y) * size_t(w)];
+                    const uint8_t *src = rgb + size_t(y) * size_t(w) * 3 + size_t(c);
+                    for (int x = 0; x < w; ++x)
+                        dst[x] = src[size_t(x) * 3];
+                }
+            Placed p;
+            if (!atlasPut(w, rows, block.data(), p.x, p.y))
+                return false;
+            p.w = w;
+            p.h = h;
+            it = g_placed.emplace(id, p).first;
+        }
+        Instance *i = add(kImage, r, 1);
+        if (!i)
+            return true;
+        const Placed &p = it->second;
+        i->uv[0] = float(p.x);
+        i->uv[1] = float(p.y);
+        i->uv[2] = float(p.x + p.w);
+        i->uv[3] = float(p.y + p.h);
+        i->radii[0] = radius.tl;
+        i->radii[1] = radius.tr;
+        i->radii[2] = radius.br;
+        i->radii[3] = radius.bl;
+        i->color0 = faded(core::rgb(0xFFFFFF, uint32_t(std::clamp(alpha, 0.0f, 1.0f) * 255.0f + 0.5f)));
+        i->params[2] = float(p.h + 1);
+        return true;
     }
 }

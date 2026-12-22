@@ -1,6 +1,6 @@
 // The launcher's window: a title bar, then one of three modes - Setup (a guided sequence until everything is ready),
-// Home (Play) and Task (a build or another long tool running) - with Saves, Settings and Help as sheets over them,
-// dialogs and toasts on top. docs/LAUNCHER.md, "The player's flow".
+// Home (Play) and Task (a build or another long tool running) - with Mods, Saves, Settings and Logs as sheets over
+// them, dialogs and toasts on top. docs/LAUNCHER.md, "The player's flow".
 #pragma once
 
 #include "core/math.h"
@@ -14,9 +14,9 @@ namespace launcher
 
 namespace screens
 {
-    // what --screenshot shows: "" (what's next), setup:folder|disc|tools|game, home, task, sheet:saves|settings|help|
-    // folder|mods|game[:display|world|audio|controls|game], dialog:restore|quit|cancel, gallery; demo:
-    // running|count|error|done|playing|update
+    // what --screenshot shows: "" (what's next), setup:folder|disc|tools|game, home, task, sheet:saves|settings|logs|
+    // folder|game[:display|graphics|audio|controls|game], mods[:cleo|conflicts|inbox|log|selected], dialog:restore|quit|
+    // cancel, gallery; demo: running|count|link|firstlink|error|done|playing|stale|gameerror|mods (fake mods and boot logs)
     struct Options
     {
         std::string screen, demo;
@@ -25,13 +25,14 @@ namespace screens
     };
 
     void init(launcher::App &app, const Options &options);
+    // pixels per logical unit for this window and the player's interface size; sets theme::factor
+    float interfaceScale(const launcher::App &app);
     void frame(launcher::App &app);           // the whole window, every frame
     void show(launcher::App &app, const std::string &screen); // as --screen (and --then)
+    bool gameSettingsLoading();               // the game is still being asked for its settings (a screenshot waits)
     void requestQuit(launcher::App &app);     // the close button, Alt+F4: asks first while a task runs
     bool closing();                           // leave the frame loop
     void runPending();                        // file dialogs asked for during the frame: between frames only
     core::Color clearColor();
-    void storiesBuild(launcher::App &app, bool thenPlay); // [storiesbuild] the GTA Stories tab's "Build and play" (--action storiesplay)
-    bool mobileOpen(); // [android] the Mobile sheet is showing (--fake-task waits for the page to come back)
-    bool gameSettingsLoading(); // the Game settings sheet is still asking the game (a screenshot waits for it)
+    std::string state();                      // where the window is, in one line (--state): sheet, mode, the page's step, the last task's result
 }

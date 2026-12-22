@@ -1,5 +1,8 @@
 #include "json.h"
 
+#include "core/text.h"
+
+#include <cstdio>
 #include <cstdlib>
 
 namespace launcher
@@ -9,29 +12,6 @@ namespace launcher
         const Json kNull;
         const std::map<std::string, Json> kNoMembers;
 
-        void appendUtf8(std::string &out, unsigned cp)
-        {
-            if (cp < 0x80)
-                out += static_cast<char>(cp);
-            else if (cp < 0x800)
-            {
-                out += static_cast<char>(0xC0 | (cp >> 6));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
-            else if (cp < 0x10000)
-            {
-                out += static_cast<char>(0xE0 | (cp >> 12));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
-            else
-            {
-                out += static_cast<char>(0xF0 | (cp >> 18));
-                out += static_cast<char>(0x80 | ((cp >> 12) & 0x3F));
-                out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
-                out += static_cast<char>(0x80 | (cp & 0x3F));
-            }
-        }
     }
 
     class JsonParser
@@ -127,7 +107,7 @@ namespace launcher
                             return false;
                         cp = 0x10000 + ((cp - 0xD800) << 10) + (low - 0xDC00);
                     }
-                    appendUtf8(out, cp);
+                    core::appendUtf8(out, cp);
                     break;
                 }
                 default: return false;
@@ -246,5 +226,41 @@ namespace launcher
     const std::map<std::string, Json> &Json::members() const
     {
         return m_object ? *m_object : kNoMembers;
+    }
+
+    std::string jsonQuote(const std::string &s)
+    {
+        std::string o = "\"";
+        for (const unsigned char c : s)
+        {
+            if (c == '"' || c == '\\')
+            {
+                o += '\\';
+                o += char(c);
+            }
+            else if (c == '\n')
+                o += "\\n";
+            else if (c == '\r')
+                o += "\\r";
+            else if (c == '\t')
+                o += "\\t";
+            else if (c < 0x20)
+            {
+                char b[8];
+                std::snprintf(b, sizeof(b), "\\u%04x", c);
+                o += b;
+            }
+            else
+                o += char(c);
+        }
+        return o + "\"";
+    }
+
+    std::string jsonList(const std::vector<std::string> &items)
+    {
+        std::string o = "[";
+        for (size_t i = 0; i < items.size(); ++i)
+            o += (i ? ", " : "") + jsonQuote(items[i]);
+        return o + "]";
     }
 }

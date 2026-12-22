@@ -4,6 +4,7 @@
 // pages written and protects them again in one call (Linux 6.7+; docs/LINUX.md). Unprivileged processes get
 // userfaultfd with UFFD_USER_MODE_ONLY, enough here. Where any of it is missing: not watched, as before.
 #include "runtime/ps2_write_watch.h"
+#include "runtime/ps2_write_watch_ranges.h" // [sa]
 
 #include <algorithm>
 #include <chrono>
@@ -31,19 +32,37 @@
 #endif
 #endif
 
+#if !defined(_WIN32) && !defined(__linux__)
+#include <sys/mman.h> // [sa] lazily committed guest RAM (see allocate)
+#endif
+#if !defined(_WIN32)
+#define PS2X_LAZY_RAM_MMAP 1 // linux: <sys/mman.h> comes with the write-watch includes above
+#endif
+
 namespace ps2writewatch
 {
     namespace
     {
+#if defined(PS2X_LAZY_RAM_MMAP)
+        // [sa] guest RAM block from mmap (anonymous, zero, committed page by page when the game touches it): the block is 256 MB of
+        // address space (PS2X_EE_RAM_MB) but only what the game uses counts as memory. new[] + memset touched every page.
+        // PS2X_RAM_LAZY=0: the old new[] + memset.
+        uint8_t *g_lazyRam = nullptr;
+        size_t g_lazyBytes = 0;
+#endif
         uint8_t *g_base = nullptr; // the watched allocation (nullptr: not watched)
         size_t g_bytes = 0;
+        size_t g_usable = 0; // [sa] bytes of the block the game may touch (Windows: what could be committed); 0 = all / not allocated
         std::vector<uint32_t> g_generation;
         std::vector<void *> g_written; // GetWriteWatch's output, kept
+
+        Ranges g_ranges; // [sa] the blocks that hold a chain's textures (beginKick / touch)
 
         void publishGenerations() // [gta-recomp] the header's inline generation() / unchangedSince() read these
         {
             g_generations = g_generation.empty() ? nullptr : g_generation.data();
             g_generationPages = static_cast<uint32_t>(g_generation.size());
+            g_ranges.configure(g_generationPages); // [sa]
         }
 #if defined(PS2X_LINUX_WRITE_WATCH)
         int g_uffd = -1, g_pagemap = -1;
@@ -101,13 +120,13 @@ namespace ps2writewatch
         }
 
         // the pages written since the last scan, protected again; their generations bumped. -1: the scan failed
-        long scanLinux()
+        long scanLinux(size_t offset, size_t bytes)
         {
             pm_scan_arg arg{};
             arg.size = sizeof(arg);
             arg.flags = PM_SCAN_WP_MATCHING | PM_SCAN_CHECK_WPASYNC;
-            arg.start = reinterpret_cast<uint64_t>(g_base);
-            arg.end = arg.start + g_bytes;
+            arg.start = reinterpret_cast<uint64_t>(g_base) + offset;
+            arg.end = arg.start + bytes;
             arg.vec = reinterpret_cast<uint64_t>(g_regions.data());
             arg.vec_len = g_regions.size();
             arg.category_mask = PAGE_IS_WRITTEN;
@@ -181,15 +200,34 @@ namespace ps2writewatch
 #if defined(_WIN32)
         if (wanted() && !g_base)
         {
-            void *p = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_COMMIT | MEM_WRITE_WATCH, PAGE_READWRITE);
+            // [sa] reserve the whole block (address space), then commit it: all of it, else the lower half (a 256 MB block on a
+            // machine whose commit limit has no room for it keeps 128 MB; usableBytes() tells the game, which then gives its heap
+            // only that - SA_RAM_MB falls back in game/sa_limits.cpp). Windows commit charge counts at once, unlike mmap. No half
+            // below 64 MB: a game with less RAM (32 MB, PS2X_EE_RAM_MB) gets the whole block or none.
+            void *p = VirtualAlloc(nullptr, bytes, MEM_RESERVE | MEM_WRITE_WATCH, PAGE_READWRITE);
+            size_t committed = 0;
+            if (p)
+            {
+                for (size_t want = bytes; want >= bytes / 2 && want >= std::min(bytes, size_t(64) << 20) && !committed; want = want / 2)
+                    if (VirtualAlloc(p, want, MEM_COMMIT, PAGE_READWRITE))
+                        committed = want;
+                if (!committed)
+                {
+                    VirtualFree(p, 0, MEM_RELEASE);
+                    p = nullptr;
+                }
+            }
             if (p)
             {
                 g_base = static_cast<uint8_t *>(p);
-                g_bytes = bytes;
-                g_generation.assign((bytes + kPageSize - 1u) >> kPageShift, 1u);
+                g_bytes = committed;
+                g_usable = committed;
+                if (committed < bytes)
+                    std::fprintf(stderr, "[write-watch] only %zu of %zu MB of guest RAM could be committed\n", committed >> 20, bytes >> 20);
+                g_generation.assign((committed + kPageSize - 1u) >> kPageShift, 1u);
                 publishGenerations();
                 g_written.resize(g_generation.size());
-                ResetWriteWatch(p, bytes); // committed memory is zero: nothing written yet
+                ResetWriteWatch(p, committed); // committed memory is zero: nothing written yet
                 return g_base;
             }
             std::fprintf(stderr, "[write-watch] VirtualAlloc with MEM_WRITE_WATCH failed (%lu): not watched\n", GetLastError());
@@ -210,6 +248,18 @@ namespace ps2writewatch
             std::fprintf(stderr, "[write-watch] %s failed: not watched\n", why.c_str());
         }
 #endif
+#if defined(PS2X_LAZY_RAM_MMAP)
+        if (const char *e = std::getenv("PS2X_RAM_LAZY"); !g_lazyRam && !(e && e[0] == '0'))
+        {
+            void *p = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+            if (p != MAP_FAILED)
+            {
+                g_lazyRam = static_cast<uint8_t *>(p);
+                g_lazyBytes = bytes;
+                return g_lazyRam; // anonymous memory: zero
+            }
+        }
+#endif
         uint8_t *ram = new uint8_t[bytes];
         std::memset(ram, 0, bytes);
         return ram;
@@ -219,6 +269,15 @@ namespace ps2writewatch
     {
         if (!ram)
             return;
+#if defined(PS2X_LAZY_RAM_MMAP)
+        if (ram == g_lazyRam)
+        {
+            munmap(g_lazyRam, g_lazyBytes);
+            g_lazyRam = nullptr;
+            g_lazyBytes = 0;
+            return;
+        }
+#endif
 #if defined(_WIN32)
         if (ram == g_base)
         {
@@ -245,50 +304,103 @@ namespace ps2writewatch
         delete[] ram;
     }
 
+    size_t usableBytes() { return g_usable; }
+
     bool enabled() { return g_base != nullptr; }
+
+    namespace
+    {
+        // the pages written in [offset, offset + bytes) since they were last asked for get a new generation; how many
+        uint32_t scanRange(size_t offset, size_t bytes)
+        {
+            if (!g_base || offset >= g_bytes)
+                return 0u;
+            bytes = std::min(bytes, g_bytes - offset);
+#if defined(_WIN32)
+            ULONG_PTR count = static_cast<ULONG_PTR>(g_written.size());
+            DWORD granularity = 0;
+            if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, g_base + offset, bytes, g_written.data(), &count, &granularity) != 0)
+            {
+                // [sa] not known which pages were written: all of them count as written (was: none, silently)
+                for (size_t page = offset >> kPageShift; page < (offset + bytes) >> kPageShift && page < g_generation.size(); ++page)
+                    ++g_generation[page];
+                static int reported = 0;
+                if (reported++ < 4)
+                    std::fprintf(stderr, "[write-watch] GetWriteWatch failed (%lu) at +0x%zx, 0x%zx bytes\n", GetLastError(), offset, bytes);
+                return 0u;
+            }
+            for (ULONG_PTR i = 0; i < count; ++i)
+            {
+                const size_t page = static_cast<size_t>(static_cast<uint8_t *>(g_written[i]) - g_base) >> kPageShift;
+                if (page < g_generation.size())
+                    ++g_generation[page];
+            }
+            return static_cast<uint32_t>(count);
+#elif defined(PS2X_LINUX_WRITE_WATCH)
+            const long count = scanLinux(offset, bytes);
+            if (count < 0)
+            {
+                // a failed scan could miss writes: every page counts as written from here on (nothing is skipped wrongly)
+                std::fprintf(stderr, "[write-watch] PAGEMAP_SCAN failed (%s): watching stops\n", std::strerror(errno));
+                for (uint32_t &g : g_generation)
+                    ++g;
+                // [gta-recomp] and the header's inline view off: unchangedSince() false from here on, as before it was
+                // inline (it tested g_base)
+                g_generations = nullptr;
+                g_generationPages = 0;
+                closeLinux();
+                g_base = nullptr; // enabled() false; the memory stays (release() frees it as plain memory below)
+                return 0u;
+            }
+            return static_cast<uint32_t>(count);
+#else
+            return 0u;
+#endif
+        }
+
+        // [sa] only the blocks with a chain's textures asked about (138,482 chains compared on Windows, none differed).
+        // PS2X_WRITE_WATCH_RANGES=0: all of guest RAM at every kick, as before; =1: never all of it.
+        bool g_everything = false; // watchEverything()
+        bool rangesWanted()
+        {
+            static const int asked = [] {
+                const char *e = std::getenv("PS2X_WRITE_WATCH_RANGES");
+                return !e || !*e ? -1 : e[0] != '0' ? 1 : 0;
+            }();
+            return asked < 0 ? !g_everything : asked == 1;
+        }
+    }
 
     uint32_t fold()
     {
-#if defined(_WIN32)
         if (!g_base)
             return 0u;
         const auto start = ps2x::hostNow();
-        ULONG_PTR count = static_cast<ULONG_PTR>(g_written.size());
-        DWORD granularity = 0;
-        if (GetWriteWatch(WRITE_WATCH_FLAG_RESET, g_base, g_bytes, g_written.data(), &count, &granularity) != 0)
-            return 0u;
-        for (ULONG_PTR i = 0; i < count; ++i)
-        {
-            const size_t page = static_cast<size_t>(static_cast<uint8_t *>(g_written[i]) - g_base) >> kPageShift;
-            if (page < g_generation.size())
-                ++g_generation[page];
-        }
+        const uint32_t count = scanRange(0u, g_bytes);
         noteFold(count, start);
-        return static_cast<uint32_t>(count);
-#elif defined(PS2X_LINUX_WRITE_WATCH)
+        return count;
+    }
+
+    void watchEverything() { g_everything = true; }
+
+    void beginKick() // [sa]
+    {
         if (!g_base)
-            return 0u;
-        const auto start = ps2x::hostNow();
-        const long count = scanLinux();
-        if (count < 0)
-        {
-            // a failed scan could miss writes: every page counts as written from here on (nothing is skipped wrongly)
-            std::fprintf(stderr, "[write-watch] PAGEMAP_SCAN failed (%s): watching stops\n", std::strerror(errno));
-            for (uint32_t &g : g_generation)
-                ++g;
-            // [gta-recomp] and the header's inline view off: unchangedSince() false from here on, as before it was
-            // inline (it tested g_base)
-            g_generations = nullptr;
-            g_generationPages = 0;
-            closeLinux();
-            g_base = nullptr; // enabled() false; the memory stays (release() frees it as plain memory below)
-            return 0u;
-        }
-        noteFold(static_cast<uint64_t>(count), start);
-        return static_cast<uint32_t>(count);
-#else
-        return 0u;
-#endif
+            return;
+        if (rangesWanted())
+            g_ranges.beginKick();
+        else
+            fold();
+    }
+
+    void touch(uint32_t firstPage, uint32_t pages) // [sa]
+    {
+        if (!g_base || !rangesWanted())
+            return;
+        g_ranges.touch(firstPage, pages, g_generation, [](uint32_t from, uint32_t count) {
+            const auto start = ps2x::hostNow();
+            noteFold(scanRange(size_t(from) << kPageShift, size_t(count) << kPageShift), start);
+        });
     }
 
     const uint32_t *g_generations = nullptr; // [gta-recomp] the header's inline view of g_generation (publishGenerations)

@@ -1,111 +1,71 @@
-// [android] The game's entry point in libmain.so: SDL's Java activity (VCSActivity) calls SDL_main with the arguments
-// it chose (argv[1] = the player's disc as /proc/self/fd/N). main.cpp's main is compiled as vcs_game_main on Android
-// (CMakeLists.txt), so the desktop entry point stays as it is.
+// [android] The game's entry point in libmain.so, the same for every game; what a game adds is in android_game.h. SDL's Java activity (SAActivity) calls SDL_main with the arguments it
+// chose (argv[1] = the player's disc as /proc/self/fd/N). The game's main.cpp has its main under another name on Android
+// (CMakeLists.txt, games/<game>/android.cmake), so the desktop entry point stays as it is.
 //
-// The split build (the default APK, PS2X_SPLIT_RUNTIME): the generated code is the player's game library, loaded here
-// first (game_library.cpp). VCSActivity names it in VCS_GAME_LIBRARY (files/game/libvcs_game.so, imported by the
-// launcher). A refused library leaves its reason in files/game_library_error.txt for the launcher, and in a message box.
+// The APK's libmain.so has no code from the disc: the recompiled game is the game pack (pack_abi.h), opened here before
+// the game starts (SA_ANDROID_SPLIT). The old personal build (tools/android.py build --personal) links the recompiled
+// code into libmain.so instead; such an APK is for the player's own phone only.
 #include <SDL3/SDL_main.h>
-#include <SDL3/SDL_messagebox.h>
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
+#include "util/kv.h" // sa_util::forEachEnvTxtLine
 
+#include "android/android_game.h"
 #include "android/android_log.h"
-#include "android/diagnostics.h"
-#if defined(PS2X_SPLIT_RUNTIME) && PS2X_SPLIT_RUNTIME
-#include "android/game_library.h"
-#include "android/stories_host.h" // [stories] both cities: two games' own libraries instead of a code pack
-#endif
+#include "android/device_status.h"
+#include "android/pack_loader.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
-int vcs_game_main(int argc, char *argv[]);
-
 namespace
 {
-#if defined(PS2X_SPLIT_RUNTIME) && PS2X_SPLIT_RUNTIME
-    std::string appDir()
-    {
-        const char *app = std::getenv("VCS_APP_DIR");
-        return app && *app ? app : ".";
-    }
-
-    bool loadGame()
-    {
-        const std::string errorFile = appDir() + "/game_library_error.txt";
-        const char *env = std::getenv("VCS_GAME_LIBRARY");
-        const std::string path = env && *env ? env : appDir() + "/game/libvcs_game.so";
-        std::string error;
-        if (vcs_android::loadGameLibrary(path.c_str(), error))
-        {
-            std::remove(errorFile.c_str());
-            return true;
-        }
-        std::fprintf(stderr, "[game-library] refused: %s\n", error.c_str());
-        if (std::FILE *f = std::fopen(errorFile.c_str(), "w"))
-        {
-            std::fputs(error.c_str(), f);
-            std::fclose(f);
-        }
-        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Game library", error.c_str(), nullptr);
-        return false;
-    }
-#endif
-}
-
-namespace
-{
-    // [android] Switches for A/B runs on the phone (the desktop takes them from the environment): files/env.txt, one
-    // NAME=value a line (# comments), set before the game starts. Written by `python tools/android.py env NAME=value ...`
-    // (adb, run-as: a debug build); a name already in the environment (VCSActivity's) is left as it is. Logged.
+    // Switches for A/B runs on the phone (the desktop takes them from the environment): files/env.txt, one NAME=value a
+    // line (# comments), set before the game starts. A name already in the environment (SAActivity's) is kept. Logged.
     void loadEnvFile()
     {
-        const char *app = std::getenv("VCS_APP_DIR");
-        const std::string path = std::string(app && *app ? app : ".") + "/env.txt";
-        std::FILE *f = std::fopen(path.c_str(), "r");
-        if (!f)
-            return;
-        char line[512];
-        while (std::fgets(line, sizeof(line), f))
-        {
-            std::string s(line);
-            while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' '))
-                s.pop_back();
-            const size_t eq = s.find('=');
-            if (s.empty() || s[0] == '#' || eq == std::string::npos || eq == 0)
-                continue;
-            const std::string name = s.substr(0, eq), value = s.substr(eq + 1);
-            if (std::getenv(name.c_str()))
+        const char *app = sa_env::nonEmpty("SA_APP_DIR");
+        const std::string path = std::string(app ? app : ".") + "/env.txt";
+        sa_util::forEachEnvTxtLine(path, [](const std::string &, const std::string &name, const std::string &value) {
+            if (sa_env::isSet(name.c_str()))
             {
                 std::fprintf(stderr, "[android] env.txt: %s already set, kept\n", name.c_str());
-                continue;
+                return;
             }
             setenv(name.c_str(), value.c_str(), 1);
-            std::fprintf(stderr, "[android] env.txt: %s=%s\n", name.c_str(), value.c_str());
-        }
-        std::fclose(f);
+            std::fprintf(stderr, "[android] env.txt: %s\n", sa_env::forReport((name + "=" + value).c_str()).c_str()); // without another player's address
+        });
     }
 }
 
 int main(int argc, char *argv[]) // SDL_main.h renames this SDL_main, the symbol the activity looks up
 {
-    vcs_android::redirectStdioToLogcat("vcs");
+    static const sa_android::Game &game = host::androidApp();
+    sa_android::setAppTexts(game.texts);
+    sa_android::redirectStdioToLogcat("sa");
+    sa_android::setLineHook([](const char *line, size_t n) {
+        if (game.logLine)
+            game.logLine(line, n);
+        sa_android::noteErrorLine(line, n);   // the reason, should the game give up (device_status.h)
+    });
     std::fprintf(stderr, "[android] game start, %d argument(s)%s%s\n", argc - 1, argc > 1 ? ": " : "", argc > 1 ? argv[1] : "");
     loadEnvFile();
-    vcs_android::startDiagnostics(); // [diag] heartbeat + stall watchdog in game.log (VCS_WATCHDOG=0: no watchdog)
-#if defined(PS2X_SPLIT_RUNTIME) && PS2X_SPLIT_RUNTIME
-    if (vcs_android::storiesRequested()) // [stories] docs/ANDROID.md "Both cities on Android"
+    if (game.prepare)
+        game.prepare();
+    // no frame shown for a long time: a message with what is known instead of a black screen (device_status.h)
+    sa_android::startBlackScreenWatchdog();
+#if defined(SA_ANDROID_SPLIT)
     {
-        const int code = vcs_android::storiesMain(argc, argv);
-        std::fprintf(stderr, "[android] both cities exit %d\n", code);
-        return code;
+        std::string error;
+        if (!sa_android::loadGamePack(sa_android::gamePackPath(game.pack), game.pack, error) || (game.attach && !game.attach(error)))
+        {
+            sa_android::startFailed("The game pack could not be loaded", error); // the launcher shows it
+            return 2;
+        }
     }
-    if (!loadGame())
-        return 1;
-#else
-    std::fprintf(stderr, "[android] personal build: the game is inside this APK\n");
 #endif
-    const int code = vcs_game_main(argc, argv);
+    const int code = game.main(argc, argv);
     std::fprintf(stderr, "[android] game exit %d\n", code);
+    sa_android::gameEnded(code);
     return code;
 }

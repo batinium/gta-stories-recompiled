@@ -1,6 +1,9 @@
 // The launcher's OS pieces on macOS (docs/LAUNCHER.md "macOS"): Finder through NSWorkspace, the user's folders, an
 // IOKit power assertion while a build runs, Terminal through AppleScript. Objective-C++ with ARC.
 #include "system.h"
+#include "core/game.h"
+#include "system_posix.h" // attachParentConsole / lastErrorText / redirectOutput / freeBytes / processCpuSeconds / processId /
+                           // closeInheritedFdsOnExec
 
 #import <AppKit/AppKit.h>
 #import <Foundation/Foundation.h>
@@ -34,8 +37,6 @@ namespace launcher
 
         NSURL *fileUrl(const fs::path &p) { return [NSURL fileURLWithPath:[NSString stringWithUTF8String:pathText(p).c_str()]]; }
     }
-
-    std::string lastErrorText(unsigned long code) { return std::strerror(int(code)); }
 
     fs::path exePath()
     {
@@ -79,13 +80,32 @@ namespace launcher
         }
     }
 
+    std::string systemLanguage()
+    {
+        @autoreleasepool
+        {
+            NSString *first = [[NSLocale preferredLanguages] firstObject];
+            return first ? std::string([first UTF8String]) : std::string("en");
+        }
+    }
+
     bool copyText(const std::string &utf8)
     {
         @autoreleasepool
         {
-            NSPasteboard *board = [NSPasteboard generalPasteboard];
-            [board clearContents];
-            return [board setString:[NSString stringWithUTF8String:utf8.c_str()] forType:NSPasteboardTypeString];
+            NSPasteboard *pb = [NSPasteboard generalPasteboard];
+            [pb clearContents];
+            return [pb setString:[NSString stringWithUTF8String:utf8.c_str()] forType:NSPasteboardTypeString];
+        }
+    }
+
+    // dup-ok: one definition per platform of the declaration in model/system.h
+    std::string pasteText()
+    {
+        @autoreleasepool
+        {
+            NSString *s = [[NSPasteboard generalPasteboard] stringForType:NSPasteboardTypeString];
+            return s ? std::string([s UTF8String]) : std::string();
         }
     }
 
@@ -125,7 +145,7 @@ namespace launcher
     {
         if (on && g_awake == kIOPMNullAssertionID)
             IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep, kIOPMAssertionLevelOn,
-                                        CFSTR("Building GTA: Vice City Stories"), &g_awake);
+                                        (__bridge CFStringRef)[NSString stringWithFormat:@"%s: building the game", core::kGame.name], &g_awake);
         else if (!on && g_awake != kIOPMNullAssertionID)
         {
             IOPMAssertionRelease(g_awake);
@@ -151,51 +171,6 @@ namespace launcher
             NSAppleScript *as = [[NSAppleScript alloc] initWithSource:source];
             [as executeAndReturnError:nil];
         }
-    }
-
-    bool attachParentConsole() { return ::isatty(1) != 0; }
-
-    bool redirectOutput(const fs::path &file)
-    {
-        const int fd = ::open(pathText(file).c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd < 0)
-            return false;
-        std::fflush(stdout);
-        std::fflush(stderr);
-        ::dup2(fd, 1);
-        ::dup2(fd, 2);
-        ::close(fd);
-        setvbuf(stdout, nullptr, _IONBF, 0);
-        setvbuf(stderr, nullptr, _IONBF, 0);
-        return true;
-    }
-
-    uint64_t freeBytes(const fs::path &dir)
-    {
-        struct statvfs s{};
-        if (::statvfs(pathText(dir).c_str(), &s) != 0)
-            return 0;
-        return uint64_t(s.f_bavail) * s.f_frsize;
-    }
-
-    double processCpuSeconds()
-    {
-        rusage u{};
-        ::getrusage(RUSAGE_SELF, &u);
-        auto seconds = [](const timeval &t) { return double(t.tv_sec) + double(t.tv_usec) / 1e6; };
-        return seconds(u.ru_utime) + seconds(u.ru_stime);
-    }
-
-    unsigned long processId() { return static_cast<unsigned long>(::getpid()); }
-
-    void closeInheritedFdsOnExec()
-    {
-        // no close_range on macOS: each fd up to the limit is marked (not closed: the exec-error pipe must still work)
-        rlimit lim{};
-        const long top = ::getrlimit(RLIMIT_NOFILE, &lim) == 0 && lim.rlim_cur != RLIM_INFINITY ? long(lim.rlim_cur) : 4096;
-        for (int fd = 3; fd < top && fd < 65536; ++fd)
-            if (const int flags = ::fcntl(fd, F_GETFD); flags >= 0 && !(flags & FD_CLOEXEC))
-                ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
     }
 
     void waitForProcessExit(unsigned long pid, double seconds)

@@ -1,0 +1,17 @@
+# Texts from before the tone check (tools/i18n.py check, README.md "Tone"). Take a line out when its text is fixed; none may be added.
+A .zip, .7z, .rar or folder with mods, or a PC game folder
+A program used an instruction this phone's processor doesn't have
+A program used an instruction this processor doesn't have
+ANDROID BUILD TOOLS (ONLY TO BUILD THE PHONE APP)
+Android NDK 28.2.13676358, CMake 3.31.5 and platform tools
+Anyone who wants to update while GitHub is blocked
+Choose a save, a .psu file, a zip or a memory card image
+Choose the save folder (or the memory card folder)
+Copy the disc to the device over the cable (advanced)
+Drop .zip, .7z, .rar files, folders or mod files here
+Exported to {0} (names and profiles, no mod files)
+Mods (*.zip, *.7z, *.rar, *.dff, *.txd, *.ide, *.dat, *.cfg, *.ifp, *.col, *.lua)
+NVIDIA Streamline SDK 2.14.16 (DLSS, optional, Windows)
+Player, vehicles, teleport, mods and more (also Insert; can be turned off in F2)
+Update the selected profile with current settings
+{0} free on that drive  (a build needs about {1})

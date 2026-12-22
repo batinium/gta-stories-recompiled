@@ -1,5 +1,8 @@
 // See settings.h.
 #include "settings/settings.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
+#include "settings/profiles.h"
+#include "util/str.h" // sa_util::trimEnds
 
 #include <algorithm>
 #include <atomic>
@@ -8,6 +11,7 @@
 #include <fstream>
 #include <map>
 #include <mutex>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -21,9 +25,15 @@ namespace settings
         std::mutex g_mutex; // g_values (read from other threads)
         std::filesystem::path g_ini;
         bool g_keepFile = false; // keepFile()
+        std::function<void()> g_saver; // setSaver()
         std::unordered_set<std::string> g_overridden; // by their environment variable, at load()
-        std::unordered_map<std::string, std::string> g_loaded; // every key = value of vcs.ini at load()
+        std::unordered_map<std::string, std::string> g_loaded; // every key = value of sa.ini at load()
         std::map<std::string, std::string> g_state;            // setState() values, written by save()
+        int g_legacyFrom = -1; // the defaults.version of the sa.ini this run started from (-1: a new install, or already current)
+        std::set<std::string> g_dropped; // keys dropped as an old default (Spec::staleDefault)
+        bool g_backedUp = false;         // sa.ini.bak written this run
+        std::unordered_map<std::string, std::function<int()>> g_derived; // Spec::derived; filled by add() only
+        bool g_marked = false; // load() has decided the first-install defaults once this run: a reload never redoes it
 
         bool valid(const Spec &s, int v)
         {
@@ -39,19 +49,14 @@ namespace settings
             return false;
         }
 
-        std::string trim(std::string s)
-        {
-            while (!s.empty() && (s.back() == '\r' || s.back() == ' ' || s.back() == '\t'))
-                s.pop_back();
-            size_t i = 0;
-            while (i < s.size() && (s[i] == ' ' || s[i] == '\t'))
-                ++i;
-            return s.substr(i);
-        }
+        // an sa.ini line or part of one: '\r', ' ', '\t' off its end, ' ', '\t' off its start (util/str.h trimEnds)
+        std::string trimIni(const std::string &s) { return sa_util::trimEnds(s, "\r \t", " \t"); }
 
-        // Rewrites vcs.ini: our keys updated in place, missing ones appended, every other line kept as it was.
+        // Rewrites sa.ini: our keys updated in place, missing ones appended, every other line kept as it was.
         void save()
         {
+            if (g_saver)
+                return g_saver();
             if (g_ini.empty() || g_keepFile)
                 return;
             std::vector<std::string> lines;
@@ -61,19 +66,39 @@ namespace settings
                 while (std::getline(in, line))
                     lines.push_back(line);
             }
+            if (!g_dropped.empty() && !g_backedUp)
+            {
+                // [sa] the file as the player had it, before the migration rewrites it
+                std::error_code ec;
+                std::filesystem::path bak = g_ini;
+                bak += ".bak";
+                std::filesystem::copy_file(g_ini, bak, std::filesystem::copy_options::overwrite_existing, ec);
+                g_backedUp = !ec;
+                if (ec)
+                    std::fprintf(stderr, "[settings] could not back up %s (%s)\n", g_ini.string().c_str(), ec.message().c_str());
+            }
             std::unordered_map<std::string, bool> written;
             std::lock_guard<std::mutex> lock(g_mutex);
             for (std::string &line : lines)
             {
-                const std::string t = trim(line);
+                const std::string t = trimIni(line);
                 const size_t eq = t.find('=');
                 if (t.empty() || t[0] == '#' || t[0] == ';' || eq == std::string::npos)
                     continue;
-                const std::string key = trim(t.substr(0, eq));
+                const std::string key = trimIni(t.substr(0, eq));
                 if (g_overridden.count(key))
                     continue; // the environment's value is for this run only
                 if (auto it = g_values.find(key); it != g_values.end() && g_index.count(key))
                 {
+                    if (g_specs[g_index[key]].transient)
+                        continue;
+                    // a dropped old default that still is the default: the line goes (the file holds differing values only)
+                    if (g_dropped.count(key) && it->second == g_specs[g_index[key]].defaultValue)
+                    {
+                        line = "\x01"; // marker: not written below
+                        written[key] = true;
+                        continue;
+                    }
                     line = key + "=" + std::to_string(it->second);
                     written[key] = true;
                 }
@@ -86,7 +111,7 @@ namespace settings
             for (const Spec &s : g_specs)
             {
                 const int v = g_values[s.key];
-                if (!written[s.key] && !g_overridden.count(s.key) && v != s.defaultValue)
+                if (!s.transient && !written[s.key] && !g_overridden.count(s.key) && v != s.defaultValue)
                     lines.push_back(s.key + "=" + std::to_string(v));
             }
             for (const auto &[key, text] : g_state)
@@ -97,7 +122,8 @@ namespace settings
             {
                 std::ofstream out(tmp, std::ios::trunc);
                 for (const std::string &line : lines)
-                    out << line << "\n";
+                    if (line != "\x01")
+                        out << line << "\n";
                 if (!out)
                     return;
             }
@@ -115,52 +141,37 @@ namespace settings
             std::lock_guard<std::mutex> lock(g_mutex);
             g_values[spec.key] = spec.defaultValue;
         }
+        if (spec.derived)
+            g_derived[spec.key] = spec.derived;
         g_specs.push_back(std::move(spec));
     }
 
-    namespace
-    {
-        std::vector<std::string> g_lockedForRun; // [android] lockedForRun (main thread, as add / lockForRun)
-    }
-
-    void lockForRun(const std::string &key, const std::string &note) // [lcs]
-    {
-        auto it = g_index.find(key);
-        if (it == g_index.end())
-            return;
-        Spec &s = g_specs[it->second];
-        s.locked = [] { return true; };
-        s.lockedValue = s.defaultValue;
-        s.lockedNote = note;
-        g_lockedForRun.push_back(key);
-    }
-
-    void setDefaultForRun(const std::string &key, int value) // [lcs]
-    {
-        auto it = g_index.find(key);
-        if (it == g_index.end() || !valid(g_specs[it->second], value))
-            return;
-        g_specs[it->second].defaultValue = value;
-        std::lock_guard<std::mutex> lock(g_mutex);
-        g_values[key] = value;
-    }
-    void setRangeForRun(const std::string &key, int min, int max) // [lcs]
-    {
-        auto it = g_index.find(key);
-        if (it == g_index.end() || g_specs[it->second].type != Type::Integer || min > max)
-            return;
-        g_specs[it->second].min = min;
-        g_specs[it->second].max = max;
-    }
-    std::vector<std::string> lockedForRun() { return g_lockedForRun; } // [android]
-    void noteForRun(const std::string &key, const std::string &note) // [lcs]
-    {
-        auto it = g_index.find(key);
-        if (it != g_index.end())
-            g_specs[it->second].help += " " + note;
-    }
-
     const std::vector<Spec> &all() { return g_specs; }
+
+    const Spec *byKey(const std::string &key)
+    {
+        for (const Spec &s : g_specs)
+            if (s.key == key)
+                return &s;
+        return nullptr;
+    }
+
+    bool changeSpec(const std::string &key, const std::function<void(Spec &)> &edit)
+    {
+        const auto it = g_index.find(key);
+        if (it == g_index.end())
+            return false;
+        Spec &s = g_specs[it->second];
+        const int before = s.defaultValue;
+        edit(s);
+        s.key = key;
+        if (s.defaultValue != before)
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_values[key] = s.defaultValue;
+        }
+        return true;
+    }
 
     std::vector<std::string> pages()
     {
@@ -171,8 +182,33 @@ namespace settings
         return out;
     }
 
+    // [sa] page notes (setPageNote); main thread
+    namespace
+    {
+        std::vector<std::pair<std::string, std::function<std::string()>>> g_pageNotes;
+    }
+    void setPageNote(const std::string &page, std::function<std::string()> note)
+    {
+        for (auto &n : g_pageNotes)
+            if (n.first == page)
+            {
+                n.second = std::move(note);
+                return;
+            }
+        g_pageNotes.emplace_back(page, std::move(note));
+    }
+    std::string pageNote(const std::string &page)
+    {
+        for (const auto &n : g_pageNotes)
+            if (n.first == page && n.second)
+                return n.second();
+        return {};
+    }
+
     int value(const std::string &key)
     {
+        if (const auto d = g_derived.find(key); d != g_derived.end())
+            return d->second(); // before the lock: it reads other settings
         std::lock_guard<std::mutex> lock(g_mutex);
         auto it = g_values.find(key);
         return it != g_values.end() ? it->second : 0;
@@ -194,6 +230,12 @@ namespace settings
         const Spec &s = g_specs[it->second];
         if (!valid(s, v))
             return false;
+        if (s.derived) // nothing of its own to keep: onChange sets the settings it stands for
+        {
+            if (s.onChange && s.derived() != v)
+                s.onChange(v);
+            return true;
+        }
         {
             std::lock_guard<std::mutex> lock(g_mutex);
             if (g_values[key] == v)
@@ -209,22 +251,42 @@ namespace settings
     void load(const std::filesystem::path &ini)
     {
         g_ini = ini;
-        std::unordered_map<std::string, std::string> found; // vcs.ini key -> value text
+        std::unordered_map<std::string, std::string> found; // sa.ini key -> value text
         {
             std::ifstream in(ini);
             std::string line;
             while (std::getline(in, line))
             {
-                const std::string t = trim(line);
+                const std::string t = trimIni(line);
                 const size_t eq = t.find('=');
                 if (t.empty() || t[0] == '#' || t[0] == ';' || eq == std::string::npos)
                     continue;
-                found[trim(t.substr(0, eq))] = trim(t.substr(eq + 1));
+                found[trimIni(t.substr(0, eq))] = trimIni(t.substr(eq + 1));
+            }
+        }
+        // [sa] Old defaults saved as explicit lines (Spec::staleDefault) go before anything reads the file's values: the file's
+        // version is decided below from the same text, so read it here too. A new default only reaches a player whose file does not
+        // pin the old one; a value the player really chose (any other number) stays.
+        {
+            const auto m = found.find("defaults.version");
+            const int v = m == found.end() ? 0 : std::atoi(m->second.c_str());
+            for (const Spec &s : g_specs)
+            {
+                if (s.transient || s.staleDefault < 0 || v >= s.staleIn || s.staleDefault == s.defaultValue)
+                    continue;
+                if (auto it = found.find(s.key); it != found.end() && std::atoi(it->second.c_str()) == s.staleDefault)
+                {
+                    std::fprintf(stderr, "[settings] defaults.version %d -> %d: dropped %s=%s (an old default, now %d); the old file is kept as sa.ini.bak\n",
+                                 v, profiles::kDefaultsVersion, s.key.c_str(), it->second.c_str(), s.defaultValue);
+                    found.erase(it);
+                    g_dropped.insert(s.key);
+                }
             }
         }
         auto take = [](const Spec &s, const std::string &text, const char *from) {
-            const int v = std::atoi(text.c_str());
-            if (!valid(s, v))
+            const std::optional<int> parsed = s.parse ? s.parse(text) : std::optional<int>(std::atoi(text.c_str())); // [sa] Spec::parse
+            const int v = parsed.value_or(0);
+            if (!parsed || !valid(s, v))
             {
                 std::fprintf(stderr, "[settings] %s: ignoring %s=%s\n", from, s.key.c_str(), text.c_str());
                 return;
@@ -235,22 +297,88 @@ namespace settings
         const std::string iniName = ini.string();
         for (const Spec &s : g_specs)
         {
+            if (s.transient)
+                continue;
             if (auto it = found.find(s.key); it != found.end())
                 take(s, it->second, iniName.c_str());
             else if (auto old = found.find(s.alias); !s.alias.empty() && old != found.end())
                 take(s, old->second, iniName.c_str());
-            if (const char *e = s.env.empty() ? nullptr : std::getenv(s.env.c_str()); e && *e)
+            if (const char *e = s.env.empty() ? nullptr : sa_env::nonEmpty(s.env.c_str()))
             {
                 take(s, e, s.env.c_str());
                 g_overridden.insert(s.key);
             }
         }
+        // [sa] Spec::yieldsDefault: a new binding does not take a key the player already gave to something else
+        for (const Spec &s : g_specs)
+        {
+            if (!s.yieldsDefault || found.count(s.key) != 0 || g_overridden.count(s.key) != 0)
+                continue;
+            for (const Spec &o : g_specs)
+                if (&o != &s && o.type == Type::Key && std::find(s.sharesWith.begin(), s.sharesWith.end(), o.key) == s.sharesWith.end() &&
+                    value(o.key) == s.defaultValue)
+                {
+                    std::lock_guard<std::mutex> lock(g_mutex);
+                    g_values[s.key] = 0;
+                    break;
+                }
+        }
+        // [sa] First-install defaults: a setting whose default changed keeps its old value for a player who already has
+        // an sa.ini without the "defaults.version" mark (the file only holds values that differ from the default, so a
+        // missing key meant the old default). A new install gets the new defaults and the mark.
+        constexpr const char *kMark = "defaults.version";
+        constexpr int kVersion = profiles::kDefaultsVersion; // 4
+        // The decision is kept in memory (g_legacyFrom): a reload() before the first save has written the mark (a profile load,
+        // or a run that never saves) must neither lose the legacy values nor hand them back over a value changed in the menu
+        // (a change saves, which writes the mark and the values, so a later reload reads them from the file).
+        const auto mark = found.find(kMark);
+        const int fileVersion = mark == found.end() ? 0 : std::atoi(mark->second.c_str());
+        if (!g_marked)
+        {
+            // An sa.ini that exists but holds no lines at all counts as a new install: there is no reliable sign of an
+            // older install (a new build also creates the profiles, backups and touch layout before its first save).
+            // The phone's launcher writes the disc ("iso=") into sa.ini before the first run: that line is not such a sign.
+            bool onlyDisc = true;
+            for (const auto &kv : found)
+                if (kv.first != kMark && kv.first != "iso")
+                {
+                    onlyDisc = false;
+                    break;
+                }
+            g_legacyFrom = profiles::legacyFromMark(mark != found.end(), fileVersion, onlyDisc);
+        }
+        if (g_legacyFrom >= 0 && fileVersion < kVersion)
+        {
+            for (const Spec &s : g_specs)
+                if (!s.transient && profiles::keepsLegacyDefault(s.legacyDefault, s.changedIn, g_legacyFrom) && found.find(s.key) == found.end() &&
+                    g_dropped.count(s.key) == 0 && g_overridden.count(s.key) == 0 && valid(s, s.legacyDefault))
+                {
+                    std::lock_guard<std::mutex> lock(g_mutex);
+                    g_values[s.key] = s.legacyDefault;
+                }
+        }
+        if (fileVersion < kVersion)
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_state[kMark] = std::to_string(kVersion);
+        }
+        g_marked = true;
         std::lock_guard<std::mutex> lock(g_mutex);
         g_startValues = g_values;
         g_loaded = std::move(found);
     }
 
+    std::filesystem::path iniPath() { return g_ini; }
     void keepFile() { g_keepFile = true; }
+    // dup-ok: the settings saver hook; the launcher one is for pack status
+    void setSaver(std::function<void()> save) { g_saver = std::move(save); }
+    bool hadOldFile() { return g_legacyFrom >= 0; }
+    std::vector<std::string> droppedKeys() { return {g_dropped.begin(), g_dropped.end()}; }
+    void commitMigration()
+    {
+        if (!g_dropped.empty() && !g_keepFile)
+            save();
+    }
 
     std::string state(const std::string &key)
     {
@@ -271,11 +399,55 @@ namespace settings
         save();
     }
 
+    void seedState(const std::string &key, const std::string &text)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_loaded[key] = text;
+    }
+
     void applyAll()
     {
         for (const Spec &s : g_specs)
-            if (s.onChange && s.type != Type::Action)
+            if (s.onChange && s.type != Type::Action && !s.derived)
                 s.onChange(value(s.key));
+    }
+
+    void reload()
+    {
+        const std::filesystem::path ini = g_ini;
+        if (ini.empty())
+            return;
+        const std::unordered_map<std::string, int> start = g_startValues;
+        std::unordered_map<std::string, int> before;
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            before = g_values;
+            for (const Spec &s : g_specs)
+                if (!s.transient && !g_overridden.count(s.key))
+                    g_values[s.key] = s.defaultValue;
+        }
+        load(ini); // values from the file; g_startValues is the new state, put the run's own back below
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            g_startValues = start;
+        }
+        for (const Spec &s : g_specs)
+            if (s.onChange && s.type != Type::Action && !s.transient && before[s.key] != value(s.key))
+                s.onChange(value(s.key));
+    }
+
+    void setChoices(const std::string &key, std::vector<Choice> choices)
+    {
+        if (auto it = g_index.find(key); it != g_index.end())
+            g_specs[it->second].choices = std::move(choices);
+    }
+
+    void setLabel(const std::string &key, const std::string &label)
+    {
+        const auto it = g_index.find(key);
+        if (it == g_index.end() || g_specs[it->second].label == label)
+            return;
+        g_specs[it->second].label = label;
     }
 
     void refresh()

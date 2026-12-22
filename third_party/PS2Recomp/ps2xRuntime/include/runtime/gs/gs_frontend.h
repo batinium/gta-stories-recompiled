@@ -2,10 +2,12 @@
 #define PS2_GS_FRONTEND_H
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "runtime/gs/gs_backend.h"
@@ -102,9 +104,22 @@ class GSGpuRenderer; // [gta-recomp] runtime/gs/gs_gpu.h
 // [gta-recomp] Which GIF path the packet being handed to GS::processGIFPacket came from
 // (the GIF arbiter and VU1 XGKICK set it). paraLLEl-GS keeps GIF tag state per path.
 void gsSetCurrentGifPath(uint8_t path);
+// [sa] diagnostics for PS2X_HW_FRONT_TEX_LOG: re-arm counter (control command "texlog") and the VU1 data memory as it was at the
+// last MSCAL / MSCNT (filled only while SA_TEXLOG_DIR is set; read with PS2X_GS_THREAD=0 PS2X_RENDER_THREAD=0)
+extern std::atomic<int> g_saTexLogRearm;
+struct SaVu1Snapshot
+{
+    uint8_t snap[16384];
+    const uint8_t *data = nullptr;
+    uint32_t pc = 0, top = 0, itop = 0;
+};
+extern SaVu1Snapshot g_saVu1Snap;
 // [gta-recomp] an interned image upload's pixels (the chain walker's kVifChainImage) to the GS (GS::submitImageShared): takes
 // the reference
 void gsSubmitImageShared(GSImageBytes *image);
+// [sa] SEETHRU2: the ZBUF_1 / ZBUF_2 values the GS holds now, how often ZBUF_2 changed and the draw source of its last change
+// (`gsdraws`, F9 state.txt). One line: "zbuf: ZBUF_1 zbp .. ZBUF_2 zbp .. changes .. last ..."
+std::string gsZbufReport();
 
 class GS
 {
@@ -141,6 +156,28 @@ public:
     // [gta-recomp] Packet-level HLE: write PRIM as the skipped kick's GIFtag would, then hand the draw to the backend.
     // False when the backend cannot draw it (nothing changed then).
     bool submitNative(uint64_t prim, const GSNativeDraw &draw);
+    // [sa] SA_WORLD_MESH_HINT: in order with the draws, GSRasterBackend::ReleaseWorldMeshes
+    void releaseWorldMeshes(const uint64_t *keys, size_t count);
+    // [sa] ALPHA_1 / ZBUF_1 kept and put back IN ORDER with the draws (a host drawer changing the blend between the game's
+    // draws). getContextAlpha / getContextZbuf read the state the GS stage has reached, which on the render worker is some
+    // packets behind what the worker already sent: putting that value back restored an older blend over the game's newer
+    // one (HD vehicle packs: additive foliage, square coronas, white peds, broken shadows until the game set ALPHA again).
+    // keepContext1(): the values the GS holds when it reaches this point (ALPHA_1, ZBUF_1, PRIM; pairs nest).
+    // restoreContext1(): the registers in `what` (kRestore*) written back - the kept ones (exact) or the caller's `seen`
+    // values (as before; PRIM only when exact). Any thread.
+    // kRestoreTex: TEX0_1 / TEX1_1 / CLAMP_1 / MIPTBP1_1 / MIPTBP2_1 (the texture bind; a paletted TEX0 is written with CLD 1 so the
+    // game's CLUT is loaded again: a host drawer's replayed console state packet had loaded its own). Needs `exact`.
+    // [sa] WHEELZ kRestoreTest: TEST_1 as kept (needs `exact`; a host drawer that set its own depth test).
+    static constexpr uint32_t kRestoreAlpha = 1u, kRestoreZbuf = 2u, kRestorePrim = 4u, kRestoreTex = 8u, kRestoreTest = 16u;
+    void keepContext1();
+    void restoreContext1(uint64_t seenAlpha, uint64_t seenZbuf, uint32_t what, bool exact);
+    // restores done, and how many of them found the caller's read value differing from the kept one (stale reads)
+    static void context1Stats(uint64_t &restores, uint64_t &staleAlpha, uint64_t &staleZbuf, uint64_t *texRestores = nullptr, uint64_t *texChanged = nullptr);
+    // [sa] DOORSEE: exact ZBUF_1 restores (kRestoreZbuf) whose kept value - the game's, in GS order - had depth writes off
+    static uint64_t context1KeptNoZWrite();
+    // [sa] WHEELZ: exact TEST_1 restores (kRestoreTest) whose kept value - the game's, in GS order - had no depth test that
+    // hides what lies behind (ZTE 0, or ZTST ALWAYS / NEVER)
+    static uint64_t context1KeptNoZTest();
     // [gta-recomp] the GS stage takes / drops the state lock around a run of its records (gs_frontend.cpp, stageHold)
     void lockStateForStage() { m_stateMutex.lock(); }
     void unlockStateForStage() { m_stateMutex.unlock(); }
@@ -148,6 +185,13 @@ public:
     const uint8_t *lockDisplaySnapshot(uint32_t &outSize);
     void unlockDisplaySnapshot();
     uint32_t getLastDisplayBaseBytes() const;
+    uint64_t getContextAlpha(int index) const { return m_ctx[(index != 0) ? 1 : 0].alpha; } // [sa] ALPHA_1 / _2 as last written
+    uint64_t getContextZbuf(int index) const // [sa] ZBUF_1 / _2 as last written (vehicle light glow: depth writes off)
+    {
+        const GSZbufReg &z = m_ctx[(index != 0) ? 1 : 0].zbuf;
+        return uint64_t(z.zbp) | (uint64_t(z.psm & 0xFu) << 24) | (uint64_t(z.zmask ? 1u : 0u) << 32);
+    }
+    uint64_t getContextTest(int index) const { return m_ctx[(index != 0) ? 1 : 0].test; } // [sa] TEST_1 / _2 as last written
     const GSFrameReg &getContextFrame(int index) const
     {
         return m_ctx[(index != 0) ? 1 : 0].frame;
@@ -216,6 +260,14 @@ private:
     mutable std::mutex m_presentationMutex;
 
     GSContext m_ctx[2];
+    struct Kept1
+    {
+        uint64_t alpha, zbuf, prim;
+        uint64_t tex0, tex1, clamp, mip1, mip2;
+        uint64_t test; // [sa] WHEELZ
+    };
+    std::vector<Kept1> m_kept1; // [sa] keepContext1 (GS stage order)
+    uint32_t m_kept1Overflow = 0; // keeps past 64 deep (not stored; their restores pop nothing)
     GSPrimReg m_prim{};
     GSPrimReg m_primRegister{};
     GSPrimReg m_prmodeRegister{};

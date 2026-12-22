@@ -11,6 +11,7 @@ namespace ps2_syscalls
     void SifCallRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void SifRegisterRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void SifCheckStatRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
+    uint32_t registeredRpcServer(uint32_t sid); // [sa] the t_SifRpcServerData the game registered, 0: none
     void SifSetRpcQueue(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void SifRemoveRpcQueue(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void SifRemoveRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);

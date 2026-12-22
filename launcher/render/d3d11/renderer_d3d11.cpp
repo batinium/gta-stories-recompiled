@@ -524,5 +524,7 @@ namespace render
         return ok;
     }
 
+    void rendererSetNativeWindow(void *) {} // the HWND lives as long as the renderer
+
     void rendererSimulateDeviceLoss() { d3d.loseDevice = true; }
 }

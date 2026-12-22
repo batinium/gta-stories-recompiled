@@ -67,6 +67,7 @@ namespace platform::linux_
         virtual void minimize() = 0;
         virtual void toggleMaximize() = 0;
         virtual void raise() = 0;
+        virtual void setIcon(const uint32_t *argb, int width, int height) { (void)argb, (void)width, (void)height; }
         virtual std::string parentHandle() { return {}; } // for the portal's dialogs: "x11:<hex>" / "wayland:<handle>"
     };
 

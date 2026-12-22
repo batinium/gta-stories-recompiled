@@ -491,21 +491,23 @@ namespace ps2_syscalls
                                        : 0u;
         if (stack == 0xFFFFFFFFu)
         {
+            sp = PS2_RAM_SIZE;
             if (stackSizeSigned > 0)
             {
                 const uint32_t requestedSize = static_cast<uint32_t>(stackSizeSigned);
                 if (requestedSize < PS2_RAM_SIZE)
                 {
-                    sp = PS2_RAM_SIZE - requestedSize;
-                }
-                else
-                {
-                    sp = PS2_RAM_SIZE;
+                    // [gta-recomp] [sa] On PS2 EE BIOS, stack=-1 places the stack at
+                    // [PS2_RAM_SIZE - stack_size, PS2_RAM_SIZE): initialStack is the low base,
+                    // while $sp starts at the top (PS2_RAM_SIZE) and grows downward.
+                    // Previously sp was set to PS2_RAM_SIZE - requestedSize, so the stack grew
+                    // below initialStack into the game's heap end (clobbering SA's 0x01ffa800 sentinel).
+                    initialStack = (PS2_RAM_SIZE - requestedSize) & ~0xFu;
                 }
             }
             else
             {
-                sp = PS2_RAM_SIZE;
+                initialStack = sp & ~0xFu;
             }
         }
         else if (stack != 0u)
@@ -518,17 +520,10 @@ namespace ps2_syscalls
             {
                 sp = stack;
             }
+            initialStack = stack;
         }
 
         sp &= ~0xFu;
-        if (stack == 0xFFFFFFFFu)
-        {
-            initialStack = sp;
-        }
-        else if (stack != 0u)
-        {
-            initialStack = stack;
-        }
 
         scheduler.setupCurrentThread(initialStack, stackSize, getRegU32(ctx, 28));
         setReturnU32(ctx, sp);

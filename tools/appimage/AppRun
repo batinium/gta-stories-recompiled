@@ -1,0 +1,146 @@
+#!/bin/sh
+# AppRun of the AppImage (tools/package_appimage.py, docs/LINUX.md "AppImage").
+# RecompLauncher unpacks the image and runs this from a plain folder (APPDIR set, APPIMAGE never set); a person can also run
+# the AppImage itself (the type-2 runtime mounts it and sets APPDIR to the mount). Nothing here depends on APPIMAGE, and
+# nothing of the mount is remembered: the build uses a link in the data home that names the folder running now.
+#
+#   AppRun                    the project's launcher (pick your disc, Build, Play)
+#   AppRun prepare | play     RecompLauncher's two steps (tools/recomplauncher.py; SA_ISO names the disc)
+#   AppRun --check-deps       is everything the build needs here? (tools/build.py --check-deps)
+#   AppRun doctor             tools/doctor.py
+#   AppRun --build-launcher   compile the launcher again (it is in the AppImage already)
+#   AppRun --tool NAME ARGS   python3 tools/NAME ARGS with the bundled Python and tools (anything in tools/)
+# The game is built on this computer from your own disc; nothing from the game is in the AppImage.
+
+# which game this image is for: tools/package_appimage.py writes these lines from tools/games/<game>.json
+APP_ID=sa
+APP_NAME='GTA San Andreas PS2 Recompiled'
+APP_FOLDER=gta-sa-recompiled
+APP_LAUNCHER=GTASALauncher
+APP_BUILD='tools/build.py --launcher'
+APP_TOOLS=tools
+APP_DATA_HOME=1
+APP_RECOMPLAUNCHER=1
+APPDIR=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+TOOLS_REAL=$APPDIR/usr/lib/sa-tools
+SRC_REAL=$APPDIR/usr/share/$APP_FOLDER/source
+LAUNCHER_REAL=$APPDIR/usr/lib/$APP_FOLDER/$APP_LAUNCHER
+PY_REAL=$TOOLS_REAL/python/bin/python3
+
+# The bundled compiler and launcher need GNU libc (glibc) 2.35 or newer (docs/LINUX.md, "Why these, and the glibc
+# floor"). Check before writing the data home: on an older glibc the tools would fail one by one with "version `GLIBC_2.34'
+# not found", after the source had already been copied.
+LIBC=$(getconf GNU_LIBC_VERSION 2>/dev/null | sed -n 's/^glibc \([0-9][0-9]*\.[0-9][0-9]*\).*/\1/p')
+if [ -z "$LIBC" ]; then  # getconf is not on every system
+    LIBC=$(ldd --version 2>/dev/null | sed -n '1s/.* \([0-9][0-9]*\.[0-9][0-9]*\)$/\1/p')
+fi
+case "$LIBC" in
+    [0-9]*.[0-9]*)
+        LIBC_MAJOR=${LIBC%%.*}
+        LIBC_MINOR=${LIBC#*.}
+        LIBC_MINOR=${LIBC_MINOR%%[!0-9]*}
+        if [ "$LIBC_MAJOR" -lt 2 ] || { [ "$LIBC_MAJOR" -eq 2 ] && [ "$LIBC_MINOR" -lt 35 ]; }; then
+            echo "AppRun: this AppImage needs GNU libc (glibc) 2.35 or newer; this computer has glibc $LIBC." >&2
+            echo "AppRun: use a newer distribution (Ubuntu 22.04+, Debian 12+, Fedora 36+, SteamOS 3) or build from source with this computer's own compiler (docs/LINUX.md)." >&2
+            exit 1
+        fi
+        ;;
+    *)
+        echo "AppRun: could not tell this computer's GNU libc (glibc) version; this AppImage needs glibc 2.35 or newer." >&2
+        exit 1
+        ;;
+esac
+
+[ -x "$PY_REAL" ] || { echo "AppRun: this AppImage is damaged (no $PY_REAL)"; exit 1; }
+
+# the player's own environment can break the tools: Steam sets LD_LIBRARY_PATH / LD_PRELOAD for games, a Python of theirs
+# PYTHONHOME. The tools find their libraries by RUNPATH; the game finds the computer's own. Steam's overlay (LD_PRELOAD) is
+# for the game alone, which gets it back (tools/recomplauncher.py, launcher/model/game_launcher.cpp).
+if [ -n "$LD_PRELOAD" ]; then
+    SA_ORIG_LD_PRELOAD=$LD_PRELOAD
+    export SA_ORIG_LD_PRELOAD
+fi
+unset LD_PRELOAD LD_LIBRARY_PATH PYTHONHOME PYTHONPATH PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE PYTHONINSPECT PYTHONOPTIMIZE
+export PYTHONDONTWRITEBYTECODE=1 PYTHONNOUSERSITE=1 PYTHONUTF8=1
+
+# RecompLauncher's data folder: the data home is {data}/h (as recomplauncher.sh)
+if [ -z "$SA_HOME" ] && [ -n "$RECOMPLAUNCHER_DATA" ]; then
+    SA_HOME=$RECOMPLAUNCHER_DATA/h
+    export SA_HOME
+fi
+# only what the player or the AppImage's files may not break: the source copied into the data home is rebuilt from changes
+export SA_SYNC_INCREMENTAL=1 SA_NO_SLOT=1
+
+export RECOMP_GAME=$APP_ID
+# a game whose launcher and builds work in the source folder itself: that folder is <its own data folder>/source
+if [ "$APP_DATA_HOME" = 0 ] && [ -z "$SA_HOME_DEFAULT" ]; then
+    case $XDG_DATA_HOME in /*) SA_HOME_DEFAULT=$XDG_DATA_HOME/$APP_FOLDER ;; *) SA_HOME_DEFAULT=$HOME/.local/share/$APP_FOLDER ;; esac
+    export SA_HOME_DEFAULT
+fi
+
+# where the data home is (tools/sa_paths.py: SA_HOME, the Settings' choice, else ~/.local/share/gta-sa-recompiled). A path
+# with a space in it ("Recomp Library", RecompLauncher's own folder) is used through a link without one: compilers split it
+HOME_DIR=$("$PY_REAL" -I -B "$SRC_REAL/tools/sa_paths.py" build-home 2>/dev/null)
+[ -n "$HOME_DIR" ] || { echo "AppRun: could not work out the data home (tools/sa_paths.py)"; exit 1; }
+{ [ -L "$HOME_DIR" ] || [ "$APP_DATA_HOME" = 0 ]; } && { SA_HOME=$HOME_DIR; export SA_HOME; }
+mkdir -p "$HOME_DIR" || { echo "AppRun: cannot write $HOME_DIR"; exit 1; }
+
+# the stable name of the tools: a link in the data home to the folder of this run (the image may be mounted somewhere new
+# at every start; build trees record the link, so nothing is rebuilt for it)
+LINK=$HOME_DIR/appimage-tools
+if [ "$(readlink "$LINK" 2>/dev/null)" != "$TOOLS_REAL" ]; then
+    ln -sfn "$TOOLS_REAL" "$LINK.new$$" && mv -T "$LINK.new$$" "$LINK" || { echo "AppRun: cannot write $LINK"; exit 1; }
+fi
+export SA_BUNDLED_TOOLS=$LINK SA_CMAKE=$LINK/cmake/bin/cmake SA_NINJA=$LINK/ninja
+export PATH=$LINK/python/bin:$LINK/llvm/bin:$LINK/bin:$LINK/cmake/bin:$PATH
+# Python's ssl finds no certificates of its own; the computer's (update checks, nothing else downloads)
+if [ -z "$SSL_CERT_FILE" ]; then
+    for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
+        [ -f "$f" ] && { SSL_CERT_FILE=$f; export SSL_CERT_FILE; break; }
+    done
+fi
+PY=$LINK/python/bin/python3
+
+# the source runs from <data home>/source (writable, one path for ever); only what changed is written
+"$PY" -I -B "$SRC_REAL/tools/sa_paths.py" sync-source "$SRC_REAL" >/dev/null || { echo "AppRun: could not copy the source into $HOME_DIR/source (is the drive full?)"; exit 1; }
+SRC=$HOME_DIR/source
+
+tool_path() { if [ -f "$SRC/$APP_TOOLS/$1" ]; then echo "$SRC/$APP_TOOLS/$1"; else echo "$SRC/tools/$1"; fi; }
+
+case "$1" in
+    prepare|play)
+        [ "$APP_RECOMPLAUNCHER" = 1 ] || { echo "AppRun: start $APP_NAME without \"$1\": it opens its launcher"; exit 2; }
+        exec "$PY" -I -B "$SRC/tools/recomplauncher.py" "$@" ;;
+    --check-deps)
+        exec "$PY" -I -B "$SRC/tools/build.py" --check-deps ;;
+    doctor|--doctor)
+        shift
+        exec "$PY" -I -B "$(tool_path doctor.py)" "$@" ;;
+    --build-launcher)
+        cd "$SRC" && exec "$PY" -I -B $APP_BUILD ;;
+    --tool)
+        shift
+        tool=$1; shift
+        exec "$PY" -I -B "$(tool_path "$tool")" "$@" ;;
+    --version)
+        cat "$SRC/VERSION"; exit 0 ;;
+    -h|--help)
+        sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+esac
+
+# no argument: the project's launcher. The one the AppImage carries was built with this toolchain; only an image packed with
+# --no-launcher has none: then it is built now (a few minutes, once, without a window: the same step as start.sh)
+# After the launcher's Update the new one is built into the source; it is used until a newer AppImage replaces that source
+# (sync-source writes the stamp then, and only then).
+if [ -x "$SRC/$APP_LAUNCHER" ] && [ "$SRC/$APP_LAUNCHER" -nt "$SRC/.sa-source-stamp" ]; then
+    exec "$SRC/$APP_LAUNCHER" "$@"
+fi
+if [ -x "$LAUNCHER_REAL" ]; then
+    [ "$APP_DATA_HOME" = 1 ] && exec "$LAUNCHER_REAL" "$@"
+    # it looks for its tools and the built game around itself: a copy in the source folder
+    cp "$LAUNCHER_REAL" "$SRC/$APP_LAUNCHER.new" && mv -f "$SRC/$APP_LAUNCHER.new" "$SRC/$APP_LAUNCHER" || { echo "AppRun: could not copy the launcher into $SRC (is the drive full?)"; exit 1; }
+    exec "$SRC/$APP_LAUNCHER" "$@"
+fi
+cd "$SRC" || exit 1
+"$PY" -I -B $APP_BUILD || exit $?
+exec "$SRC/$APP_LAUNCHER" "$@"

@@ -24,6 +24,26 @@ namespace ui
             return std::floor(r.cy() + (m.ascent - m.descent) * 0.5f + 0.5f);
         }
 
+        // a control a finger can hit: at least theme::kMinTap high (and wide, when `square`), grown around its centre.
+        // Unchanged unless the layout is touch-first.
+        Rect fingerSized(Rect r, bool square = false)
+        {
+            if (!theme::touchFirst)
+                return r;
+            const float least = px(theme::minTap());
+            if (r.h < least)
+            {
+                r.y -= (least - r.h) * 0.5f;
+                r.h = least;
+            }
+            if (square && r.w < least)
+            {
+                r.x -= (least - r.w) * 0.5f;
+                r.w = least;
+            }
+            return r;
+        }
+
         void focusRing(const Rect &r, float amount, float radius)
         {
             if (amount <= 0.01f)
@@ -44,6 +64,17 @@ namespace ui
             bool stick = true;      // at the end: a log follows it
             bool toEnd = false;
             uint64_t frame = 0;
+            // touch: a finger on the area, a drag in progress, and the speed it was let go at (coasting)
+            bool touching = false, panning = false, coasting = false;
+            float startY = 0, startPos = 0, velocity = 0, lastPos = 0;
+            double lastMove = 0;
+            bool reveal = false;            // scrollIntoView: rows to bring into view
+            float revealTop = 0, revealBottom = 0;
+            // the window was resized or turned (the view's width or the scale changed): the content reflows, so the
+            // place in it is kept as a fraction of the way down, fixed once the new content height is known
+            float lastWidth = -1, lastScale = 0, fraction = 0;
+            bool rescale = false;
+            bool keep = false;              // keepScroll: the place survives frames the area is not drawn in
         };
         std::unordered_map<Id, ScrollState> g_scrolls;
     }
@@ -119,17 +150,18 @@ namespace ui
     float buttonWidth(std::string_view label, char32_t icon, float size, Font font, std::string_view badge)
     {
         const std::string_view text = shownText(label);
-        const float s = size > 0 ? size : px(theme::kBody);
+        const float s = size > 0 ? size : px(theme::bodyText());
         return std::ceil(measure(font, s, text) + px(36) + (icon ? s + px(10) : 0) + (badge.empty() ? 0 : badgeWidth(badge) + px(10)));
     }
 
     bool button(std::string_view label, Rect r, ButtonStyle style, char32_t icon, bool enabled, float size, Font font,
                 std::string_view badge)
     {
+        r = fingerSized(r);
         const Interaction in = interact(id(label), r, true, enabled);
         const std::string_view text = shownText(label);
         Widget &w = *in.w;
-        const float s = size > 0 ? size : px(theme::kBody);
+        const float s = size > 0 ? size : px(theme::bodyText());
         const float radius = std::min(px(theme::kRadiusSmall + 2), r.h * 0.5f);
         // hovering lifts it a little; pressing sinks it back and shrinks it slightly
         const float lift = (w.hover - w.press) * px(1);
@@ -150,6 +182,14 @@ namespace ui
             rectEx(box, mix(theme::kSurfaceHi, theme::kSurfaceTop, w.hover), mix(theme::kSurfaceHi, theme::kSurfaceTop, w.hover * 0.6f),
                    radius, theme::ink(0.07f + 0.06f * w.hover), hairline());
             break;
+        case ButtonStyle::Second:
+        {
+            const Color top = mix(theme::kSecond, theme::kSecondHi, w.hover);
+            shadow(box.offset(0, px(4)), theme::shade(0.35f + 0.15f * w.hover), px(12), radius);
+            rectEx(box, top, theme::kSecond, radius, withAlpha(theme::kSecondLine, 0.45f + 0.35f * w.hover), hairline());
+            textColor = theme::kSecondText;
+            break;
+        }
         case ButtonStyle::Ghost:
             rect(box, theme::ink(0.07f * w.hover + 0.04f * w.press), radius);
             textColor = mix(theme::kDim, theme::kText, w.hover);
@@ -160,16 +200,31 @@ namespace ui
             textColor = mix(theme::kDangerText, theme::kText, 0.6f * w.hover);
             break;
         }
-        const float textW = measure(font, s, text);
         const float iconW = icon ? s + px(10) : 0;
         const float badgeW = badge.empty() ? 0 : badgeWidth(badge) + px(10);
+        // a button narrower than its label (a fixed-width caller, a long translation) cuts the label instead of painting outside
+        const float room = std::max(r.w - px(36) - iconW - badgeW, px(20));
+        std::string fitted = ellipsize(font, s, text, room), second;
+        // too long for one line in a button tall enough for two (a phone): break at the last space that fits
+        if (fitted != text && badge.empty() && r.h >= s * 2.5f)
+            for (size_t at = text.rfind(' '); at != std::string_view::npos && at > 0; at = text.rfind(' ', at - 1))
+                if (measure(font, s, text.substr(0, at)) <= room)
+                {
+                    fitted = std::string(text.substr(0, at));
+                    second = ellipsize(font, s, text.substr(at + 1), room);
+                    break;
+                }
+        const float textW = std::max(measure(font, s, fitted), second.empty() ? 0.0f : measure(font, s, second));
         float x = std::floor(box.cx() - (textW + iconW + badgeW) * 0.5f);
         if (icon)
         {
             drawIcon(kFontIcons, s * 0.95f, x + s * 0.5f, box.cy(), textColor, icon);
             x += iconW;
         }
-        drawText(font, s, x, centredBaseline(font, s, box), textColor, text);
+        const float half = second.empty() ? 0.0f : s * 0.62f;
+        drawText(font, s, x, centredBaseline(font, s, box) - half, textColor, fitted);
+        if (!second.empty())
+            drawText(font, s, x, centredBaseline(font, s, box) + half, textColor, second);
         if (!badge.empty())
             drawBadge(x + textW + px(10), box.cy(), badge);
         render::popOpacity();
@@ -177,21 +232,54 @@ namespace ui
         return in.clicked && enabled;
     }
 
+    int buttonRow(Rect r, float &y, const std::vector<RowButton> &buttons, float height)
+    {
+        int pressed = -1;
+        float bx = r.x;
+        for (size_t i = 0; i < buttons.size(); ++i)
+        {
+            const float w = buttonWidth(buttons[i].label, buttons[i].icon);
+            if (bx > r.x && bx + w > r.right())
+            {
+                bx = r.x;
+                y += px(theme::tap(height) + 8);
+            }
+            if (button(buttons[i].label, {bx, y, w, px(theme::tap(height))}, buttons[i].style, buttons[i].icon, buttons[i].enabled))
+                pressed = int(i);
+            bx += w + px(8);
+        }
+        y += px(theme::tap(height) + 10);
+        return pressed;
+    }
+
     bool iconButton(std::string_view idLabel, char32_t icon, Rect r, std::string_view tip, bool enabled, float iconSize)
     {
+        r = fingerSized(r, true);
         const Interaction in = interact(id(idLabel), r, true, enabled);
         Widget &w = *in.w;
         const float radius = std::min(px(theme::kRadiusSmall), r.h * 0.5f);
         rect(r.scaled(1.0f - 0.06f * w.press), theme::ink(0.08f * w.hover + 0.05f * w.press), radius);
         const Color c = enabled ? mix(theme::kDim, theme::kText, w.hover) : theme::kFaint;
-        drawIcon(kFontIcons, iconSize > 0 ? iconSize : px(15), r.cx(), r.cy(), c, icon);
+        drawIcon(kFontIcons, iconSize > 0 ? iconSize : px(theme::touchFirst ? 19 : 15), r.cx(), r.cy(), c, icon);
         focusRing(r, w.focus, radius);
         tooltip(id(idLabel), r, tip);
         return in.clicked && enabled;
     }
 
+    bool foldRow(std::string_view idLabel, Rect r, float arrowX, bool open)
+    {
+        const Interaction in = interact(id(idLabel), r, true);
+        const float lit = 0.04f * in.w->hover + 0.05f * in.w->press;
+        if (lit > 0.001f)
+            rect(r, theme::ink(lit), px(theme::kRadius));
+        drawIcon(kFontIcons, px(14), arrowX, r.cy(), mix(theme::kDim, theme::kText, in.w->hover), open ? theme::icon::kChevronDown : theme::icon::kChevronRight);
+        focusRing(r.inset(px(2)), in.w->focus, px(theme::kRadius) - px(2));
+        return in.clicked;
+    }
+
     bool segmented(std::string_view idLabel, Rect r, const std::vector<std::string> &options, int &selected, bool enabled)
     {
+        r = fingerSized(r);
         pushId(idLabel);
         Widget &w = widget(id("#track"));
         const int n = int(options.size());
@@ -218,7 +306,7 @@ namespace ui
             }
             const float near = core::clamp01(1.0f - std::fabs(w.spring.value - float(i)));
             const Color c = mix(mix(theme::kFaint, theme::kDim, in.w->hover), theme::kText, near);
-            label(kFontSemibold, px(theme::kSmall), cell.inset(px(8), 0), c, options[size_t(i)], Align::Centre);
+            label(kFontSemibold, px(theme::smallText()), cell.inset(px(8), 0), c, options[size_t(i)], Align::Centre);
             focusRing(cell.inset(px(2)), in.w->focus, radius);
         }
         render::popOpacity();
@@ -228,6 +316,8 @@ namespace ui
 
     bool toggle(std::string_view idLabel, Rect r, bool &value, bool enabled)
     {
+        const float k = theme::touchFirst ? 1.3f : 1.0f; // the switch itself, larger for a finger
+        r = fingerSized(r);
         const Interaction in = interact(id(idLabel), r, true, enabled);
         Widget &w = *in.w;
         if (in.clicked)
@@ -236,10 +326,10 @@ namespace ui
             w.spring.snap(value ? 1.0f : 0.0f);
         spring(w.spring, value ? 1.0f : 0.0f, 500, 0.7f);
         const float t = core::clamp01(w.spring.value);
-        const Rect track = centred(r, px(38), px(22)).offset(r.w * 0.5f - px(19), 0);
+        const Rect track = centred(r, px(38 * k), px(22 * k)).offset(r.w * 0.5f - px(19 * k), 0);
         rectEx(track, mix(theme::kSurfaceTop, theme::kPink, t), mix(theme::kSurfaceTop, theme::kPinkHi, t), track.h * 0.5f,
                theme::ink(0.08f * (1 - t)), hairline());
-        const float knob = px(16) * (1.0f + 0.12f * w.press);
+        const float knob = px(16 * k) * (1.0f + 0.12f * w.press);
         const float kx = track.x + px(3) + knob * 0.5f + w.spring.value * (track.w - px(6) - knob);
         shadow({kx - knob * 0.5f, track.cy() - knob * 0.5f + px(1), knob, knob}, theme::shade(0.67f), px(3), knob * 0.5f);
         circle(kx, track.cy(), knob * 0.5f, mix(theme::kDim, rgb(0xFFFFFF), std::max(t, w.hover * 0.5f)));
@@ -265,12 +355,12 @@ namespace ui
             circle(cx, cy, dot, theme::kPink);
         const float tx = r.x + px(44);
         if (detail.empty())
-            label(kFontBody, px(theme::kBody), {tx, r.y, r.right() - tx - px(12), r.h}, theme::kText, title);
+            label(kFontBody, px(theme::bodyText()), {tx, r.y, r.right() - tx - px(12), r.h}, theme::kText, title);
         else
         {
-            label(kFontSemibold, px(theme::kBody), {tx, r.y + r.h * 0.5f - px(19), r.right() - tx - px(12), px(20)},
+            label(kFontSemibold, px(theme::bodyText()), {tx, r.y + r.h * 0.5f - px(19), r.right() - tx - px(12), px(20)},
                   theme::kText, title);
-            label(kFontBody, px(theme::kSmall), {tx, r.y + r.h * 0.5f + px(1), r.right() - tx - px(12), px(18)},
+            label(kFontBody, px(theme::smallText()), {tx, r.y + r.h * 0.5f + px(1), r.right() - tx - px(12), px(18)},
                   theme::kDim, detail);
         }
         focusRing(r, w.focus, px(10));
@@ -509,14 +599,95 @@ namespace ui
 
     // ---- scrolling ------------------------------------------------------------------------------------------------
 
+    namespace
+    {
+        // A finger on a scrollable area: it follows the finger once the finger has moved past the slop (before that it
+        // may still be a tap on something inside), and keeps going at the speed the finger left it, slowing down.
+        void touchScroll(Id wid, ScrollState &s, const Rect &view, float maxScroll)
+        {
+            const platform::Input &in = platform::input;
+            const float dt = std::max(state.dt, 1.0f / 240.0f);
+            const bool over = maxScroll > 0 && mouseOver(view);
+            if (over)
+                state.hotScrollNext = wid; // the area drawn last under the pointer is the innermost
+            if (in.pressed[platform::kMouseLeft])
+            {
+                s.coasting = false; // a finger on a moving list stops it
+                s.velocity = 0;
+                s.panning = false;
+                s.touching = over && state.hotScroll == wid;
+                s.startY = in.mouseY;
+                s.startPos = s.lastPos = s.pos;
+                s.lastMove = state.wall;
+            }
+            if (s.touching)
+            {
+                const bool gone = !in.mouseInside || (!in.down[platform::kMouseLeft] && !in.released[platform::kMouseLeft]);
+                if (!gone)
+                {
+                    const float dy = in.mouseY - s.startY;
+                    if (!s.panning && std::fabs(dy) > px(kTouchSlop))
+                    {
+                        s.panning = true;
+                        state.panOwner = wid;
+                        state.active = 0; // what is under the finger is not being tapped after all
+                    }
+                    if (s.panning)
+                    {
+                        const float want = std::clamp(s.startPos - dy, 0.0f, maxScroll);
+                        if (want != s.lastPos)
+                            s.lastMove = state.wall;
+                        s.velocity = s.velocity * 0.55f + 0.45f * (want - s.lastPos) / dt;
+                        s.lastPos = want;
+                        s.target = s.pos = want;
+                        s.lastScroll = state.wall;
+                    }
+                }
+                if (gone || in.released[platform::kMouseLeft])
+                {
+                    // let go while still moving: coast; let go after resting: stay
+                    s.coasting = s.panning && state.wall - s.lastMove < 0.08 && std::fabs(s.velocity) > px(60);
+                    if (!s.coasting)
+                        s.velocity = 0;
+                    s.touching = s.panning = false;
+                }
+            }
+            if (s.coasting)
+            {
+                s.target = std::clamp(s.target + s.velocity * dt, 0.0f, maxScroll);
+                s.velocity *= std::exp(-dt * (maxScroll > view.h * 6.0f ? 1.8f : 3.2f)); // a long list glides further
+                s.lastScroll = state.wall;
+                if (s.target <= 0 || s.target >= maxScroll || std::fabs(s.velocity) < px(24))
+                    s.coasting = false;
+                else
+                    keepAnimating();
+                s.pos = s.target;
+            }
+        }
+    }
+
     float beginScroll(Id wid, Rect view, bool followEnd)
     {
         ScrollState &s = g_scrolls[wid];
         if (s.frame + 1 < state.frame)
         {
-            s = ScrollState();
+            if (!s.keep)
+                s = ScrollState();
+            else
+            { // kept (keepScroll): the place stays; a gesture cut off when the area went away does not carry on
+                s.touching = s.panning = s.coasting = s.dragging = false;
+                s.pos = s.target;
+            }
         }
         s.frame = state.frame;
+        if (s.lastWidth >= 0 && s.content > 0 && (std::fabs(view.w - s.lastWidth) > 0.5f || state.scale != s.lastScale))
+        {
+            const float before = std::max(0.0f, s.content - s.view.h);
+            s.fraction = before > 0 ? std::clamp(s.target / before, 0.0f, 1.0f) : 0.0f;
+            s.rescale = true;
+        }
+        s.lastWidth = view.w;
+        s.lastScale = state.scale;
         s.view = view;
         const float maxScroll = std::max(0.0f, s.content - view.h);
         const platform::Input &in = platform::input;
@@ -525,15 +696,29 @@ namespace ui
             s.target -= in.wheel * px(72);
             s.lastScroll = state.wall;
         }
+        if (state.touch)
+            touchScroll(wid, s, view, maxScroll);
         if (s.toEnd)
         {
             s.target = maxScroll;
             s.toEnd = false;
         }
-        if (followEnd && s.stick && !s.dragging && in.wheel == 0)
+        if (s.reveal && !s.panning && !s.coasting)
+        {
+            // rows asked to be in view (offsets from the view's top, as of when asked)
+            const float margin = px(12);
+            if (s.revealBottom > s.target + view.h - margin)
+                s.target = s.revealBottom - view.h + margin;
+            if (s.revealTop < s.target + margin)
+                s.target = s.revealTop - margin;
+        }
+        s.reveal = false;
+        if (followEnd && s.stick && !s.dragging && in.wheel == 0 && !s.panning && !s.coasting)
             s.target = maxScroll; // following the end while it is there
         s.target = std::clamp(s.target, 0.0f, maxScroll);
-        if (state.motion <= 0)
+        if (s.panning || s.coasting)
+            s.pos = s.target; // the finger (or its momentum) places it: no easing behind it
+        else if (state.motion <= 0)
             s.pos = s.target;
         else
             animate(s.pos, s.target, 18);
@@ -550,12 +735,60 @@ namespace ui
         popClip();
         s.content = contentBottom - s.view.y;
         const float maxScroll = std::max(0.0f, s.content - s.view.h);
+        if (s.rescale)
+        {
+            // the frame was drawn with the old place: ask for it to be drawn again (ui::state.relayout, the loop's
+            // second pass) with the same fraction of the new length, so no frame shows the jump
+            s.rescale = false;
+            s.target = s.pos = s.fraction * maxScroll;
+            state.relayout = true;
+        }
         if (maxScroll <= 0)
             return;
         // the scrollbar: shown while hovering the area or just after scrolling
         const float thumbH = std::max(px(28), s.view.h * s.view.h / s.content);
         const float y = s.view.y + (s.pos / maxScroll) * (s.view.h - thumbH);
         const Rect thumb{s.view.right() - px(7), y, px(4), thumbH};
+        if (state.touch)
+        {
+            // a long list (three screens or more) has a handle at the right edge to pull: the whole way down in one go
+            if (s.content > s.view.h * 3.0f)
+            {
+                const float handleH = std::min(px(72), s.view.h * 0.4f), way = s.view.h - handleH;
+                const float hy = s.view.y + (s.pos / maxScroll) * way;
+                const Interaction in = interact(wid ^ 0x5C5C5C5Cull, {s.view.right() - px(26), hy - px(6), px(26), handleH + px(12)}, false);
+                if (in.pressed)
+                {
+                    s.dragging = true;
+                    s.touching = s.panning = s.coasting = false; // the handle has the finger, not the list
+                    s.dragMouse = platform::input.mouseY;
+                    s.dragPos = s.pos;
+                }
+                if (!platform::input.down[platform::kMouseLeft])
+                    s.dragging = false;
+                if (s.dragging && way > 0)
+                {
+                    s.target = s.pos = std::clamp(s.dragPos + (platform::input.mouseY - s.dragMouse) * maxScroll / way, 0.0f, maxScroll);
+                    s.lastScroll = state.wall;
+                }
+                const bool lit = s.dragging || s.panning || s.coasting || state.wall - s.lastScroll < 0.9;
+                if (state.wall - s.lastScroll < 0.9)
+                    wakeAt(s.lastScroll + 0.9);
+                animate(s.bar, lit ? 1.0f : 0.0f, lit ? 16.0f : 5.0f);
+                const float w = px(6) + px(4) * in.w->press;
+                rect({s.view.right() - px(4) - w, s.view.y + (s.pos / maxScroll) * way, w, handleH},
+                     s.dragging ? theme::kPink : theme::ink(0.22f + 0.20f * s.bar), w * 0.5f);
+                return;
+            }
+            // a finger scrolls by dragging the content: the bar only shows where it is, for a moment after
+            const bool shown = s.panning || s.coasting || state.wall - s.lastScroll < 0.9;
+            if (state.wall - s.lastScroll < 0.9)
+                wakeAt(s.lastScroll + 0.9);
+            animate(s.bar, shown ? 1.0f : 0.0f, shown ? 16.0f : 5.0f);
+            if (s.bar > 0.01f)
+                rect(thumb, theme::ink(0.22f * s.bar), px(2));
+            return;
+        }
         const Interaction in = interact(wid ^ 0x5C5C5C5Cull, thumb.inset(-px(4), 0), false);
         if (in.pressed)
         {
@@ -580,6 +813,27 @@ namespace ui
     }
 
     void scrollToEnd(Id wid) { g_scrolls[wid].toEnd = true; }
+
+    void keepScroll(Id wid)
+    {
+        g_scrolls[wid].keep = true;
+    }
+
+    void scrollIntoView(Id wid, float top, float bottom)
+    {
+        ScrollState &s = g_scrolls[wid];
+        s.reveal = true;
+        s.revealTop = top - s.view.y;
+        s.revealBottom = bottom - s.view.y;
+    }
+
+    void scrollBy(Id wid, float distance)
+    {
+        ScrollState &s = g_scrolls[wid];
+        s.target = s.pos = std::clamp(s.pos + distance, 0.0f, std::max(0.0f, s.content - s.view.h));
+        s.stick = false;
+    }
+    Rect scrollView(Id wid) { return g_scrolls[wid].view; }
 
     bool scrolledToEnd(Id wid)
     {

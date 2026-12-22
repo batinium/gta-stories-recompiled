@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstring>
 #include <bit>
+#include <cstdlib>
 #if defined(_MSC_VER)
 #include <intrin.h>
 #elif defined(USE_SSE2NEON)
@@ -311,6 +312,33 @@ inline float ps2_frsqrt(float a, float b)
 {
     const float r = a / std::sqrt(b);
     return ps2_fall_normal(a, b, r) ? r : ps2_frsqrt_slow(a, b);
+}
+
+// [sa] FPU compares (C.EQ / C.LT / C.LE). The R5900 FPU has no NaN or infinity: every bit pattern is a number, and its
+// own overflow / division by zero gives +-max (7fffffff / ffffffff), which the host reads as NaN. The host compare said
+// "false" for any compare with such a value, so e.g. SA's mix level (CAEAudioHardware, the loudest channel) took a
+// collision sound of volume -max (log10 of 0) as the loudest and every other sound was raised towards full volume.
+// Ordered host values compare as before; an unordered pair compares by its PS2 values (ps2_to_double).
+// PS2X_FPU_CMP_IEEE=1: the host compare as before (read once, only on that path).
+PS2_FLOAT_NOINLINE inline int ps2_fcmp_slow(float a, float b)
+{
+    static const bool ieee = [] {
+        const char *e = std::getenv("PS2X_FPU_CMP_IEEE");
+        return e && e[0] == '1';
+    }();
+    if (ieee)
+        return 2; // unordered: every compare false
+    const double x = ps2_to_double(a), y = ps2_to_double(b);
+    return x < y ? -1 : (x > y ? 1 : 0);
+}
+inline bool ps2_fceq(float a, float b) { return std::isunordered(a, b) ? ps2_fcmp_slow(a, b) == 0 : a == b; }
+inline bool ps2_fclt(float a, float b) { return std::isunordered(a, b) ? ps2_fcmp_slow(a, b) == -1 : a < b; }
+inline bool ps2_fcle(float a, float b)
+{
+    if (!std::isunordered(a, b))
+        return a <= b;
+    const int c = ps2_fcmp_slow(a, b);
+    return c == -1 || c == 0;
 }
 
 enum class Ps2VecOp
@@ -832,7 +860,14 @@ inline __m128i ps2_u64_to_epi64_pair(uint64_t value)
     return _mm_set1_epi64x(static_cast<long long>(value));
 }
 
+#ifdef PS2X_PMFHL_LW_OLD
 #define PS2_PMFHL_LW(hi, lo) _mm_unpacklo_epi64(ps2_u64_to_epi64_pair(lo), ps2_u64_to_epi64_pair(hi))
+#else
+// [sa] The low words of LO, HI, LO1, HI1, in that order: compilers read the 64-bit products of mult / mult1 this way. The line
+// above left HI out of the low half and had no LO1 / HI1. `ctx` is the recompiled function's own: the recompiler passes LO and HI.
+#define PS2_PMFHL_LW(hi, lo) \
+    _mm_set_epi32(static_cast<int>(ctx->hi1), static_cast<int>(ctx->lo1), static_cast<int>(hi), static_cast<int>(lo))
+#endif
 #define PS2_PMFHL_UW(hi, lo) _mm_unpackhi_epi64(ps2_u64_to_epi64_pair(lo), ps2_u64_to_epi64_pair(hi))
 #define PS2_PMFHL_SLW(hi, lo) _mm_packs_epi32(ps2_u64_to_epi64_pair(lo), ps2_u64_to_epi64_pair(hi))
 #define PS2_PMFHL_LH(hi, lo) _mm_shuffle_epi32(_mm_packs_epi32(ps2_u64_to_epi64_pair(lo), ps2_u64_to_epi64_pair(hi)), _MM_SHUFFLE(3, 1, 2, 0))
@@ -876,11 +911,11 @@ static inline int32_t ps2FpuCvtWS(float f)
 #define FPU_CVT_L_S(a) ((int64_t)(float)(a))
 #define FPU_C_F_S(a, b) (0)
 #define FPU_C_UN_S(a, b) (isnan((float)(a)) || isnan((float)(b)))
-#define FPU_C_EQ_S(a, b) ((float)(a) == (float)(b))
+#define FPU_C_EQ_S(a, b) (ps2_fceq((float)(a), (float)(b))) // [sa] PS2 values, see ps2_fcmp_slow
 #define FPU_C_UEQ_S(a, b) ((float)(a) == (float)(b) || isnan((float)(a)) || isnan((float)(b)))
-#define FPU_C_OLT_S(a, b) ((float)(a) < (float)(b))
+#define FPU_C_OLT_S(a, b) (ps2_fclt((float)(a), (float)(b))) // [sa]
 #define FPU_C_ULT_S(a, b) ((float)(a) < (float)(b) || isnan((float)(a)) || isnan((float)(b)))
-#define FPU_C_OLE_S(a, b) ((float)(a) <= (float)(b))
+#define FPU_C_OLE_S(a, b) (ps2_fcle((float)(a), (float)(b))) // [sa]
 #define FPU_C_ULE_S(a, b) ((float)(a) <= (float)(b) || isnan((float)(a)) || isnan((float)(b)))
 #define FPU_C_SF_S(a, b) (0)
 #define FPU_C_NGLE_S(a, b) (isnan((float)(a)) || isnan((float)(b)))
@@ -975,7 +1010,8 @@ inline __m128i ps2_qfsrv(__m128i rs, __m128i rt, uint32_t sa)
 #define PS2_QFSRV(rs, rt, sa) ps2_qfsrv((__m128i)(rs), (__m128i)(rt), (uint32_t)(sa))
 #define PS2_PCPYLD(rs, rt) _mm_unpacklo_epi64(rt, rs)
 #define PS2_PEXEH(rs) _mm_shufflelo_epi16(_mm_shufflehi_epi16(rs, _MM_SHUFFLE(2, 3, 0, 1)), _MM_SHUFFLE(2, 3, 0, 1))
-#define PS2_PEXEW(rs) _mm_shuffle_epi32(rs, _MM_SHUFFLE(2, 3, 0, 1))
+// [sa] PEXEW swaps the even words (word 0 <-> word 2) while leaving word 1 and word 3 unchanged: [w3, w0, w1, w2].
+#define PS2_PEXEW(rs) _mm_shuffle_epi32(rs, _MM_SHUFFLE(3, 0, 1, 2))
 #define PS2_PROT3W(rs) _mm_shuffle_epi32(rs, _MM_SHUFFLE(0, 3, 2, 1))
 
 // Additional VU0 operations
@@ -1049,5 +1085,14 @@ static inline void Ps2SetGprLow64(R5900Context *ctx, int reg, __m128i new_low)
         if (reg_idx != 0)                  \
             ctx_ptr->r[reg_idx] = (val);   \
     } while (0)
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+void saCarmodsWriteUpgrade(uint8_t *rdram, uint32_t mi, uint32_t slot, int16_t id);
+int16_t saCarmodsReadUpgrade(const uint8_t *rdram, uint32_t mi, uint32_t slot);
+#ifdef __cplusplus
+}
+#endif
 
 #endif // PS2_RUNTIME_MACROS_H

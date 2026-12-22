@@ -62,7 +62,7 @@ namespace render
         if (!m_pipeline || !m_sampler || !m_constants)
             return false;
         ImGuiIO &io = ImGui::GetIO();
-        io.BackendRendererName = "vcs_rhi_ui";
+        io.BackendRendererName = "sa_rhi_ui";
         io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
         return true;
     }

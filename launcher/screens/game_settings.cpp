@@ -1,10 +1,11 @@
-// The Game settings sheet: the shown game's own settings (draw distance, resolution, frame rate...) before it starts.
-// Everything shown comes from the game's settings registry (model/game_settings.h: `lcs.exe --dump-settings-json`);
-// this file only decides how the game's pages and sections fall into the sheet's groups - the Android side panel's
-// (Display, World, Audio, Controls) plus Game for the rest - and draws them. Key bindings and the presets / reset buttons
-// stay in the game's F2 menu.
+// The Game settings page: the open title's own settings (draw distance, resolution, frame rate...) before it starts.
+// Everything shown comes from the game's settings registry (model/game_settings.h: `<program> --dump-settings-json`);
+// this file only decides how the game's pages and sections fall into the page's groups and draws them. Key bindings and
+// the presets / reset buttons stay in the game's own menu (core::kGame.settingsKey). The names and descriptions of the settings
+// are the game's own words.
 #include "shell.h"
 
+#include "core/i18n.h"
 #include "model/game_settings.h"
 #include "model/system.h"
 #include "platform/platform.h"
@@ -28,7 +29,7 @@ namespace screens
         std::string g_note;       // the last change's outcome
         Color g_noteColor = 0;
 
-        const char *const kGroups[] = {"Display", "World", "Audio", "Controls", "Game"};
+        const char *const kGroups[] = {TR_NOOP("Display"), TR_NOOP("World"), TR_NOOP("Audio"), TR_NOOP("Controls"), TR_NOOP("Game")};
         constexpr int kGroupCount = 5;
 
         // Which group a setting of the game's registry shows in (-1: not here). By the game's page and section, never by
@@ -37,7 +38,7 @@ namespace screens
         {
             const std::string type = s["type"].str(), page = s["page"].str(), section = s["section"].str();
             if (type == "action" || type == "key" || s["hidden"].boolean() || s["otherGame"].boolean())
-                return -1; // buttons and key bindings: the game's F2 menu; the other game's settings: nothing here
+                return -1; // buttons and key bindings: the game's own menu; the other title's settings: nothing here
             if (section == "World")
                 return 1;
             if (page == "Display" || page == "Graphics" || section == "Effects")
@@ -45,7 +46,7 @@ namespace screens
             if (page == "Audio")
                 return 2;
             if (page == "Gamepad" && (section == "Buttons" || section.rfind("Shortcuts", 0) == 0))
-                return -1; // the gamepad's button bindings (choices of buttons): the game's F2 menu, as the keys
+                return -1; // the gamepad's button bindings (choices of buttons): the game's own menu, as the keys
             if (page.rfind("Keyboard", 0) == 0 || page == "Gamepad")
                 return 3;
             return 4; // Game, the rest of Enhancements, Advanced
@@ -76,12 +77,12 @@ namespace screens
             return help;
         }
 
-        void change(App &app, const std::string &key, int v, const std::string &label, const std::string &shown)
+        void changeSetting(const std::string &key, int v, const std::string &label, const std::string &shown)
         {
             std::string why;
             if (g_game.set(key, v, why))
             {
-                g_note = label + ": " + shown + ". Applies when " + app.title() + " starts next.";
+                g_note = trf("{0}: {1}. It applies when the game starts next.", {label, shown});
                 g_noteColor = theme::kTeal;
             }
             else
@@ -92,7 +93,7 @@ namespace screens
         }
 
         // a row of chips, one per choice, wrapping; returns the height used
-        float chips(App &app, const Json &s, Rect r, int current, bool enabled)
+        float choiceChips(const Json &s, Rect r, int current, bool enabled)
         {
             const Json &choices = s["choices"];
             const float h = px(28), gap = px(6);
@@ -101,7 +102,7 @@ namespace screens
             {
                 const std::string label = choices[i]["label"].str();
                 const int v = int(choices[i]["value"].num());
-                const float w = std::min(r.w, std::ceil(measure(kFontSemibold, px(theme::kSmall), label) + px(22)));
+                const float w = std::min(r.w, std::ceil(measure(kFontSemibold, px(theme::smallText()), label) + px(22)));
                 if (x > r.x && x + w > r.right())
                 {
                     x = r.x;
@@ -117,20 +118,20 @@ namespace screens
                 else
                     rectEx(chip, theme::ink(0.035f + 0.05f * in.w->hover), theme::ink(0.025f + 0.05f * in.w->hover), h * 0.5f,
                            theme::ink(0.08f), ui::hairline());
-                ui::label(kFontSemibold, px(theme::kSmall), chip, on ? theme::kPink : core::mix(theme::kDim, theme::kText, in.w->hover),
+                ui::label(kFontSemibold, px(theme::smallText()), chip, on ? theme::kPink : core::mix(theme::kDim, theme::kText, in.w->hover),
                           label, ui::Align::Centre);
                 render::popOpacity();
                 if (in.w->focus > 0.01f)
                     outline(chip.inset(-px(3)), withAlpha(theme::kPink, 0.85f * in.w->focus), px(2), h * 0.5f + px(3));
                 if (in.clicked && enabled && !on)
-                    change(app, s["key"].str(), v, s["label"].str(), label);
+                    changeSetting(s["key"].str(), v, s["label"].str(), label);
                 x += w + gap;
             }
             return y + h - r.y;
         }
 
         // a slider for an Integer setting: dragged, clicked, or the arrow keys when focused; written on release
-        float slider(App &app, const Json &s, Rect r, int current, bool enabled)
+        float slider(const Json &s, Rect r, int current, bool enabled)
         {
             const int lo = int(s["min"].num()), hi = int(s["max"].num());
             const int range = std::max(1, hi - lo);
@@ -154,7 +155,7 @@ namespace screens
             {
                 w.t2 = 0;
                 if (w.previous != current)
-                    change(app, s["key"].str(), w.previous, s["label"].str(), formatted(s, w.previous));
+                    changeSetting(s["key"].str(), w.previous, s["label"].str(), formatted(s, w.previous));
                 shown = g_game.value(s["key"].str());
             }
             if (in.focused && enabled && !in.held)
@@ -166,7 +167,7 @@ namespace screens
                     v = std::min(hi, current + step);
                 if (v != current)
                 {
-                    change(app, s["key"].str(), v, s["label"].str(), formatted(s, v));
+                    changeSetting(s["key"].str(), v, s["label"].str(), formatted(s, v));
                     shown = v;
                 }
             }
@@ -193,7 +194,7 @@ namespace screens
             return hit.h + px(16);
         }
 
-        float settingRow(App &app, const Json &s, Rect r, bool gameRunning)
+        float gameSettingRow(const Json &s, Rect r, bool gameRunning)
         {
             const std::string key = s["key"].str(), type = s["type"].str();
             const bool locked = s["locked"].boolean(), overridden = s["overridden"].boolean();
@@ -208,28 +209,28 @@ namespace screens
             ui::interact(ui::id("#title"), title, false);
             if (changed) // changed from the game's default: a dot before the name
                 circle(r.x - px(11), title.cy(), px(3), theme::kPink);
-            ui::label(kFontSemibold, px(theme::kBody), title, enabled || gameRunning ? theme::kText : theme::kDim, s["label"].str());
+            ui::label(kFontSemibold, px(theme::bodyText()), title, enabled || gameRunning ? theme::kText : theme::kDim, s["label"].str());
             ui::tooltip(ui::id("#title"), title, s["help"].str());
             if (type == "toggle")
             {
                 bool on = current != 0;
                 if (ui::toggle("#toggle", {r.right() - px(44), y - px(3), px(44), px(30)}, on, enabled))
-                    change(app, key, on ? 1 : 0, s["label"].str(), on ? "on" : "off");
+                    changeSetting(key, on ? 1 : 0, s["label"].str(), on ? tr("On") : tr("Off"));
             }
             else if (type == "integer")
-                ui::label(kFontSemibold, px(theme::kBody), {r.right() - rightW, y, rightW, px(24)}, theme::kPink, formatted(s, current),
+                ui::label(kFontSemibold, px(theme::bodyText()), {r.right() - rightW, y, rightW, px(24)}, theme::kPink, formatted(s, current),
                           ui::Align::Right);
             y += px(26);
-            y += ui::paragraph(kFontBody, px(theme::kSmall), {r.x, y, r.w - rightW, 0}, theme::kFaint, firstSentence(s["help"].str()), 1.35f);
+            y += ui::paragraph(kFontBody, px(theme::smallText()), {r.x, y, r.w - rightW, 0}, theme::kFaint, firstSentence(s["help"].str()), 1.35f);
             if (locked && !s["lockedNote"].str().empty())
-                y += ui::paragraph(kFontBody, px(theme::kSmall), {r.x, y + px(2), r.w, 0}, theme::kAmber, s["lockedNote"].str(), 1.35f) + px(2);
+                y += ui::paragraph(kFontBody, px(theme::smallText()), {r.x, y + px(2), r.w, 0}, theme::kAmber, s["lockedNote"].str(), 1.35f) + px(2);
             if (overridden)
-                y += ui::paragraph(kFontBody, px(theme::kSmall), {r.x, y + px(2), r.w, 0}, theme::kAmber,
-                                   "Set by " + s["env"].str() + " in the launcher's environment.", 1.35f) + px(2);
+                y += ui::paragraph(kFontBody, px(theme::smallText()), {r.x, y + px(2), r.w, 0}, theme::kAmber,
+                                   trf("Set by {0} in the launcher's environment.", {s["env"].str()}), 1.35f) + px(2);
             if (type == "choice")
-                y += px(8) + chips(app, s, {r.x, y + px(8), r.w, 0}, current, enabled);
+                y += px(8) + choiceChips(s, {r.x, y + px(8), r.w, 0}, current, enabled);
             else if (type == "integer")
-                y += px(6) + slider(app, s, {r.x, y + px(6), r.w, 0}, current, enabled);
+                y += px(6) + slider(s, {r.x, y + px(6), r.w, 0}, current, enabled);
             ui::popId();
             return y - r.y + px(20);
         }
@@ -261,13 +262,13 @@ namespace screens
     float drawGameSettings(App &app, Rect r)
     {
         float y = r.y;
-        // asked again each time the sheet opens and when the game ends (it rewrites vcs.ini when F2 changes something)
+        // asked again each time the sheet opens and when the game ends (it writes its settings file)
         static uint64_t lastFrame = 0;
         static bool wasRunning = false;
         const bool fresh = ui::state.frame > lastFrame + 1 || (wasRunning && !app.gameRunning);
         lastFrame = ui::state.frame;
         wasRunning = app.gameRunning;
-        g_game.load(app.gameBuild() / app.gameExe(), fresh && !g_game.loading());
+        g_game.load(app.gameProgram(), fresh && !g_game.loading());
         g_game.poll();
         if (g_game.loading())
             ui::keepAnimating(); // the answer comes within a moment: keep frames coming (the wake hook also does)
@@ -277,23 +278,22 @@ namespace screens
             c = char(c >= 'a' && c <= 'z' ? c - 32 : c);
         ui::eyebrow(r.x, y, theme::kPink, upper);
         y += px(24);
-        y += ui::paragraph(kFontBody, px(theme::kBody), {r.x, y, r.w, 0}, theme::kDim,
-                           std::string("The game's own settings, as ") + app.gameExe() +
-                               " lists them. Changes apply the next time the game starts. While playing, press F2 to "
-                               "change them live (F5 trainer, F6 free camera); key bindings and presets are there too.") +
+        y += ui::paragraph(kFontBody, px(theme::bodyText()), {r.x, y, r.w, 0}, theme::kDim,
+                           trf("Changes apply the next time the game starts. While playing, press {0} to change them live. Key bindings and presets are there too.",
+                               {core::kGame.settingsKey})) +
              px(10);
 
         if (g_game.error == "missing")
         {
-            y += ui::paragraph(kFontBody, px(theme::kBody), {r.x, y, r.w, 0}, theme::kAmber,
-                               std::string("Build ") + app.title() + " first: the settings come from the game itself (" +
-                                   launcher::pathText(g_game.exe) + ").") + px(8);
+            y += ui::paragraph(kFontBody, px(theme::bodyText()), {r.x, y, r.w, 0}, theme::kAmber,
+                               trf("Build {0} first. The settings come from the game itself.", {app.title()})) + px(8);
             return y;
         }
         if (!g_game.error.empty())
         {
-            y += ui::paragraph(kFontBody, px(theme::kBody), {r.x, y, r.w, 0}, theme::kRed, g_game.error) + px(8);
-            if (ui::button("Ask the game again", {r.x, y, ui::buttonWidth("Ask the game again", theme::icon::kRefresh), px(38)},
+            y += ui::paragraph(kFontBody, px(theme::bodyText()), {r.x, y, r.w, 0}, theme::kRed, g_game.error) + px(8);
+            const std::string againL = tr("Ask the game again");
+            if (ui::button(againL, {r.x, y, ui::buttonWidth(againL, theme::icon::kRefresh), px(38)},
                            ButtonStyle::Secondary, theme::icon::kRefresh, !app.gameRunning))
                 g_game.load(g_game.exe, true);
             return y + px(48);
@@ -301,27 +301,26 @@ namespace screens
         if (!g_game.ready())
         {
             ui::spinner(r.x + px(9), y + px(11), px(7), theme::kDim, px(1.8f));
-            ui::label(kFontBody, px(theme::kBody), {r.x + px(26), y, r.w, px(22)}, theme::kDim, "Asking the game for its settings...");
+            ui::label(kFontBody, px(theme::bodyText()), {r.x + px(26), y, r.w, px(22)}, theme::kDim, tr("Asking the game for its settings..."));
             return y + px(34);
         }
-        // VCS_GAME_SETTING=<key>=<value>: one change made as the sheet makes it, once its answer is in (tests,
-        // screenshots: the value then read back from the game over its control port)
+        // SA_LAUNCHER_GAME_SETTING=<key>=<value>: one change made as the page makes it, once the game's answer is in (tests)
         static bool fromEnv = false;
-        if (const char *e = std::getenv("VCS_GAME_SETTING"); e && *e && !fromEnv)
+        if (const char *e = std::getenv("SA_LAUNCHER_GAME_SETTING"); e && *e && !fromEnv)
         {
             fromEnv = true;
             const std::string kv = e;
             if (const size_t eq = kv.find('='); eq != std::string::npos)
-                change(app, kv.substr(0, eq), std::atoi(kv.c_str() + eq + 1), kv.substr(0, eq), kv.substr(eq + 1));
+                changeSetting(kv.substr(0, eq), std::atoi(kv.c_str() + eq + 1), kv.substr(0, eq), kv.substr(eq + 1));
         }
         if (app.gameRunning)
-            y += ui::paragraph(kFontBody, px(theme::kBody), {r.x, y, r.w, 0}, theme::kAmber,
-                               "The game is running: change its settings there with F2 (it would overwrite changes made "
-                               "here). Quit it to change them here.") + px(8);
+            y += ui::paragraph(kFontBody, px(theme::bodyText()), {r.x, y, r.w, 0}, theme::kAmber,
+                               trf("The game is running: change its settings there with {0}. Quit it to change them here.", {core::kGame.settingsKey})) + px(8);
 
-        // the groups, as on Android's side panel
         {
-            std::vector<std::string> names(kGroups, kGroups + kGroupCount);
+            std::vector<std::string> names;
+            for (const char *g : kGroups)
+                names.push_back(tr(g));
             ui::segmented("#game-groups", {r.x, y, r.w, px(38)}, names, g_group);
             y += px(54);
         }
@@ -354,21 +353,21 @@ namespace screens
                 if (mine != sec)
                     continue;
                 shownKeys.push_back(s["key"].str());
-                y += settingRow(app, s, {r.x, y, r.w, 0}, app.gameRunning);
+                y += gameSettingRow(s, {r.x, y, r.w, 0}, app.gameRunning);
             }
             y += px(6);
         }
         if (sections.empty())
-            y += ui::paragraph(kFontBody, px(theme::kBody), {r.x, y, r.w, 0}, theme::kFaint, "Nothing here for this game.") + px(8);
+            y += ui::paragraph(kFontBody, px(theme::bodyText()), {r.x, y, r.w, 0}, theme::kFaint, tr("Nothing here for this game.")) + px(8);
 
         if (!g_note.empty())
-            y += ui::paragraph(kFontBody, px(theme::kSmall), {r.x, y, r.w, 0}, g_noteColor, g_note, 1.35f) + px(8);
+            y += ui::paragraph(kFontBody, px(theme::smallText()), {r.x, y, r.w, 0}, g_noteColor, g_note, 1.35f) + px(8);
         y += px(4);
         rect({r.x, y, r.w, 1}, theme::ink(0.06f));
         y += px(18);
         {
-            const std::string group = kGroups[g_group];
-            const std::string reset = g_confirmReset ? "Reset " + group + ": sure?" : "Reset " + group + " to defaults";
+            const std::string group = tr(kGroups[g_group]);
+            const std::string reset = trf(g_confirmReset ? TR_NOOP("Reset {0}: sure?") : TR_NOOP("Reset {0} to defaults"), {group});
             const float w1 = ui::buttonWidth(reset, theme::icon::kUndo);
             if (ui::button(reset, {r.x, y, w1, px(38)}, g_confirmReset ? ButtonStyle::Danger : ButtonStyle::Ghost, theme::icon::kUndo,
                            !app.gameRunning))
@@ -378,7 +377,7 @@ namespace screens
                     std::string why;
                     if (g_game.resetAll(shownKeys, why))
                     {
-                        g_note = group + ": back to the game's defaults.";
+                        g_note = trf("{0}: back to the game's defaults.", {group});
                         g_noteColor = theme::kTeal;
                     }
                     else
@@ -390,14 +389,15 @@ namespace screens
                 g_confirmReset = !g_confirmReset;
             }
             std::error_code ec;
-            if (ui::button("Open vcs.ini", {r.x + w1 + px(8), y, ui::buttonWidth("Open vcs.ini", theme::icon::kDocument), px(38)},
+            const std::string openL = trf("Open {0}", {core::kGame.settingsFile});
+            if (ui::button(openL, {r.x + w1 + px(8), y, ui::buttonWidth(openL, theme::icon::kDocument), px(38)},
                            ButtonStyle::Ghost, theme::icon::kDocument, std::filesystem::is_regular_file(g_game.ini, ec)))
                 launcher::openFile(g_game.ini);
             y += px(48);
         }
-        y += ui::paragraph(kFontBody, px(theme::kSmall), {r.x, y, r.w, 0}, theme::kFaint,
-                           "Saved in " + launcher::pathText(g_game.ini) + ", the file the game reads and writes. A dot marks "
-                           "a setting changed from the game's default; hover a name for its whole description.", 1.35f);
+        y += ui::paragraph(kFontBody, px(theme::smallText()), {r.x, y, r.w, 0}, theme::kFaint,
+                           trf("Saved in {0}. A dot marks a setting changed from the game's default. Hover a name for its whole description.",
+                               {launcher::pathText(g_game.ini)}), 1.35f);
         return y;
     }
 }

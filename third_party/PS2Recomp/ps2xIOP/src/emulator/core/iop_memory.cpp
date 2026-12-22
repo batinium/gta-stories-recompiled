@@ -34,17 +34,13 @@ namespace ps2x::iop::detail
         std::fill(m_owned.begin(), m_owned.end(), uint8_t{0});
         std::fill(m_scratch.begin(), m_scratch.end(), uint8_t{0});
         m_hardware.clear();
+        m_hardwarePage.fill(0u);
         m_allocations.clear();
         m_heapCursor = HeapBase;
         m_interruptStatus = 0;
         m_interruptMask = 0;
         m_interruptControl = 1;
         m_dmaStart.reset();
-    }
-
-    uint32_t IopMemory::physicalAddress(uint32_t address) noexcept
-    {
-        return address & 0x1FFFFFFFu;
     }
 
     uint8_t IopMemory::read8(uint32_t address) const
@@ -74,7 +70,7 @@ namespace ps2x::iop::detail
         return static_cast<uint16_t>(read8(address) | (static_cast<uint16_t>(read8(address + 1u)) << 8u));
     }
 
-    uint32_t IopMemory::read32(uint32_t address) const
+    uint32_t IopMemory::read32Slow(uint32_t address) const
     {
         const uint32_t phys = physicalAddress(address);
         if ((phys & 3u) == 0u && phys + 3u < RamSize)
@@ -246,14 +242,8 @@ namespace ps2x::iop::detail
             static const bool trace = std::getenv("PS2X_TRACE_SPU") != nullptr;
             static int traced = 0;
             if (trace && address >= Spu2Base && address < Spu2End && traced++ < 3000)
-            {
-                const auto it = m_hardware.find(address);
-                std::fprintf(stderr, "[spu] r32 0x%08x -> 0x%08x\n", address, it != m_hardware.end() ? it->second : 0u);
-            }
+                std::fprintf(stderr, "[spu] r32 0x%08x -> 0x%08x\n", address, storedHardware(address));
         }
-        const auto value = m_hardware.find(address);
-        if (value != m_hardware.end())
-            return value->second;
         switch (address)
         {
         case 0x1F801070u:
@@ -262,8 +252,8 @@ namespace ps2x::iop::detail
             return m_interruptMask;
         case 0x1F801078u:
             return m_interruptControl;
-        default:
-            return 0u;
+        default: // the three above are never stored (writeHardware32)
+            return storedHardware(address);
         }
     }
 
@@ -292,26 +282,22 @@ namespace ps2x::iop::detail
             break;
         }
 
-        m_hardware[address] = value;
+        storeHardware(address, value);
         if ((address != kDmaSpu0Chcr && address != kDmaSpu1Chcr) || (value & kDmaStart) == 0u)
             return;
 
         const bool secondCore = address == kDmaSpu1Chcr;
-        m_hardware[address] = value & ~kDmaStart;
+        storeHardware(address, value & ~kDmaStart);
 
         const uint32_t blockControlAddress = address - sizeof(uint32_t);
-        uint32_t blockControl = 0u;
-        if (const auto current = m_hardware.find(blockControlAddress); current != m_hardware.end())
-            blockControl = current->second;
+        const uint32_t blockControl = storedHardware(blockControlAddress);
         const uint32_t wordsPerBlock = std::max<uint32_t>(blockControl & 0xFFFFu, 1u);
         const uint32_t blockCount = std::max<uint32_t>(blockControl >> 16u, 1u);
         const uint64_t transferWords = static_cast<uint64_t>(wordsPerBlock) * blockCount;
         uint64_t delay = std::max<uint64_t>(transferWords * 2u, 64u);
         if (m_spu2) // [gta-recomp] move the data (CHCR bit 0: from IOP RAM to the SPU2)
         {
-            uint32_t madr = 0u;
-            if (const auto current = m_hardware.find(address - 8u); current != m_hardware.end())
-                madr = current->second;
+            const uint32_t madr = storedHardware(address - 8u);
             delay = m_spu2->dmaTransfer(secondCore ? 1u : 0u, m_ram.data(), RamSize, madr,
                                         static_cast<uint32_t>(std::min<uint64_t>(transferWords * 4u, RamSize)), (value & 1u) != 0u);
         }
@@ -345,7 +331,13 @@ namespace ps2x::iop::detail
             return address;
         }
 
-        uint32_t candidate = alignUp(m_heapCursor, alignment);
+        // [sa] The lowest free place that is large enough, as on the console, so memory that was given back is used again: a game
+        // that loads and frees sound banks all the time ran out of it. PS2X_IOP_HEAP_REUSE=0: always behind the last one, as before.
+        static const bool reuse = [] {
+            const char *e = std::getenv("PS2X_IOP_HEAP_REUSE");
+            return !(e && *e == '0');
+        }();
+        uint32_t candidate = alignUp(reuse ? HeapBase : m_heapCursor, alignment);
         for (;;)
         {
             bool overlap = false;
@@ -383,9 +375,33 @@ namespace ps2x::iop::detail
         return true;
     }
 
-    uint32_t IopMemory::maxFreeMemory() const
+    uint32_t IopMemory::maxFreeMemory() const // [sa] the largest free place
     {
-        return m_heapCursor < HeapLimit ? HeapLimit - m_heapCursor : 0u;
+        uint32_t largest = 0u;
+        forEachGap([&](uint32_t size) { largest = std::max(largest, size); });
+        return largest;
+    }
+
+    uint32_t IopMemory::totalFreeMemory() const // [sa]
+    {
+        uint32_t total = 0u;
+        forEachGap([&](uint32_t size) { total += size; });
+        return total;
+    }
+
+    void IopMemory::forEachGap(const std::function<void(uint32_t)> &gap) const
+    {
+        std::vector<Allocation> blocks = m_allocations;
+        std::sort(blocks.begin(), blocks.end(), [](const Allocation &a, const Allocation &b) { return a.address < b.address; });
+        uint32_t end = HeapBase;
+        for (const Allocation &block : blocks)
+        {
+            if (block.address > end)
+                gap(block.address - end);
+            end = std::max(end, block.address + block.size);
+        }
+        if (end < HeapLimit)
+            gap(HeapLimit - end);
     }
 
     std::optional<IopMemory::Allocation> IopMemory::allocationContaining(uint32_t address) const

@@ -1,9 +1,12 @@
-// Metal backend (macOS, docs/LAUNCHER.md "macOS"): the same one instanced draw as Direct3D 11 and Vulkan, from the
-// same ui.hlsl (MSL through glslang + SPIRV-Cross, tools/hlsl_msl.py; compiled here when the renderer starts - the
-// Command Line Tools have no Metal compiler, the OS has one). Objective-C++ with ARC.
+// Metal backend (macOS and iOS, docs/LAUNCHER.md "Renderers"): the same one instanced draw as Direct3D 11 and Vulkan,
+// from the same ui.hlsl (MSL through glslang + SPIRV-Cross, tools/hlsl_msl.py; compiled here when the renderer starts -
+// the Command Line Tools have no Metal compiler, the OS has one; the same MSL text serves iOS 16, no offline
+// metal -mios-version-min step). Objective-C++ with ARC.
 //
-// - The window's CAMetalLayer (platform_macos.mm makes it), BGRA8 UNORM in sRGB: the values as they are, as the
-//   other backends' UNORM swap chains.
+// - The window's CAMetalLayer, BGRA8 UNORM in sRGB: the values as they are, as the other backends' UNORM swap chains.
+//   The handle is that layer (platform_macos.mm makes it), or a view: an NSView (macOS) / UIView (iOS) whose layer is
+//   one, else a CAMetalLayer of ours that fills the view (a sublayer on iOS, the layer on macOS). The drawable's size is
+//   what the caller asks for (pixels); the layer's contentsScale is the view's own scale.
 // - A latency of one frame: rendererWaitForFrame waits until the GPU has finished the previous frame before input is
 //   read, as D3D11's frame latency waitable.
 // - Instances in a per-frame shared buffer (memcpy, no staging), the glyph atlas updated by its dirty rect.
@@ -16,6 +19,12 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import <TargetConditionals.h>
+#if TARGET_OS_IOS
+#import <UIKit/UIKit.h>
+#else
+#import <AppKit/AppKit.h>
+#endif
 
 #include "ui_ps.msl.h"
 #include "ui_vs.msl.h"
@@ -49,6 +58,8 @@ namespace render
             id<MTLRenderPipelineState> pipeline = nil;
             id<MTLSamplerState> sampler = nil;
             CAMetalLayer *layer = nil;
+            id view = nil;          // the UIView / NSView the layer came from (null: the caller's layer as it is)
+            bool ownLayer = false;  // the layer is ours, made for the view: its frame follows the view's bounds
             id<MTLTexture> offscreen = nil;
             id<CAMetalDrawable> drawable = nil;
             id<MTLCommandBuffer> pending = nil; // rendered, not yet committed (rendererPresent commits)
@@ -63,6 +74,57 @@ namespace render
             bool loseDevice = false;
         };
         State mtl;
+
+        // the CAMetalLayer a handle stands for (renderer.h): the layer itself, or a view's - made when the view has
+        // none. `owned` says it is ours and has to follow the view's bounds and scale
+        CAMetalLayer *layerFor(id handle, __strong id &viewOut, bool &owned)
+        {
+            viewOut = nil;
+            owned = false;
+            if ([handle isKindOfClass:[CAMetalLayer class]])
+                return (CAMetalLayer *)handle;
+#if TARGET_OS_IOS
+            UIView *view = [handle isKindOfClass:[UIView class]] ? (UIView *)handle : nil;
+            if (!view)
+                return nil;
+            viewOut = view;
+            if ([view.layer isKindOfClass:[CAMetalLayer class]]) // a view of layerClass CAMetalLayer (the usual way)
+                return (CAMetalLayer *)view.layer;
+            CAMetalLayer *layer = [CAMetalLayer layer];
+            [view.layer addSublayer:layer];
+#else
+            NSView *view = [handle isKindOfClass:[NSView class]] ? (NSView *)handle : nil;
+            if (!view)
+                return nil;
+            viewOut = view;
+            if ([view.layer isKindOfClass:[CAMetalLayer class]])
+                return (CAMetalLayer *)view.layer;
+            CAMetalLayer *layer = [CAMetalLayer layer];
+            view.wantsLayer = YES;
+            view.layer = layer;
+#endif
+            owned = true;
+            return layer;
+        }
+
+        // the view's scale (pixels per point) and, for a layer of ours, its frame; once per frame (a rotation or a
+        // resize changes both; the drawable's size is set from the pixels the caller asks for)
+        void syncLayerToView()
+        {
+            if (!mtl.view || !mtl.layer)
+                return;
+#if TARGET_OS_IOS
+            UIView *view = (UIView *)mtl.view;
+            const CGFloat scale = view.window.screen.nativeScale > 0 ? view.window.screen.nativeScale : view.contentScaleFactor;
+            if (mtl.ownLayer)
+                mtl.layer.frame = view.bounds;
+#else
+            NSView *view = (NSView *)mtl.view;
+            const CGFloat scale = view.window ? view.window.backingScaleFactor : 1.0;
+#endif
+            if (scale > 0 && mtl.layer.contentsScale != scale)
+                mtl.layer.contentsScale = scale;
+        }
 
         bool fail(std::string &error, const char *what, NSError *e)
         {
@@ -81,7 +143,7 @@ namespace render
                 fail(error, "shader", e);
                 return nil;
             }
-            return [lib newFunctionWithName:@"vcs_main"];
+            return [lib newFunctionWithName:@"sa_main"]; // tools/hlsl_msl.py ENTRY
         }
 
         bool createPipeline(std::string &error)
@@ -187,8 +249,12 @@ namespace render
             }
             CAMetalLayer *layer = mtl.layer;
             const int w = mtl.width, h = mtl.height;
+            id view = mtl.view;
+            const bool ownLayer = mtl.ownLayer;
             mtl = State();
             mtl.layer = layer;
+            mtl.view = view;
+            mtl.ownLayer = ownLayer;
             mtl.width = w;
             mtl.height = h;
         }
@@ -251,7 +317,16 @@ namespace render
     {
         @autoreleasepool
         {
-            mtl.layer = window ? (__bridge CAMetalLayer *)window : nil;
+            mtl = State();
+            if (window)
+            {
+                mtl.layer = layerFor((__bridge id)window, mtl.view, mtl.ownLayer);
+                if (!mtl.layer)
+                {
+                    error = "Metal: the window handle is not a CAMetalLayer, an NSView or a UIView";
+                    return false;
+                }
+            }
             mtl.width = std::max(width, 1);
             mtl.height = std::max(height, 1);
             if (create(error))
@@ -265,6 +340,31 @@ namespace render
     {
         destroy();
         mtl = State();
+    }
+
+    // iOS: the view's layer is another one after the app's window was remade; the device and the atlas stay
+    void rendererSetNativeWindow(void *window)
+    {
+        @autoreleasepool
+        {
+            if (!mtl.device || !mtl.layer || !window)
+                return; // offscreen, or the window is gone: the next present has no drawable and skips the frame
+            id view = nil;
+            bool owned = false;
+            CAMetalLayer *layer = layerFor((__bridge id)window, view, owned);
+            if (!layer || layer == mtl.layer)
+                return;
+            for (id<MTLCommandBuffer> c : mtl.inFlight)
+                [c waitUntilCompleted];
+            mtl.layer = layer;
+            mtl.view = view;
+            mtl.ownLayer = owned;
+            mtl.layer.device = mtl.device;
+            mtl.layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+            mtl.layer.framebufferOnly = YES;
+            mtl.layer.maximumDrawableCount = 2;
+            mtl.layer.drawableSize = CGSizeMake(mtl.width, mtl.height);
+        }
     }
 
     // the frame this slot held must be done before its instance buffer is written again (and, with a window, a
@@ -294,6 +394,7 @@ namespace render
                 else
                     makeOffscreen();
             }
+            syncLayerToView();
             uploadAtlas();
             const size_t count = uploadInstances();
             id<MTLTexture> target = mtl.offscreen;
@@ -337,8 +438,10 @@ namespace render
     {
         @autoreleasepool
         {
+#if !TARGET_OS_IOS // iOS always syncs to the display (CAMetalLayer has no displaySyncEnabled there)
             if (mtl.layer && mtl.layer.displaySyncEnabled != vsync)
                 mtl.layer.displaySyncEnabled = vsync;
+#endif
             if (mtl.pending)
             {
                 if (mtl.drawable)

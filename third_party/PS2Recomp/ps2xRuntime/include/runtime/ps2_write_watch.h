@@ -19,6 +19,9 @@ namespace ps2writewatch
 
     uint8_t *allocate(size_t bytes); // guest RAM (zeroed); new[] when write watch is off or unavailable
     void release(uint8_t *ram);
+    // [sa] bytes of the allocated block the game may touch: less than the request only on Windows when the commit failed for
+    // the whole block (the lower half is kept); 0 = the whole block (every other case)
+    size_t usableBytes();
 
     bool enabled();
     // the pages written since the last fold get a new generation; returns how many. One thread at a time (the one that

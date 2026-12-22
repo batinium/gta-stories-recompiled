@@ -24,9 +24,26 @@ elseif(PS2X_CPU STREQUAL "ARM64")
     # runs through sse2neon (../CMakeLists.txt, USE_SSE2NEON).
     set(_ps2x_arch_msvc "")
     set(_ps2x_arch_clang "-mcpu=apple-m1")
+    if(IOS)
+        # [ios] The A9 is the oldest chip iOS / iPadOS 16 runs on (iPad 5th generation, the first iPad Pro; iPhones start at the A11):
+        # ARMv8.0, no LSE atomics, no RDM, no fp16. Scheduled for the newer ones. tools/ios_pack.py uses the same, tools/ios_arch_check.py
+        # looks at the result.
+        set(_ps2x_arch_clang -mcpu=apple-a9 -mtune=apple-m1)
+    endif()
+    if(UNIX AND NOT APPLE AND NOT ANDROID)
+        # [sa] Linux on 64-bit ARM (docs/LINUX.md "ARM64"): ARMv8.0-A as on Android below - a Raspberry Pi 4 (Cortex-A72) has no LSE
+        # atomics; -moutline-atomics picks them at run time where the CPU has them (a Raspberry Pi 5, the handhelds)
+        set(_ps2x_arch_clang -march=armv8-a -moutline-atomics)
+    endif()
     if(ANDROID)
-        # [android] phones with Vulkan 1.3 (docs/ANDROID.md): ARMv8.2-A (Cortex-A55/A76 and newer) is every one of them
-        set(_ps2x_arch_clang "-march=armv8.2-a")
+        # [android] ARMv8.0-A is the baseline (issues #13, #15: a Snapdragon 662 / 680 is Cortex-A73 + A53, no LSE atomics, no
+        # RDM, and stopped at the first such instruction with SIGILL). Vulkan 1.3 does not mean ARMv8.2: the first ARMv8.0 phones
+        # run it. -moutline-atomics (added where the options are set below) calls clang's __aarch64_* helpers for atomics,
+        # which use LSE where the CPU has it (a run-time test of AT_HWCAP) and an ldxr / stxr loop where not.
+        # SA_ANDROID_ARCH: another -march for measurements (docs/ANDROID.md "Speed on phones"); a pack made with one that is
+        # not armv8-a says so in pack.json ("arch") and an ARMv8.0 phone refuses it.
+        set(SA_ANDROID_ARCH "armv8-a" CACHE STRING "Android: the -march of the native code (armv8-a runs on every phone; armv8.2-a only on newer ones)")
+        set(_ps2x_arch_clang "-march=${SA_ANDROID_ARCH}")
     endif()
 else()
     message(FATAL_ERROR "PS2X_CPU=${PS2X_CPU}: AVX2, AVX, SSE4 or ARM64")
@@ -78,7 +95,15 @@ function(EnableFastReleaseMode TargetName)
     # [gta-recomp] macOS: Apple's clang takes the same flags (it fell into the generic branch below before and lost
     # -ffp-contract=off). arm64 always has FMA, so FP contraction is off in every configuration there, not only Release.
     if((CMAKE_CXX_COMPILER_ID STREQUAL "Clang" OR CMAKE_CXX_COMPILER_ID STREQUAL "AppleClang") AND NOT MSVC)
-        if(APPLE OR ANDROID) # [android] arm64 as on macOS: FP contraction off in every configuration
+        if(ANDROID) # [android] as macOS below; SA_ANDROID_OPT / SA_ANDROID_FLAGS for measurements (docs/ANDROID.md)
+            set(SA_ANDROID_OPT "2" CACHE STRING "Android: the optimisation level of the native code (2 or 3)")
+            set(SA_ANDROID_FLAGS "" CACHE STRING "Android: more compile flags for the native code (a ;-list)")
+            target_compile_options(${TargetName} PRIVATE -ffp-contract=off -fno-strict-aliasing
+                $<$<CONFIG:Release>:-O${SA_ANDROID_OPT} -DNDEBUG ${_ps2x_arch_clang} -moutline-atomics -fno-math-errno -fno-stack-protector ${SA_ANDROID_FLAGS}>)
+        elseif(APPLE) # arm64: FP contraction off in every configuration
+            target_compile_options(${TargetName} PRIVATE -ffp-contract=off -fno-strict-aliasing
+                $<$<CONFIG:Release>:-O2 -DNDEBUG ${_ps2x_arch_clang} -fno-math-errno -fno-stack-protector>)
+        elseif(PS2X_CPU STREQUAL "ARM64") # [sa] Linux on 64-bit ARM: as macOS (-fcf-protection is x86's)
             target_compile_options(${TargetName} PRIVATE -ffp-contract=off -fno-strict-aliasing
                 $<$<CONFIG:Release>:-O2 -DNDEBUG ${_ps2x_arch_clang} -fno-math-errno -fno-stack-protector>)
         else()
@@ -100,7 +125,7 @@ function(EnableFastReleaseMode TargetName)
             endif()
         elseif(PS2X_LTO STREQUAL "THIN")
             target_compile_options(${TargetName} PRIVATE $<$<CONFIG:Release>:-flto=thin>)
-            if(_type STREQUAL "EXECUTABLE")
+            if(_type STREQUAL "EXECUTABLE" OR _type STREQUAL "SHARED_LIBRARY") # [android] libmain.so and the game pack
                 target_link_options(${TargetName} PRIVATE $<$<CONFIG:Release>:-flto=thin
                                     -Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/lto-cache
                                     -Wl,--thinlto-cache-policy=cache_size_bytes=1g:prune_after=72h>)

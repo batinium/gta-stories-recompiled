@@ -6,7 +6,7 @@
 //   F3  toggle the overlay (numbers + frame-time graph)
 //   F4  start / stop recording samples to perf_<date>_<time>.csv in the working directory
 // PS2X_PERF_LOG=<file.csv> records from boot (plus a "[perf]" summary line on stderr every 5 s) - for scripted runs;
-// tools/perf_report.py summarises a recording.
+// A recording is a plain CSV, one row per sample.
 #pragma once
 
 #include <cstdint>
@@ -53,6 +53,20 @@ namespace ps2perf
         TexCreateUs,
         TexKBytes,
         TexDecodeUs, // [gta-recomp] the GS stage decoding them (mip chains and, D3D11, their creation: makeTextureEarly)
+        // [sa] SA_DRAW_STATS=1: draws and vertices per RenderWare PS2 pipeline bucket (world/building, vehicle,
+        // skinned ped, 2D/HUD, post)
+        SaWorldDraws,
+        SaWorldVertices,
+        SaVehicleDraws,
+        SaVehicleVertices,
+        SaPedDraws,
+        SaPedVertices,
+        Sa2dDraws,
+        Sa2dVertices,
+        SaPostDraws,
+        SaPostVertices,
+        SaHudClassified, // [sa] primitives the HUD classifier named an element
+        SaHudHidden,     // [sa] ... and hid
         Count
     };
 
@@ -108,9 +122,17 @@ namespace ps2perf
     };
     using InfoProvider = std::function<void(std::vector<InfoLine> &lines)>;
     void setInfoProvider(InfoProvider provider);
+    // [sa] With a hook set, F3 calls it instead of toggling the overlay: the host decides what F3 shows (it cycles its own
+    // pages and turns this overlay on with setOverlay for one of them). Main thread.
+    void setF3Hook(std::function<void()> hook);
+    // [sa] Tool keys (game/sa_toolkeys.h): with a test set, F3 / F4 fire when it says so (`perfLog`: the F4 log, else the F3 overlay)
+    // instead of the hard-coded F3 / F4 presses, so the host decides the key and the chord. Main thread. None: F3 / F4 as before.
+    void setKeyTest(std::function<bool(bool perfLog)> test);
     // [gta-recomp] The last closed game frame: its wall time and the EE thread's busy part (game + render + IOP, the
     // wait for pacing left out) in ms - for governors on the game thread (any thread).
     void lastFrame(float &frameMs, float &busyMs);
+    // [sa jrec] The last closed game frame's EE thread phases in ms (game code, render submit, IOP). Any thread.
+    void lastPhases(float &gameMs, float &renderMs, float &iopMs);
     // The overlay's numbers for the last second as one line (control channel "perf").
     std::string summaryLine();
     // Closes a running recording (end of run).

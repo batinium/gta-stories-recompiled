@@ -1,10 +1,10 @@
-// Task: a build, the installer, a disc copy, an update, a report or a restore takes the window. A large percentage
+// Task: a build, the installer, a disc copy or a restore takes the window. A large percentage
 // whose digits roll, a bar with a sheen, the time so far and left, the stages as a timeline whose spinners turn into
 // checks, and the log in a drawer that rises from the bottom. A failure slides in a card with what went wrong and what
 // to do; success says so and offers what's next.
 #include "shell.h"
 
-#include "model/offline.h" // [offline]
+#include "core/i18n.h"
 #include "model/system.h"
 #include "platform/platform.h"
 
@@ -24,35 +24,34 @@ namespace screens
         double g_finishedAt = -1;
         const launcher::Task *g_seenTask = nullptr;
 
+        // what a finished job says, by its kind; the others are in doneMessage()
+        constexpr const char *kDone[][2] = {
+            {"self_update", TR_NOOP("Updated. The launcher restarts, then rebuild the game from Home.")},
+            {"report", TR_NOOP("The report is ready.")},
+            {"android_pack", TR_NOOP("The pack is ready. Copy it to your phone and import it in the app. Don't share it.")},
+            {"restore", TR_NOOP("Saves restored. Your previous saves are in a backup too.")},
+            {"android_apk", TR_NOOP("The Android app is built. It has no game code, so you can share it.")},
+            {"android_sdk", TR_NOOP("The Android build tools are installed.")},
+            {"home_migrate", TR_NOOP("Your data is copied. The old folders are untouched.")},
+            {"home_disc", TR_NOOP("The disc is copied to the data folder.")},
+            {"disc_shrink", TR_NOOP("The game now uses the smaller copy. Your .iso is still there: delete it yourself if you want the space.")},
+            {"ios_build", TR_NOOP("Built. It contains your game code, so don't share it.")},
+            {"ios_file", TR_NOOP("Your iPhone app is ready. Don't share it: your game is in it.")},
+            {"ios_run", TR_NOOP("Started. If it doesn't open, trust your Apple ID in Settings > General > VPN & Device Management.")},
+            {"ios_disc", TR_NOOP("The disc is on the device.")},
+            {"phone_install", TR_NOOP("Installed. Open the app on your phone.")},
+        };
+
         std::string doneMessage(const launcher::Task &t, double elapsed)
         {
             if (t.kind == "tools")
-                return t.result["message"].str().empty() ? "The build tools are installed." : t.result["message"].str();
-            if (t.kind == "update" && t.result["rebuild_launcher"].boolean())
-                return "Updated to " + t.result["version"].str() +
-                       ". Run start-windows.bat (or ./start.sh) to rebuild the launcher, then Update the build in the launcher.";
-            if (t.kind == "update")
-                return t.result["restart"].boolean()
-                           ? "Updated to " + t.result["version"].str() + ". Restart the launcher to use it, then update the build."
-                           : "You already have the newest release (" + t.result["version"].str() + ").";
-            if (t.kind == "install")
-                return "The game's files are in place.";
+                return t.result["message"].str().empty() ? tr("The build tools are installed.") : t.result["message"].str();
             if (t.kind == "rip")
-                return "Copied to " + t.result["iso"].str() + ".";
-            if (t.kind == "report")
-                return "The report is ready: a zip of the logs, no game files, no saves.";
-            if (t.kind == "android_pack")
-                return "Done in " + duration(elapsed) + ". Your file: libvcs_game.so.gz (" +
-                       std::to_string(std::max(1, int(t.result["size"].num() / (1024 * 1024)))) + " MB), in " + t.result["folder"].str() + ".";
-            if (t.kind == "phone_log" || t.kind == "ios_log")
-                return "That is the log of the " + std::string(t.kind == "phone_log" ? "phone" : "device") + ".";
-            if (t.kind == "android_apk")
-                return "The Android app is built (in " + duration(elapsed) + ").";
-            if (t.kind == "phone_copy")
-                return "Copied.";
-            if (t.kind == "restore")
-                return "Saves restored. The card as it was is in a backup too.";
-            return "Done in " + duration(elapsed) + "." + (t.kind == "build" ? " The game is ready." : "");
+                return trf("Copied to {0}.", {t.result["iso"].str()});
+            for (const auto &[kind, text] : kDone)
+                if (t.kind == kind)
+                    return tr(text);
+            return trf(t.kind == "build" ? "Done in {0}. The game is ready." : "Done in {0}.", {duration(elapsed)});
         }
 
         // one row of the timeline
@@ -75,9 +74,9 @@ namespace screens
                 rect({r.x + px(12) - px(1), r.y - px(12), px(2), px(12) + px(2)}, theme::ink(0.07f));
             ui::statusBadge(ui::id("#stage", int(i)), r.x + px(12), r.y + h * 0.5f, px(10), status);
             const Color c = running ? theme::kText : broke ? theme::kRed : theme::kDim;
-            ui::label(running ? kFontSemibold : kFontBody, px(theme::kBody), {r.x + px(36), r.y, r.w - px(120), h}, c, s.title);
+            ui::label(running ? kFontSemibold : kFontBody, px(theme::bodyText()), {r.x + px(36), r.y, r.w - px(120), h}, c, s.title);
             if (s.end != 0 || running)
-                ui::label(kFontBody, px(theme::kSmall), {r.right() - px(90), r.y, px(90), h}, theme::kFaint,
+                ui::label(kFontBody, px(theme::smallText()), {r.right() - px(90), r.y, px(90), h}, theme::kFaint,
                           duration(std::max(0.0, (s.end != 0 ? s.end : now) - s.start)), ui::Align::Right);
             return h + px(12);
         }
@@ -102,9 +101,11 @@ namespace screens
         const double elapsed = (t.finished ? t.endTime : now) - t.startTime;
 
         // the log drawer takes the bottom of the window when it's open
-        const bool drawerOpen = shell.showLog || failed;
+        // (a failure's card needs the room: the drawer is smaller beside it, and on a narrow window - a phone - closed until asked)
+        const bool narrow = r.w < px(600);
+        const bool drawerOpen = shell.showLog || (failed && !narrow);
         ui::spring(g_drawer, drawerOpen ? 1.0f : 0.0f, 220, 0.86f);
-        const float drawerH = std::min(r.h * 0.42f, px(300));
+        const float drawerH = failed ? std::min(r.h * 0.30f, px(220)) : std::min(r.h * 0.42f, px(300));
         const float drawerY = r.bottom() - drawerH * core::clamp01(g_drawer.value);
 
         const float width = std::min(r.w - px(80), px(820));
@@ -112,25 +113,8 @@ namespace screens
         float y = col.y;
 
         pushReveal(since, 0);
-        const char *eyebrow = !t.finished ? "IN PROGRESS" : t.cancelled ? "STOPPED" : failed ? "DIDN'T WORK" : "DONE";
-        // [storiesbuild] the GTA Stories tab's builds: which of them this is, and what comes after
-        const launcher::App::StoriesPlan &plan = app.storiesPlan;
-        const bool inPlan = plan.active && plan.started && !plan.steps.empty() && (t.kind == "build" || t.kind == "tools");
-        std::string planEyebrow, planNote;
-        if (inPlan)
-        {
-            planEyebrow = std::string(!t.finished ? "GTA STORIES  ·  IN PROGRESS" : failed ? "GTA STORIES  ·  DIDN'T WORK" : "GTA STORIES") +
-                          (plan.steps.size() > 1 ? "  ·  STEP " + std::to_string(std::min(plan.index + 1, plan.steps.size())) + " OF " +
-                                                       std::to_string(plan.steps.size())
-                                                 : "");
-            eyebrow = planEyebrow.c_str();
-            const bool more = plan.index + 1 < plan.steps.size();
-            if (!t.finished)
-                planNote = more && plan.play ? "The next build follows, then GTA Stories starts."
-                           : more            ? "The next build follows."
-                           : plan.play       ? "GTA Stories starts when it is done."
-                                             : "";
-        }
+        const std::string &eyebrow = tr(!t.finished ? "IN PROGRESS" : t.cancelled ? "STOPPED" : failed ? "DIDN'T WORK" : "DONE");
+        const std::string planNote;
         const Color eyebrowColor = !t.finished ? theme::kPink : failed ? theme::kRed : t.cancelled ? theme::kDim : theme::kTeal;
         y = header({col.x, y, col.w, 0}, eyebrow, eyebrowColor, t.title, planNote);
         popReveal();
@@ -139,25 +123,32 @@ namespace screens
         if (!t.finished)
         {
             pushReveal(since, 1);
-            const std::string stageTitle = t.stages.empty() ? "Starting" : t.stages.back().title;
+            const std::string stageTitle = t.stages.empty() ? tr("Starting") : t.stages.back().title;
             if (t.total > 0)
             {
                 const int pct = int(100.0 * t.done / t.total);
                 const float size = fontFound(kFontBrand) ? px(80) : px(64);
-                const FontMetrics m = metrics(kFontBrand, size); // Pricedown when installed: GTA's money counter
+                const FontMetrics m = metrics(kFontBrand, size); // the brand font when installed
                 const float base = y + m.ascent;
                 const float numW = ui::rollingNumber(ui::id("#pct"), kFontBrand, size, col.x - px(2), base, theme::kText, pct);
                 drawText(kFontBrand, size * 0.5f, col.x + numW + px(4), base, theme::kDim, "%");
                 const float tx = col.x + numW + px(44);
                 ui::label(kFontSemibold, px(17), {tx, base - px(46), col.right() - tx, px(26)}, theme::kText, stageTitle);
-                std::string line = duration(elapsed) + " so far";
+                std::string line = trf("{0} so far", {duration(elapsed)});
                 if (t.note == "compiling")
-                    line += "  \xC2\xB7  " + std::to_string(t.done) + " of " + std::to_string(t.total) + " steps";
-                if (t.eta >= 0)
-                    line += "  \xC2\xB7  about " + duration(t.eta) + " left in this step";
+                    line += "  \xC2\xB7  " + trf("{0} of {1} steps", {std::to_string(t.done), std::to_string(t.total)});
+                // the estimate is steps done against steps left: it says 0 while the last, biggest file compiles. When no step
+                // finished for a while, say what is going on instead of a number that looks stuck
+                const double stalled = t.lastStep > 0 ? now - t.lastStep : 0;
+                if (t.note == "compiling" && stalled > 45)
+                    line += "  \xC2\xB7  " + trf("{0} on one large file (that's normal)", {duration(stalled)});
+                else if (t.eta >= 60)
+                    line += "  \xC2\xB7  " + trf("about {0} left in this step", {duration(t.eta)});
+                else if (t.eta >= 0)
+                    line += "  \xC2\xB7  " + tr("less than a minute left in this step");
                 else if (t.note == "linking") // the link's progress is its time against the last link's
-                    line += "  \xC2\xB7  longer than the last time";
-                ui::label(kFontBody, px(theme::kSmall), {tx, base - px(18), col.right() - tx, px(20)}, theme::kFaint, line);
+                    line += "  \xC2\xB7  " + tr("taking longer than last time");
+                ui::label(kFontBody, px(theme::smallText()), {tx, base - px(18), col.right() - tx, px(20)}, theme::kFaint, line);
                 y = base + m.descent + px(14);
                 ui::progressBar(ui::id("#bar"), {col.x, y, col.w, px(8)}, float(t.done) / float(t.total), theme::kPink, theme::kPinkHi);
             }
@@ -165,10 +156,10 @@ namespace screens
             {
                 ui::label(kFontSemibold, px(22), {col.x, y, col.w, px(34)}, theme::kText, stageTitle);
                 y += px(42);
-                std::string line = duration(elapsed) + " so far";
+                std::string line = trf("{0} so far", {duration(elapsed)});
                 if (t.note == "linking") // the first optimised link: nothing to estimate it from
-                    line += "  \xC2\xB7  one long step: the whole game is optimised at once";
-                ui::label(kFontBody, px(theme::kSmall), {col.x, y, col.w, px(20)}, theme::kFaint, line);
+                    line += "  \xC2\xB7  " + tr("one long step: optimising the whole game");
+                ui::label(kFontBody, px(theme::smallText()), {col.x, y, col.w, px(20)}, theme::kFaint, line);
                 y += px(30);
                 ui::progressBar(ui::id("#bar"), {col.x, y, col.w, px(8)}, -1, theme::kPink, theme::kPinkHi);
             }
@@ -180,13 +171,56 @@ namespace screens
         {
             // the card slides in and shakes once
             const launcher::ErrorHelp &help = launcher::errorHelp(t.errorCode);
+            // the page this task was started from shows it again when it comes back (Mobile: on the step that started it)
+            shell.outcome = {true, false, false, t.kind, help.title, std::string(help.fix) + (t.errorMessage.empty() ? "" : "\n" + t.errorMessage)};
             const float at = float(ui::state.time - g_finishedAt);
             const float shake = ui::state.motion > 0 && at < 0.5f ? std::sin(at * 46.0f) * (1 - at / 0.5f) * px(7) : 0.0f;
             if (ui::state.motion > 0 && at < 0.5f)
                 ui::keepAnimating();
             const float textW = col.w - px(64);
-            const float h = px(26) + px(28) + (t.errorMessage.empty() ? 0 : ui::paragraphHeight(kFontBody, px(theme::kBody), textW, t.errorMessage) + px(8)) +
-                            ui::paragraphHeight(kFontBody, px(15), textW, help.fix) + px(78);
+            // the buttons, in order; they wrap to a second row when the window is narrow (a phone)
+            const bool retry = t.kind == "build" || t.kind == "tools" || t.kind == "android_pack" || t.kind == "ios_build" || t.kind == "ios_file";
+            enum Act { Again, Manual, OpenLog, CopyLog, ShowLogFile, Report, Close };
+            struct Button
+            {
+                Act act;
+                std::string text;
+                char32_t icon;
+                ButtonStyle style;
+            };
+            std::vector<Button> buttons;
+            if (retry)
+                buttons.push_back({Again, tr("Try again"), theme::icon::kRefresh, ButtonStyle::Primary});
+            if (t.manualBlocked)
+                buttons.push_back({Manual, tr("Install manually"), theme::icon::kDownload, retry ? ButtonStyle::Secondary : ButtonStyle::Primary});
+            if (!t.errorLog.empty())
+                buttons.push_back({OpenLog, tr("Open the log"), theme::icon::kDocument, ButtonStyle::Secondary});
+            buttons.push_back({CopyLog, tr("Copy log"), theme::icon::kDocument, ButtonStyle::Secondary});
+            if (launcher::caps().hasFileManager && t.logFile && t.logFile->isOpen())
+                buttons.push_back({ShowLogFile, tr("Show the log file"), theme::icon::kFolder, ButtonStyle::Secondary});
+            buttons.push_back({Report, launcher::caps().hasReportPanel ? tr("Report this problem") : tr("Make a report"), theme::icon::kBug, ButtonStyle::Ghost});
+            buttons.push_back({Close, tr(retry ? "Close" : "OK"), 0, ButtonStyle::Ghost});
+            const float rowW = col.w - px(72);
+            std::vector<int> rowOf;
+            int rows = 1;
+            {
+                float used = 0;
+                for (const Button &b : buttons)
+                {
+                    const float w = std::min(ui::buttonWidth(b.text, b.icon), rowW);
+                    if (used > 0 && used + px(8) + w > rowW)
+                    {
+                        ++rows;
+                        used = 0;
+                    }
+                    used += (used > 0 ? px(8) : 0) + w;
+                    rowOf.push_back(rows - 1);
+                }
+            }
+            const std::string blockedNote = t.manualBlocked ? tr("A download was blocked. You can save the file by hand instead.") : std::string();
+            const float h = px(26) + px(28) + (t.errorMessage.empty() ? 0 : ui::paragraphHeight(kFontBody, px(theme::bodyText()), textW - px(24), t.errorMessage) + px(8)) +
+                            ui::paragraphHeight(kFontBody, px(15), textW - px(24), help.fix) +
+                            (blockedNote.empty() ? 0 : ui::paragraphHeight(kFontBody, px(15), textW - px(24), blockedNote) + px(8)) + px(78) + float(rows - 1) * px(48);
             pushReveal(g_finishedAt, 0, 16);
             render::pushOffset(shake, 0);
             const Rect box{col.x, y, col.w, h};
@@ -196,51 +230,85 @@ namespace screens
             ui::label(kFontSemibold, px(18), {box.x + px(56), by, textW, px(26)}, theme::kText, help.title);
             by += px(34);
             if (!t.errorMessage.empty())
-                by += ui::paragraph(kFontBody, px(theme::kBody), {box.x + px(56), by, textW - px(24), 0}, theme::kDim, t.errorMessage) + px(8);
+                by += ui::paragraph(kFontBody, px(theme::bodyText()), {box.x + px(56), by, textW - px(24), 0}, theme::kDim, t.errorMessage) + px(8);
             by += ui::paragraph(kFontBody, px(15), {box.x + px(56), by, textW - px(24), 0}, theme::kText, help.fix);
-            Rect actions{box.x + px(48), box.bottom() - px(58), box.w - px(72), px(40)};
-            const bool mobile = launcher::App::mobileKind(t.kind) && t.kind != "android_pack"; // [android] the Mobile page's tasks
-            const bool retry = t.kind == "build" || t.kind == "tools" || t.kind == "android_pack" || mobile;
-            auto cut = [&](std::string_view text, char32_t icon, ButtonStyle style) {
-                const float w = ui::buttonWidth(text, icon);
-                const Rect b = core::cutLeft(actions, w);
-                core::cutLeft(actions, px(8));
-                return ui::button(text, b, style, icon);
-            };
-            bool again = false, report = false, close = false;
-            if (retry)
-                again = cut("Try again", theme::icon::kRefresh, ButtonStyle::Primary) ||
-                        (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed());
-            if (!t.errorLog.empty() && cut("Open the log", theme::icon::kDocument, ButtonStyle::Secondary))
-                launcher::openFile(app.root / launcher::pathFrom(t.errorLog));
-            const bool manual = launcher::offline::looksBlocked(t.errorCode, t.errorMessage); // [offline]
-            if (manual && cut("Blocked? Manual setup", theme::icon::kFolder, ButtonStyle::Secondary))
+            if (!blockedNote.empty())
+                by += px(8) + ui::paragraph(kFontBody, px(15), {box.x + px(56), by + px(8), textW - px(24), 0}, theme::kAmber, blockedNote);
+            bool again = false, report = false, close = false, manual = false;
+            float rowX = box.x + px(48);
+            int currentRow = 0;
+            for (size_t i = 0; i < buttons.size(); ++i)
             {
-                app.dismissTask();
-                if (launcher::App::mobileKind(t.kind))
-                    showManualPhone(); // [android] the phone's tools unfolded
-                openSheet(Sheet::Manual);
-                render::popOffset();
-                popReveal();
-                return;
+                const Button &b = buttons[i];
+                if (rowOf[i] != currentRow)
+                {
+                    currentRow = rowOf[i];
+                    rowX = box.x + px(48);
+                }
+                const float w = std::min(ui::buttonWidth(b.text, b.icon), rowW);
+                const Rect at{rowX, box.bottom() - px(58) - float(rows - 1 - currentRow) * px(48), w, px(40)};
+                rowX += w + px(8);
+                const bool clicked = ui::button(b.text, at, b.style, b.icon);
+                switch (b.act)
+                {
+                case Again:
+                    again = clicked || (platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed());
+                    break;
+                case Manual:
+                    manual = clicked;
+                    break;
+                case OpenLog:
+                    if (clicked)
+                        launcher::openFile(app.root / launcher::pathFrom(t.errorLog));
+                    break;
+                case CopyLog:
+                    if (clicked)
+                        app.say(launcher::copyText(app.taskLogForCopy(t))
+                                    ? tr("Log copied, without your name or device ids.")
+                                    : tr("Couldn't reach the clipboard."));
+                    break;
+                case ShowLogFile:
+                    if (clicked)
+                        launcher::revealFile(t.logFile->path());
+                    break;
+                case Report:
+                    report = clicked;
+                    break;
+                case Close:
+                    close = clicked;
+                    break;
+                }
             }
-            report = cut("Make a report", theme::icon::kBug, ButtonStyle::Ghost);
-            close = cut(retry ? "Close" : "OK", 0, ButtonStyle::Ghost);
             render::popOffset();
             popReveal();
             y += h + px(24);
-            if (again || report || close)
+            if (t.manualBlocked)
             {
-                const std::string kind = t.kind, game = t.game;
+                shell.manualHint = true; // Home offers the page until the session ends
+                shell.manualEntry = t.manualEntry;
+            }
+            if (again || report || close || manual)
+            {
+                const std::string kind = t.kind;
+                const std::string entry = t.manualEntry;
                 app.dismissTask();
+                if (manual)
+                {
+                    offlineOpen(app, entry);
+                    return; // the task is gone
+                }
                 if (again && kind == "build")
-                    app.startBuildFor(game.empty() ? app.gameId : game); // [storiesbuild] the game that failed
+                    app.startBuildAgain();
                 else if (again && kind == "tools")
                     app.startInstallTools();
                 else if (again && kind == "android_pack")
-                    app.startAndroidPack(); // [android]
-                else if (again && mobile)
-                    app.retryMobile();
+                    app.startAndroidPack();
+                else if (again && kind == "ios_build")
+                    app.startIosBuild();
+                else if (again && kind == "ios_file")
+                    app.startIosFile();
+                else if (report && launcher::caps().hasReportPanel)
+                    reportOpenFor(app, kind); // the Report page, with this task's log among what goes in
                 else if (report)
                     app.startReport();
                 return; // the task is gone
@@ -250,70 +318,54 @@ namespace screens
         {
             // done (or stopped): a check that draws itself, what happened, and what's next
             pushReveal(g_finishedAt, 0, 12);
-            const bool pack = t.kind == "android_pack" && !t.cancelled; // [android] what to do with the file, and the warning
-            const Rect box{col.x, y, col.w, pack ? px(236) : px(116)};
+            const std::string message = t.cancelled ? tr("Stopped. Start again to pick up where you left off.") : doneMessage(t, elapsed);
+            // a narrow column (a phone) gives the text nearly all of the card; the card grows with the text
+            const float msgW = std::max(px(160), col.w - (col.w < px(560) ? px(100) : px(300)));
+            const float msgH = ui::paragraphHeight(kFontSemibold, px(16), msgW, message);
+            const Rect box{col.x, y, col.w, std::max(px(116), px(24) + msgH + px(14) + px(38) + px(14))};
             ui::card(box, t.cancelled ? 0 : theme::kDoneFill);
             ui::statusBadge(ui::id("#donebadge"), box.x + px(46), box.cy(), px(20), t.cancelled ? ui::Status::Missing : ui::Status::Good);
-            const std::string message = t.cancelled ? "Stopped. Starting again continues where it stopped." : doneMessage(t, elapsed);
+            shell.outcome = {true, !t.cancelled, t.cancelled, t.kind, std::string(), message};
             float textY = box.y + px(24);
-            textY += ui::paragraph(kFontSemibold, px(16), {box.x + px(88), textY, box.w - (pack ? px(110) : px(300)), 0}, theme::kText, message);
-            if (pack) // [android]
-            {
-                textY += px(10);
-                textY += ui::paragraph(kFontBody, px(theme::kBody), {box.x + px(88), textY, box.w - px(110), 0}, theme::kDim,
-                                       "Copy this file to your phone and use Disc > Import game library in the app.") + px(8);
-                ui::paragraph(kFontBody, px(theme::kBody), {box.x + px(88), textY, box.w - px(110), 0}, theme::kAmber,
-                              "It contains your game's code: never share it.");
-            }
+            ui::paragraph(kFontSemibold, px(16), {box.x + px(88), textY, msgW, 0}, theme::kText, message);
             Rect actions{box.x + px(88), box.bottom() - px(52), box.w - px(110), px(38)};
             bool ok = false;
             const bool enter = platform::input.key(platform::kKeyEnter) && !ui::state.focusVisible && ui::inputAllowed();
             if (!t.cancelled && t.kind == "build" && canPlay(app))
             {
-                const float w = ui::buttonWidth("Play", theme::icon::kPlay);
-                if (ui::button("Play##done", core::cutRight(actions, w), ButtonStyle::Primary, theme::icon::kPlay) || enter)
+                const float w = ui::buttonWidth(tr("Play"), theme::icon::kPlay);
+                if (ui::button(tr("Play") + "##done", core::cutRight(actions, w), ButtonStyle::Primary, theme::icon::kPlay) || enter)
                 {
                     play(app);
                     popReveal();
                     return;
                 }
                 core::cutRight(actions, px(8));
-                ok = ui::button("Close##done", core::cutRight(actions, ui::buttonWidth("Close")), ButtonStyle::Ghost);
-            }
-            else if (!t.cancelled && t.kind == "update" && t.result["restart"].boolean())
-            {
-                // the new release is in place, this launcher is the old one: it starts the new one and closes
-                const float w = ui::buttonWidth("Restart", theme::icon::kRefresh);
-                if (ui::button("Restart##done", core::cutRight(actions, w), ButtonStyle::Primary, theme::icon::kRefresh) || enter)
-                {
-                    restartLauncher(app);
-                    popReveal();
-                    return;
-                }
-                core::cutRight(actions, px(8));
-                ok = ui::button("Later##done", core::cutRight(actions, ui::buttonWidth("Later")), ButtonStyle::Ghost);
+                ok = ui::button(tr("Close") + "##done", core::cutRight(actions, ui::buttonWidth(tr("Close"))), ButtonStyle::Ghost);
             }
             else
             {
-                ok = ui::button("OK##done", core::cutRight(actions, ui::buttonWidth("OK") + px(20)), ButtonStyle::Primary) || enter;
+                ok = ui::button(tr("OK") + "##done", core::cutRight(actions, ui::buttonWidth(tr("OK")) + px(20)), ButtonStyle::Primary) || enter;
                 core::cutRight(actions, px(8));
-                if (pack && ui::button("Show the folder", core::cutRight(actions, ui::buttonWidth("Show the folder", theme::icon::kFolder)),
-                                       ButtonStyle::Secondary, theme::icon::kFolder))
-                    launcher::openFolder(launcher::pathFrom(t.result["folder"].str())); // [android]
                 if (t.kind == "report" && !t.cancelled &&
-                    ui::button("Show the report", core::cutRight(actions, ui::buttonWidth("Show the report", theme::icon::kFolder)),
+                    ui::button(tr("Show the report"), core::cutRight(actions, ui::buttonWidth(tr("Show the report"), theme::icon::kFolder)),
                                ButtonStyle::Secondary, theme::icon::kFolder))
                     launcher::revealFile(launcher::pathFrom(t.result["path"].str()));
-                if (t.cancelled && (t.kind == "build" || t.kind == "tools" || t.kind == "android_pack"))
+                if (t.kind == "android_pack" && !t.cancelled &&
+                    ui::button(tr("Show the pack"), core::cutRight(actions, ui::buttonWidth(tr("Show the pack"), theme::icon::kFolder)),
+                               ButtonStyle::Secondary, theme::icon::kFolder))
+                    launcher::revealFile(launcher::pathFrom(t.result["path"].str()));
+                if (t.cancelled && (t.kind == "build" || t.kind == "tools"))
                 {
-                    if (ui::button("Start again", core::cutRight(actions, ui::buttonWidth("Start again", theme::icon::kRefresh)),
+                    if (ui::button(tr("Start again"), core::cutRight(actions, ui::buttonWidth(tr("Start again"), theme::icon::kRefresh)),
                                    ButtonStyle::Secondary, theme::icon::kRefresh))
                     {
-                        const std::string kind = t.kind, game = t.game;
+                        const std::string kind = t.kind;
                         app.dismissTask();
-                        kind == "build"          ? app.startBuildFor(game.empty() ? app.gameId : game)
-                        : kind == "android_pack" ? app.startAndroidPack() // [android]
-                                                 : app.startInstallTools();
+                        if (kind == "build")
+                            app.startBuildAgain();
+                        else
+                            app.startInstallTools();
                         popReveal();
                         return;
                     }
@@ -350,12 +402,12 @@ namespace screens
         pushReveal(since, 3);
         {
             Rect bar{col.x, drawerY - px(64), col.w, px(40)};
-            const char *logLabel = drawerOpen ? "Hide details" : "Show details";
-            if (!failed && ui::button(logLabel, core::cutLeft(bar, ui::buttonWidth(logLabel, theme::icon::kList)), ButtonStyle::Ghost, theme::icon::kList))
+            const std::string &logLabel = tr(drawerOpen ? "Hide details" : "Show details");
+            if ((!failed || narrow) && ui::button(logLabel, core::cutLeft(bar, ui::buttonWidth(logLabel, theme::icon::kList)), ButtonStyle::Ghost, theme::icon::kList))
                 shell.showLog = !shell.showLog;
             if (!t.finished && t.kind != "install") // a few seconds, redone at the next start: nothing to cancel
             {
-                const char *cancel = t.cancelled ? "Stopping..." : "Cancel";
+                const std::string &cancel = tr(t.cancelled ? "Stopping..." : "Cancel");
                 if (ui::button(cancel, core::cutRight(bar, ui::buttonWidth(cancel, theme::icon::kStop)), ButtonStyle::Secondary, theme::icon::kStop, !t.cancelled))
                     openDialog(Dialog::CancelTask);
             }

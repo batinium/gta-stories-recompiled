@@ -1,5 +1,9 @@
 #include "png.h"
 
+#include "util/bytes.h" // be32 / putBe32: the shared byte-buffer helpers
+#include "util/crc32.h" // CRC-32: the one copy
+#include "util/png.h"   // the scanline unfilter: shared with the Mod Bay's thumbnails
+
 #include <algorithm>
 #include <cstdlib>
 #include <fstream>
@@ -11,22 +15,7 @@ namespace core
 {
     namespace
     {
-        uint32_t crc32(const uint8_t *data, size_t size, uint32_t crc = 0)
-        {
-            static uint32_t table[256];
-            if (!table[1])
-                for (uint32_t i = 0; i < 256; ++i)
-                {
-                    uint32_t c = i;
-                    for (int k = 0; k < 8; ++k)
-                        c = (c & 1) ? 0xEDB88320u ^ (c >> 1) : c >> 1;
-                    table[i] = c;
-                }
-            crc = ~crc;
-            for (size_t i = 0; i < size; ++i)
-                crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-            return ~crc;
-        }
+        using sa_util::crc32;
 
         // ---- inflate (RFC 1951), for readPng ----
         struct Bits
@@ -206,34 +195,17 @@ namespace core
             return true;
         }
 
-        uint32_t get32(const uint8_t *p) { return uint32_t(p[0]) << 24 | uint32_t(p[1]) << 16 | uint32_t(p[2]) << 8 | p[3]; }
 
-        void put32(std::vector<uint8_t> &out, uint32_t v)
-        {
-            out.push_back(uint8_t(v >> 24));
-            out.push_back(uint8_t(v >> 16));
-            out.push_back(uint8_t(v >> 8));
-            out.push_back(uint8_t(v));
-        }
-
-        void chunk(std::vector<uint8_t> &out, const char *type, const std::vector<uint8_t> &data)
-        {
-            put32(out, uint32_t(data.size()));
-            const size_t start = out.size();
-            out.insert(out.end(), type, type + 4);
-            out.insert(out.end(), data.begin(), data.end());
-            put32(out, crc32(out.data() + start, out.size() - start));
-        }
     }
 
     bool writePng(const std::filesystem::path &path, int width, int height, const uint8_t *rgba)
     {
         std::vector<uint8_t> png = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
         std::vector<uint8_t> header;
-        put32(header, uint32_t(width));
-        put32(header, uint32_t(height));
+        sa_util::putBe32(header, uint32_t(width));
+        sa_util::putBe32(header, uint32_t(height));
         header.insert(header.end(), {8, 6, 0, 0, 0}); // 8 bits, RGBA, deflate, no filter method, no interlace
-        chunk(png, "IHDR", header);
+        sa_util::pngChunk(png, "IHDR", header);
 
         // scanlines with filter byte 0, in a zlib stream of stored blocks
         const size_t row = size_t(width) * 4;
@@ -265,9 +237,9 @@ namespace core
             a = (a + c) % 65521;
             b = (b + a) % 65521;
         }
-        put32(z, (b << 16) | a);
-        chunk(png, "IDAT", z);
-        chunk(png, "IEND", {});
+        sa_util::putBe32(z, (b << 16) | a);
+        sa_util::pngChunk(png, "IDAT", z);
+        sa_util::pngChunk(png, "IEND", {});
 
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         out.write(reinterpret_cast<const char *>(png.data()), std::streamsize(png.size()));
@@ -280,6 +252,11 @@ namespace core
         if (!in)
             return false;
         const std::vector<uint8_t> f((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        return readPngBytes(f, width, height, rgba);
+    }
+
+    bool readPngBytes(const std::vector<uint8_t> &f, int &width, int &height, std::vector<uint8_t> &rgba)
+    {
         static const uint8_t sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
         if (f.size() < 33 || !std::equal(sig, sig + 8, f.begin()))
             return false;
@@ -287,15 +264,15 @@ namespace core
         std::vector<uint8_t> idat, palette;
         for (size_t at = 8; at + 12 <= f.size();)
         {
-            const size_t len = get32(&f[at]);
+            const size_t len = sa_util::be32(&f[at]);
             const std::string name(reinterpret_cast<const char *>(&f[at + 4]), 4);
             if (at + 12 + len > f.size())
                 return false;
             const uint8_t *d = &f[at + 8];
             if (name == "IHDR" && len >= 13)
             {
-                w = int(get32(d));
-                h = int(get32(d + 4));
+                w = int(sa_util::be32(d));
+                h = int(sa_util::be32(d + 4));
                 depth = d[8];
                 type = d[9];
                 interlace = d[12];
@@ -322,28 +299,7 @@ namespace core
         for (int y = 0; y < h; ++y)
         {
             const uint8_t *line = &raw[size_t(y) * (row + 1)];
-            const int filter = line[0];
-            ++line;
-            for (size_t i = 0; i < row; ++i)
-            {
-                const int a = i >= size_t(channels) ? cur[i - channels] : 0, b = prev[i],
-                          c = i >= size_t(channels) ? prev[i - channels] : 0;
-                int v = line[i];
-                switch (filter)
-                {
-                case 1: v += a; break;
-                case 2: v += b; break;
-                case 3: v += (a + b) / 2; break;
-                case 4:
-                {
-                    const int p = a + b - c, pa = std::abs(p - a), pb = std::abs(p - b), pc = std::abs(p - c);
-                    v += (pa <= pb && pa <= pc) ? a : pb <= pc ? b : c;
-                    break;
-                }
-                default: break;
-                }
-                cur[i] = uint8_t(v);
-            }
+            sa_util::pngUnfilterRow(line[0], line + 1, cur.data(), prev.data(), row, size_t(channels)); // prev: zeros for the top row
             uint8_t *o = &rgba[size_t(y) * size_t(w) * 4];
             for (int x = 0; x < w; ++x, o += 4)
             {

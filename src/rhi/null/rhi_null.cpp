@@ -1,4 +1,4 @@
-// Null backend of rhi.h (VCS_RHI=null): every operation is accepted and does nothing; readbacks give zeros. The CPU
+// Null backend of rhi.h (SA_RHI=null): every operation is accepted and does nothing; readbacks give zeros. The CPU
 // side of the game runs as with a real renderer, so it can be brought up and checked on a machine (or a build) without
 // one, and renderer bugs stay apart from the rest (docs/LINUX.md).
 #include "rhi/rhi.h"
@@ -47,7 +47,7 @@ namespace rhi
             bool readTexture(Texture &texture, uint32_t, uint32_t, uint32_t width, uint32_t height, void *out,
                              uint32_t rowPitch) override
             {
-                const uint32_t bpp = texture.desc().format == Format::RGBA8 || texture.desc().format == Format::R32F ? 4 : 0;
+                const uint32_t bpp = texture.desc().format == Format::RGBA8 || texture.desc().format == Format::R32F || texture.desc().format == Format::RG16F ? 4 : 0;
                 if (!bpp || !out)
                     return false;
                 const uint32_t pitch = rowPitch ? rowPitch : width * bpp;
@@ -56,7 +56,7 @@ namespace rhi
                 return true;
             }
             void copyTexture(Texture &, uint32_t, uint32_t, Texture &, uint32_t, uint32_t, uint32_t, uint32_t) override {}
-            void resolveTexture(Texture &, Texture &) override {}
+            void resolveTexture(Texture &, Texture &, uint32_t, uint32_t) override {}
             void generateMips(Texture &) override {}
             std::unique_ptr<Texture> createTextureLevels(const TextureDesc &desc, const void *const *levels, uint32_t) override
             {
@@ -103,7 +103,7 @@ namespace rhi
             bool uiInit() override
             {
                 ImGuiIO &io = ImGui::GetIO();
-                io.BackendRendererName = "vcs_rhi_null";
+                io.BackendRendererName = "sa_rhi_null";
                 io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures | ImGuiBackendFlags_RendererHasVtxOffset;
                 return true;
             }

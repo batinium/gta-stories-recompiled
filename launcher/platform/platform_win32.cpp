@@ -8,6 +8,7 @@
 // - Win32 runs a modal loop while the window is moved or resized and while a file dialog is up, which starves the
 //   main loop: a timer, WM_SIZE and wakes draw frames through the modal frame meanwhile.
 #include "platform.h"
+#include "core/game.h"
 
 #include <windows.h>
 #include <dwmapi.h>
@@ -569,7 +570,7 @@ namespace platform
         wc.hInstance = instance;
         wc.hIcon = LoadIconW(instance, MAKEINTRESOURCEW(1));
         wc.hIconSm = wc.hIcon;
-        wc.lpszClassName = L"GTAStoriesLauncherWindow";
+        wc.lpszClassName = L"GTASALauncherWindow";
         if (!RegisterClassExW(&wc))
         {
             error = "RegisterClassExW failed";
@@ -697,8 +698,66 @@ namespace platform
             SetCursor(g_cursors[int(cursor)]);
     }
 
-    void minimize() { ShowWindow(g_hwnd, SW_MINIMIZE); }
+    void minimize()
+    {
+        AllowSetForegroundWindow(ASFW_ANY); // the game, started a moment ago, may take the focus when its window opens
+        ShowWindow(g_hwnd, SW_MINIMIZE);
+    }
     void toggleMaximize() { ShowWindow(g_hwnd, IsZoomed(g_hwnd) ? SW_RESTORE : SW_MAXIMIZE); }
+
+    // dup-ok: one platform:: interface function, one implementation per platform backend (only one is linked)
+    void setWindowIcon(const uint32_t *argb, int width, int height)
+    {
+        if (!g_hwnd || !argb || width <= 0 || height <= 0)
+            return;
+        // a 32-bit top-down DIB with alpha, and an empty mask: CreateIconIndirect reads the alpha of the colour bitmap
+        BITMAPV5HEADER bi{};
+        bi.bV5Size = sizeof(bi);
+        bi.bV5Width = width;
+        bi.bV5Height = -height;
+        bi.bV5Planes = 1;
+        bi.bV5BitCount = 32;
+        bi.bV5Compression = BI_BITFIELDS;
+        bi.bV5RedMask = 0x00FF0000;
+        bi.bV5GreenMask = 0x0000FF00;
+        bi.bV5BlueMask = 0x000000FF;
+        bi.bV5AlphaMask = 0xFF000000;
+        void *bits = nullptr;
+        HDC dc = GetDC(nullptr);
+        HBITMAP color = CreateDIBSection(dc, reinterpret_cast<BITMAPINFO *>(&bi), DIB_RGB_COLORS, &bits, nullptr, 0);
+        ReleaseDC(nullptr, dc);
+        HBITMAP mask = CreateBitmap(width, height, 1, 1, nullptr);
+        if (!color || !bits || !mask)
+        {
+            if (color)
+                DeleteObject(color);
+            if (mask)
+                DeleteObject(mask);
+            return;
+        }
+        for (int i = 0; i < width * height; ++i)
+        {
+            const uint32_t c = argb[i], a = c >> 24; // the DIB wants premultiplied colour
+            auto mul = [a](uint32_t v) { return (v * a + 127) / 255; };
+            static_cast<uint32_t *>(bits)[i] = a << 24 | mul(c >> 16 & 255) << 16 | mul(c >> 8 & 255) << 8 | mul(c & 255);
+        }
+        ICONINFO ii{};
+        ii.fIcon = TRUE;
+        ii.hbmColor = color;
+        ii.hbmMask = mask;
+        HICON icon = CreateIconIndirect(&ii);
+        DeleteObject(color);
+        DeleteObject(mask);
+        if (!icon)
+            return;
+        // the title bar / Alt+Tab (small) and the taskbar (big); the previous icon of ours is freed
+        static HICON current = nullptr;
+        SendMessageW(g_hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(icon));
+        SendMessageW(g_hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(icon));
+        if (current)
+            DestroyIcon(current);
+        current = icon;
+    }
 
     void setDarkFrame(bool dark)
     {
@@ -798,7 +857,7 @@ namespace platform
 
     void errorBox(const std::string &text)
     {
-        MessageBoxW(nullptr, wide(text.c_str()).c_str(), L"GTA Stories Launcher", MB_ICONERROR);
+        MessageBoxW(nullptr, wide(text.c_str()).c_str(), wide(core::kGame.name).c_str(), MB_ICONERROR);
     }
 }
 

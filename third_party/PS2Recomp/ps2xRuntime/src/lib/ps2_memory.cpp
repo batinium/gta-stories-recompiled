@@ -1,5 +1,6 @@
 #include "runtime/ps2_perf.h" // [gta-recomp]
 #include "runtime/ps2_memory.h"
+#include "runtime/ps2_side_executor.h" // [sa]
 #include "runtime/ps2_address.h"
 #include "runtime/gs/gs_frontend.h"
 #include "ps2_log.h"
@@ -19,17 +20,26 @@
 #include <vector>
 #include <memory>
 #include "runtime/ps2_render_worker.h" // [gta-recomp]
+#include "runtime/ps2_render_memory.h" // [sa]
 #include "runtime/ps2_chain_observer.h" // [gta-recomp]
+#include "runtime/ps2_chain_mark.h" // [sa]
+#include "runtime/ps2_chain_async.h" // [sa]
+#include "runtime/ps2_write_watch_ranges.h" // [sa]
 #include "runtime/ps2_write_watch.h"   // [gta-recomp]
 #include "runtime/ps2_host_std.h"
+#include "util/env.h" // [sa] sa_env (PS2X_GIF_CHAIN_ASYNC)
 #include "ThreadNaming.h"     // [gta-recomp] the asynchronous VIF1 chain walk's thread
 #include <condition_variable> // [gta-recomp] (the same)
+#include <deque>
 #include <functional>
 #include <mutex>
 #include <thread>
+#include <utility>
 
 namespace
 {
+    void heldPacketsClear(); // [sa] with flushMaskedPath3Packets
+    std::vector<uint8_t> *g_path3Owner = nullptr; // the buffer the submitted data is all of, when it may be kept (render worker)
     // [gta-recomp] PS2X_CHAIN_CENSUS=1: what a frame's VIF1 chain is made of (docs/RSL_SUBMISSION.md phase 0) - every
     // tag by the RAM region it sits in, its id and the region its data comes from, counted (tags, quadwords) and
     // reported per chain every 5 s. The regions are VCS's (game-internals.md 6a / 6b / 6i).
@@ -111,31 +121,64 @@ namespace
     {
         uint32_t channelBase = 0, chcr = 0, tagAddr = 0, asr0 = 0, asr1 = 0;
         bool noImages = false; // PS2X_CHAIN_ASYNC=verify: every pixel REF copied (a byte compare of two walks)
+        struct Image // [sa] an interned pixel REF in chainBuf: where, the VIFcode it replaced
+        {
+            size_t at;
+            uint32_t code;
+            GSImageBytes *image;
+        };
+        bool noteImages = false; // [sa] verify, the asynchronous walk: they are put back as bytes for the compare (expandImages)
+        std::vector<Image> images;
+        bool observe = false;  // [sa] the tag observers are asked (decided at the kick: ps2chain::setObserverActive)
+        bool gifAsync = false; // [sa] a GIF chain kicked with gifChainAsync: its buffer in the size of the last one
+        bool noteSources = false; // [sa] verify: where each payload came from (offset in chainBuf, guest address)
+        std::vector<std::pair<size_t, uint32_t>> sources;
         std::vector<uint8_t> chainBuf;
         std::vector<ps2hle::ChainSegment> segments;
     };
 
     // [gta-recomp] The asynchronous VIF1 chain walk (PS2X_CHAIN_ASYNC). The PS2's DMA reads the frame's chain while the
     // EE goes on with the next frame; here the walk (following the tags, copying several MB a frame, interning texture
-    // images) ran on the game thread at the kick: 3.5 ms a frame on the PC in Portland at 400%, 8.8 ms on a phone. It
-    // now runs on a thread of its own from the kick, while the game goes on. The channel completes at the kick, as
-    // before; the registers the walk leaves (TADR, ASR, CHCR's ASP / tag bits) are written when the game next touches
-    // the channel's registers (it waits for the walk there, and at the next VIF1 kick), and the render worker gets a
-    // place in its queue at the kick, so the copy is processed in the order it was kicked. Only without a chain
-    // observer (VCS's / LCS's RSL replay walk the chain on the game thread, in step with their hooks), without the HLE
-    // survey and with the render worker. What the game writes after the kick is read by the walk as the PS2's DMA
-    // would: the games double-buffer what their next frame rewrites (the packet buffer's halves).
+    // images) ran on the game thread at the kick. It runs on a thread of its own from the kick, while the game goes on.
+    //
+    // [sa] The rule that makes it safe: the DMA is done when the walk is done, and not before. Until then CHCR.STR is set,
+    // D_STAT has no bit for the channel and the DMAC interrupt is not raised. The first version said "done" at the kick:
+    // RenderWare's DMA queue (0x34D028, also its DMAC handler) then at once gave back the references of the textures and
+    // geometry in the chain, took the flip and released the packet buffer, while the walk was still reading them (clothes.nm
+    // reused the memory: corrupt VIF1 streams). On the PS2 the DMA takes many times longer than the walk does here, and the
+    // game may only touch what the chain refers to after that interrupt (or after it saw STR clear), so with the true
+    // completion there is no list of special cases to keep: frees, overlay loads, buffer swaps and refcounts all hang on it.
+    // - The walk's thread posts an EeEventType::Dmac event; the game thread completes the channel there (registers, D_STAT,
+    //   cause) and runs the DMAC handlers, as for every other DMA - but not while the guest has interrupts off.
+    // - An access to the channel's registers or to D_CTRL / D_ENABLE waits for the walk and completes it first. D_STAT does not
+    //   wait: the game reads and clears it for its scratchpad channels all through a frame, and as on the hardware it just has
+    //   no bit for a channel that is still busy.
+    // - One walk at a time; a kick while one is in flight waits for it. Only kicks of the game's DMA queue are deferred
+    //   (ps2chain::addAsyncKickPc); code that starts a DMA and looks at guest memory next keeps the walk at the kick.
+    // - The render worker gets a place in its queue at the kick, so the copy is processed in the order it was kicked.
+    // [sa] The GIF channel's texture chain that RenderWare kicks right before a VIF1 chain goes the same way (PS2X_GIF_CHAIN_ASYNC):
+    // its own walk in flight beside the VIF1 one (asyncGif()), its own end, D_STAT bit and interrupt.
+    // [sa] One thing does not hang on that interrupt: a game may rewrite a texture in place while a chain that refers to it is in
+    // flight (RenderWare frees and moves a raster only without references, but its raster lock does not look at them). The game
+    // names those writes (ps2chain::beginTextureWrite): they wait for the walk, and a chain kicked during one is walked at the kick.
     struct AsyncChain
     {
         ChainWalk w;
         std::function<void(ChainWalk &)> walk;
+        std::function<void(const ChainWalk &)> complete; // [sa] game thread: the registers it leaves, D_STAT, the cause
+        uint64_t serial = 0;                             // [sa] the Dmac event's value
+        ps2chain::KickRecord record;                     // [sa] ps2chain::kickRecord
         std::mutex m;
         std::condition_variable cv;
         bool done = false;
         uint64_t ns = 0; // the walk's host time (PS2X_CHAIN_ASYNC_LOG)
+        size_t bytes = 0; // [sa] what the walk copied (the render worker takes the buffer before the channel completes)
         std::chrono::steady_clock::time_point kick = ps2x::hostNow();
+        bool side = false;        // [sa] a side executor's (ps2_side_executor.h)
+        bool early = false;       // [sa] asyncChainEarly: the channel completed at the kick
         bool verify = false;      // PS2X_CHAIN_ASYNC=verify: `ref` is the same walk made at the kick
         std::vector<uint8_t> ref;
+        std::vector<std::pair<size_t, uint32_t>> refSources; // [sa] ChainWalk::sources of it
         void finish()
         {
             {
@@ -144,6 +187,11 @@ namespace
             }
             cv.notify_all();
         }
+        bool isDone()
+        {
+            std::lock_guard<std::mutex> lock(m);
+            return done;
+        }
         void wait()
         {
             std::unique_lock<std::mutex> lock(m);
@@ -151,29 +199,88 @@ namespace
         }
     };
 
-    bool asyncChainWanted()
+    // [sa] PS2X_CHAIN_ASYNC: unset / 1 = on (the rule above); 0 = every chain walked on the game thread at the kick.
+    // verify = the walk made at the kick as well (and drawn), the asynchronous one compared with it byte for byte, the tag observers' marks (PC models) included.
+    // The kick's walk copies every texture from RAM; the asynchronous one takes them from the image store as usual, and its
+    // references are put back as bytes first (expandImages). A difference is memory somebody changed between the kick and the
+    // end of the walk, or a stored image that is not what RAM holds (write watch, hash). nomodels = at the kick
+    // while the tag observers are active (PC car / ped models); they read the game's state in the chain's KickRecord only. PS2X_CHAIN_ASYNC_DELAY_US=<n>: tests - each asynchronous walk starts that much later (the PS2's DMA time).
+    enum class AsyncMode
     {
-        static const bool on = [] {
+        Off,
+        On,
+        Verify,
+        NoModels,
+    };
+    AsyncMode asyncChainMode()
+    {
+        static const AsyncMode mode = [] {
             const char *e = std::getenv("PS2X_CHAIN_ASYNC");
-            const bool v = !(e && *e == '0');
-            std::fprintf(stderr, "[chain] asynchronous VIF1 chain walk %s (PS2X_CHAIN_ASYNC=%s)\n", v ? "allowed" : "off", v ? "0 turns it off" : "0");
-            return v;
+            const AsyncMode m = !e || !*e                      ? AsyncMode::On
+                                : *e == '0'                    ? AsyncMode::Off
+                                : std::strcmp(e, "verify") == 0 ? AsyncMode::Verify
+                                : std::strcmp(e, "nomodels") == 0 ? AsyncMode::NoModels
+                                                               : AsyncMode::On;
+            static const char *const kNames[] = {"off", "on (PS2X_CHAIN_ASYNC=0 turns it off)", "on, verified against the walk at the kick",
+                                                 "on, but at the kick while PC models are in use"};
+            std::fprintf(stderr, "[chain] asynchronous VIF1 chain walk %s\n", kNames[static_cast<int>(m)]);
+            return m;
         }();
+        return mode;
+    }
+    // [sa] PS2X_CHAIN_ASYNC_EARLY=1: the first version's rule, which is wrong - the channel is done at the kick, nobody waits for
+    // the walk but the next access to the channel's registers. A test of the tests: they must find differences / damage then.
+    bool asyncChainEarly()
+    {
+        static const bool early = std::getenv("PS2X_CHAIN_ASYNC_EARLY") != nullptr;
+        return early;
+    }
+    // [sa] PS2X_GIF_CHAIN_ASYNC: =1 (default: unset = off) = the GIF channel's chain of the game's DMA queue (PATH3 textures, kicked right before the
+    // VIF1 chain) is walked beside the game as well, by the same rule; 0 = at the kick, as before. Off with PS2X_CHAIN_ASYNC=0.
+    // ps2chain::setGifAsync (`gifchain on|off`) changes it while the game runs: read once a kick, when the channel's registers have
+    // already waited for its last walk, so the two ways never meet.
+    std::atomic<bool> &gifAsyncSwitch()
+    {
+        static std::atomic<bool> on{sa_env::is1("PS2X_GIF_CHAIN_ASYNC")}; // default OFF (no measurable gain, docs/PERFORMANCE.md)
         return on;
     }
-    // PS2X_CHAIN_ASYNC=verify: the walk made at the kick as well (and used), the asynchronous one compared with it byte
-    // for byte - texture pixels copied in both (no chain images) - so that a difference is memory the game changed
-    // after the kick that the walk read
-    bool asyncChainVerify()
+    bool gifAsyncPossible() { return asyncChainMode() != AsyncMode::Off && !asyncChainEarly(); }
+    bool gifChainAsync() { return gifAsyncSwitch().load(std::memory_order_relaxed) && gifAsyncPossible(); }
+    std::atomic<uint64_t> g_gifKicks{0}, g_gifAsyncKicks{0}; // ps2chain::gifCounts
+    // [sa] verify: the interned pixel REFs of a walk as the copied bytes they stand for, and the references given back
+    void expandImages(ChainWalk &w)
     {
-        static const bool v = std::getenv("PS2X_CHAIN_ASYNC") && std::strcmp(std::getenv("PS2X_CHAIN_ASYNC"), "verify") == 0;
-        return v;
+        if (w.images.empty())
+            return;
+        std::vector<uint8_t> out;
+        size_t from = 0, extra = 0;
+        for (const ChainWalk::Image &i : w.images)
+            extra += i.image->bytes.size();
+        out.reserve(w.chainBuf.size() + extra);
+        for (const ChainWalk::Image &i : w.images) // at: the tag's first VIFcode, the reference's code, its pointer (8 bytes)
+        {
+            out.insert(out.end(), w.chainBuf.begin() + from, w.chainBuf.begin() + i.at + 4u);
+            const uint8_t *code = reinterpret_cast<const uint8_t *>(&i.code);
+            out.insert(out.end(), code, code + 4u);
+            out.insert(out.end(), i.image->bytes.begin(), i.image->bytes.end());
+            from = i.at + 16u;
+            i.image->release();
+        }
+        out.insert(out.end(), w.chainBuf.begin() + from, w.chainBuf.end());
+        w.images.clear();
+        w.chainBuf = std::move(out);
     }
-    void noteAsyncVerify(const std::vector<uint8_t> &ref, const std::vector<uint8_t> &async) // render worker
+    std::atomic<uint64_t> g_verifyCompared{0}, g_verifyDiffered{0}; // [sa] ps2chain::asyncVerifyCounts
+    std::atomic<uint64_t> g_verifyGif{0}, g_verifyGifDiffered{0};   // [sa] the GIF channel's among them
+    void noteAsyncVerify(const std::vector<uint8_t> &ref, const std::vector<uint8_t> &async, bool gif,
+                         const std::vector<std::pair<size_t, uint32_t>> &sources) // render worker
     {
         static uint64_t chains = 0, differ = 0, bytes = 0;
         static auto reportAt = ps2x::hostNow();
         ++chains;
+        if (gif)
+            g_verifyGif.fetch_add(1, std::memory_order_relaxed);
+        g_verifyCompared.fetch_add(1, std::memory_order_relaxed);
         size_t diff = ref.size() != async.size() ? std::max(ref.size(), async.size()) - std::min(ref.size(), async.size()) : 0u;
         size_t first = SIZE_MAX;
         const size_t common = std::min(ref.size(), async.size());
@@ -190,13 +297,20 @@ namespace
         if (diff)
         {
             ++differ;
+            g_verifyDiffered.fetch_add(1, std::memory_order_relaxed);
+            if (gif)
+                g_verifyGifDiffered.fetch_add(1, std::memory_order_relaxed);
             bytes += diff;
             static int logged = 0;
             if (logged++ < 20)
             {
-                std::fprintf(stderr, "[chain] verify: asynchronous walk differs: %zu bytes (sizes %zu / %zu), first at +0x%zx:", diff, ref.size(),
+                std::fprintf(stderr, "[chain] verify: asynchronous walk differs%s: %zu bytes (sizes %zu / %zu), first at +0x%zx:", gif ? " (GIF)" : "", diff, ref.size(),
                              async.size(), first == SIZE_MAX ? common : first);
                 const size_t at = first == SIZE_MAX ? common : first;
+                const auto after = std::upper_bound(sources.begin(), sources.end(), at,
+                                                    [](size_t v, const std::pair<size_t, uint32_t> &s) { return v < s.first; });
+                if (after != sources.begin()) // whose memory it is: the payload's guest address
+                    std::fprintf(stderr, " guest 0x%08x + 0x%zx:", std::prev(after)->second, at - std::prev(after)->first);
                 for (const std::vector<uint8_t> *v : {&ref, &async})
                 {
                     std::fprintf(stderr, " |");
@@ -213,9 +327,21 @@ namespace
         if (ps2x::hostNow() - reportAt > std::chrono::seconds(5))
         {
             reportAt = ps2x::hostNow();
-            std::fprintf(stderr, "[chain] verify: %llu asynchronous walks compared, %llu differed (%llu bytes)\n", (unsigned long long)chains,
-                         (unsigned long long)differ, (unsigned long long)bytes);
+            std::fprintf(stderr, "[chain] verify: %llu asynchronous walks compared, %llu differed (%llu bytes); GIF chains: %llu, %llu\n", (unsigned long long)chains,
+                         (unsigned long long)differ, (unsigned long long)bytes, (unsigned long long)g_verifyGif.load(std::memory_order_relaxed),
+                         (unsigned long long)g_verifyGifDiffered.load(std::memory_order_relaxed));
         }
+    }
+
+    // [sa] ps2chain::setAsyncDoneHook
+    std::mutex g_doneHookMutex;
+    void (*g_doneHook)(void *, uint64_t) = nullptr;
+    void *g_doneHookUser = nullptr;
+    void notifyDone(uint64_t serial)
+    {
+        std::lock_guard<std::mutex> lock(g_doneHookMutex);
+        if (g_doneHook)
+            g_doneHook(g_doneHookUser, serial);
     }
 
     class ChainWalker
@@ -229,7 +355,7 @@ namespace
                 m_started = true;
                 std::thread([this] { run(); }).detach();
             }
-            m_next = std::move(job);
+            m_next.push_back(std::move(job));
             lock.unlock();
             m_cv.notify_one();
         }
@@ -246,15 +372,32 @@ namespace
                 std::shared_ptr<AsyncChain> job;
                 {
                     std::unique_lock<std::mutex> lock(m_mutex);
-                    m_cv.wait(lock, [&] { return m_next != nullptr; });
-                    job = std::move(m_next);
-                    m_next.reset();
+                    m_cv.wait(lock, [&] { return !m_next.empty(); });
+                    job = std::move(m_next.front());
+                    m_next.pop_front();
                 }
+                static const long delayUs = std::getenv("PS2X_CHAIN_ASYNC_DELAY_US") ? std::atol(std::getenv("PS2X_CHAIN_ASYNC_DELAY_US")) : 0;
+                if (delayUs > 0) // [sa] tests
+                    std::this_thread::sleep_for(std::chrono::microseconds(delayUs));
                 const auto start = ps2x::hostNow();
-                job->walk(job->w);
+                try
+                {
+                    job->walk(job->w);
+                }
+                catch (const std::exception &e) // [sa] (on the game thread: an address error exception of the guest's store)
+                {
+                    static int reported = 0;
+                    if (reported++ < 8)
+                        std::fprintf(stderr, "[chain] asynchronous walk stopped at tag 0x%08x: %s\n", job->w.tagAddr, e.what());
+                }
+                job->bytes = job->w.chainBuf.size(); // [sa]
                 job->ns = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - start).count());
                 ++walks;
                 totalNs += job->ns;
+                if (job->side)
+                    g_ps2Side->noteWalkDone();
+                else
+                    notifyDone(job->serial); // [sa] before finish(): nobody waits for the walk and then finds the hook still running
                 job->finish();
                 if (log && ps2x::hostNow() - reportAt > std::chrono::seconds(5))
                 {
@@ -267,7 +410,7 @@ namespace
         }
         std::mutex m_mutex;
         std::condition_variable m_cv;
-        std::shared_ptr<AsyncChain> m_next;
+        std::deque<std::shared_ptr<AsyncChain>> m_next; // [sa] in the order they were kicked: a GIF chain and the VIF1 chain after it
         bool m_started = false;
     };
 
@@ -277,54 +420,104 @@ namespace
         return *w;
     }
 
-    std::shared_ptr<AsyncChain> g_asyncChain; // the walk in flight (game thread), until its registers are written
+    // the walk in flight, until its channel completes: the game thread's and a side executor's (ps2_side_executor.h), each for itself
+    std::shared_ptr<AsyncChain> g_asyncChains[2], g_asyncGifs[2]; // [sa] the GIF channel's
+    std::shared_ptr<AsyncChain> &asyncChain() { return g_asyncChains[t_ps2SideThread ? 1 : 0]; }
+    std::shared_ptr<AsyncChain> &asyncGif() { return g_asyncGifs[t_ps2SideThread ? 1 : 0]; }
+    uint64_t g_asyncSerial = 0;               // [sa] game thread
+    thread_local bool g_kickDeferrable = false; // [sa] ps2chain::setKickDeferrable
+    std::vector<uint32_t> g_asyncKickPcs;     // [sa] filled before the game runs
+    std::atomic<bool (*)()> g_walkNow{nullptr}, g_observerActive{nullptr}; // [sa] ps2_chain_async.h
+    std::atomic<ps2chain::KickRecord (*)(uint32_t)> g_kickRecordSource{nullptr};
+    ps2chain::KickRecord g_kickRecord;                  // [sa] game thread: of the chain being kicked
+    bool g_referenceWalk = false;                       // [sa] game thread: ps2chain::referenceWalk
+    thread_local const AsyncChain *t_walking = nullptr; // [sa] the walk's thread: kickRecord
 
-    // ps2chain::waitAsyncWalk: waits counted for PS2X_CHAIN_ASYNC_LOG
-    uint64_t g_heldWaits = 0, g_heldCalls = 0, g_heldNs = 0;
-
-    // the walk in flight done, and the registers it leaves written (game thread: before the channel's registers are
-    // read or written, and before the next VIF1 kick)
-    void syncAsyncChain(std::unordered_map<uint32_t, uint32_t> &io, uint32_t address)
+    // [sa] game thread, PS2X_CHAIN_ASYNC_LOG=1: what became of the VIF1 chain kicks, every 5 s
+    struct AsyncStats
     {
-        if (!g_asyncChain)
+        uint64_t kicks = 0, async = 0, now = 0, observed = 0, other = 0, byEvent = 0, byWait = 0, waitNs = 0, openNs = 0;
+        uint64_t gifKicks = 0, gifAsync = 0, gifBytes = 0; // the GIF channel's chains; the bytes of the asynchronous ones
+        uint64_t gifNowBytes = 0, gifNowMax = 0, writes = 0, writeWaits = 0, writeWaitNs = 0, held = 0; // of those at the kick; beginTextureWrite
+        std::map<uint32_t, uint64_t> waitedAt; // the register asked for; 0 = the game's hooks (finishAsyncWalk)
+    } g_asyncStats;
+    void noteAsyncStats()
+    {
+        static const bool log = std::getenv("PS2X_CHAIN_ASYNC_LOG") != nullptr;
+        static auto reportAt = ps2x::hostNow();
+        if (!log || ps2x::hostNow() - reportAt <= std::chrono::seconds(5))
             return;
-        std::shared_ptr<AsyncChain> job = std::move(g_asyncChain);
-        g_asyncChain.reset();
+        const double seconds = std::chrono::duration<double>(ps2x::hostNow() - reportAt).count(); // (since the last report)
+        reportAt = ps2x::hostNow();
+        const AsyncStats &a = g_asyncStats;
+        std::fprintf(stderr, "[chain] VIF1 chain kicks: %llu, %llu asynchronous (completed by their event %llu, waited for %llu: %.2f ms in all; "
+                             "the game ran on %.2f ms each); at the kick: %llu game waiting or sleeping, %llu models, %llu other; waited at",
+                     (unsigned long long)a.kicks, (unsigned long long)a.async, (unsigned long long)a.byEvent, (unsigned long long)a.byWait,
+                     a.waitNs / 1e6, a.async ? a.openNs / 1e6 / double(a.async) : 0.0, (unsigned long long)a.now, (unsigned long long)a.observed, (unsigned long long)a.other);
+        for (const auto &[address, n] : a.waitedAt)
+            std::fprintf(stderr, address ? " 0x%08x x%llu" : " %08x (hook) x%llu", address, (unsigned long long)n);
+        std::fprintf(stderr, "; GIF chain kicks: %llu, %llu asynchronous (%.0f KB each; at the kick %.1f KB each, %.1f KB at most)", (unsigned long long)a.gifKicks, (unsigned long long)a.gifAsync,
+                     a.gifAsync ? a.gifBytes / 1024.0 / double(a.gifAsync) : 0.0,
+                     a.gifKicks > a.gifAsync ? a.gifNowBytes / 1024.0 / double(a.gifKicks - a.gifAsync) : 0.0, a.gifNowMax / 1024.0);
+        std::fprintf(stderr, "; texture writes: %llu, %llu waited (%.2f ms in all, %.3f ms a second), %llu chains at the kick for one\n", (unsigned long long)a.writes,
+                     (unsigned long long)a.writeWaits, a.writeWaitNs / 1e6, a.writeWaitNs / 1e6 / seconds, (unsigned long long)a.held);
+        g_asyncStats = {};
+    }
+
+    // the walk in flight done and its channel completed (game thread); slot: asyncChain() or asyncGif()
+    void finishAsyncChain(std::shared_ptr<AsyncChain> &slot, bool byEvent, uint32_t address = 0u)
+    {
+        if (!slot)
+            return;
+        const bool gif = &slot == &asyncGif(); // [sa]
+        std::shared_ptr<AsyncChain> job = std::move(slot);
+        slot.reset();
         const auto start = ps2x::hostNow();
+        if (!gif) // (the counts are the VIF1 channel's, the waits both channels')
+            g_asyncStats.openNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(start - job->kick).count());
+        if (!byEvent)
+            ++g_asyncStats.waitedAt[address];
         {
             ps2perf::PhaseScope wait(ps2perf::Phase::Render);
             job->wait();
         }
-        static const bool log = std::getenv("PS2X_CHAIN_ASYNC_LOG") != nullptr;
-        if (log) // where the game asked for the channel, how long after the kick, how long it waited
+        if (gif)
+            g_asyncStats.gifBytes += job->bytes;
+        else
+            ++(byEvent ? g_asyncStats.byEvent : g_asyncStats.byWait);
+        if (!byEvent)
+            g_asyncStats.waitNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - start).count());
+        job->complete(job->w);
+    }
+
+    void dropAsyncChain() // [sa] guest memory goes away: no walk of it left, and none completes
+    {
+        for (std::shared_ptr<AsyncChain> *slot : {&g_asyncGifs[0], &g_asyncChains[0], &g_asyncGifs[1], &g_asyncChains[1]})
         {
-            static std::map<uint32_t, uint64_t> at;
-            static uint64_t n = 0, sinceKickNs = 0, waitedNs = 0;
-            static auto reportAt = ps2x::hostNow();
-            const auto now = ps2x::hostNow();
-            ++at[address];
-            ++n;
-            sinceKickNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(start - job->kick).count());
-            waitedNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(now - start).count());
-            if (now - reportAt > std::chrono::seconds(5))
-            {
-                reportAt = now;
-                std::fprintf(stderr, "[chain] asynchronous walks synced: %llu, %.2f ms after the kick, %.2f ms waited; at", (unsigned long long)n,
-                             sinceKickNs / 1e6 / double(n), waitedNs / 1e6 / double(n));
-                for (const auto &[a, c] : at)
-                    std::fprintf(stderr, " 0x%08x x%llu", a, (unsigned long long)c);
-                std::fprintf(stderr, "; game frees / moves: %llu, %llu waited (%.2f ms in all)\n", (unsigned long long)g_heldCalls,
-                             (unsigned long long)g_heldWaits, g_heldNs / 1e6);
-                g_heldCalls = g_heldWaits = g_heldNs = 0;
-                at.clear();
-                n = sinceKickNs = waitedNs = 0;
-            }
+            if (*slot)
+                (*slot)->wait();
+            slot->reset();
         }
-        const ChainWalk &w = job->w;
-        io[w.channelBase + 0x30] = w.tagAddr;
-        io[w.channelBase + 0x40] = w.asr0;
-        io[w.channelBase + 0x50] = w.asr1;
-        io[w.channelBase + 0x00] = w.chcr & ~0x100u; // (completed at the kick)
+    }
+
+    // [sa] registers that tell how the VIF1 channel's DMA is doing, or change it: channel D1; D_CTRL; D_ENABLER / W
+    inline bool asyncChainRegister(uint32_t address)
+    {
+        return (address & 0xFFFFFF00u) == 0x10009000u || address == 0x1000E000u || address == 0x1000F520u ||
+               address == 0x1000F590u;
+    }
+    // [sa] the same for the GIF channel (D2), and GIF_STAT, whose FQC tells that its DMA has brought data
+    inline bool asyncGifRegister(uint32_t address)
+    {
+        return (address & 0xFFFFFF00u) == 0x1000A000u || address == 0x10003020u || address == 0x1000E000u || address == 0x1000F520u ||
+               address == 0x1000F590u;
+    }
+    inline void finishForRegister(uint32_t address) // [sa] in the order of their kicks
+    {
+        if (asyncGif() && asyncGifRegister(address))
+            finishAsyncChain(asyncGif(), false, address);
+        if (asyncChain() && asyncChainRegister(address))
+            finishAsyncChain(asyncChain(), false, address);
     }
 
     // [gta-recomp] Game-thread reads / writes of what the render worker changes wait for it (runtime/ps2_render_worker.h)
@@ -424,6 +617,7 @@ namespace
     }
 
     constexpr uint32_t kGsCsrRegOffset = 0x1000u;
+    thread_local bool t_csrNoFence = false; // [sa] ps2SetCsrReadNoFence
 
     // Atomically apply a 32-bit write to one half (off=0 low dword, off=4 high
     // dword) of the GS CSR register. Bits 0..1 of the low dword (SIGNAL/FINISH) are
@@ -616,24 +810,94 @@ namespace
 void ps2chain::setChainImagesWithObserver(bool on) { g_chainImagesWithObserver.store(on, std::memory_order_relaxed); } // [gta-recomp]
 std::atomic<bool> g_asyncWithObserver{false}; // [gta-recomp] ps2chain::setAsyncWithObserver
 void ps2chain::setAsyncWithObserver(bool on) { g_asyncWithObserver.store(on, std::memory_order_relaxed); } // [gta-recomp]
-void ps2chain::waitAsyncWalk() // [gta-recomp] (game thread; the registers are still written at the next channel access)
+void ps2chain::waitAsyncWalk() // [gta-recomp] (game thread; the channel completes later)
 {
-    if (!g_asyncChain)
-        return;
-    ++g_heldCalls;
+    for (const std::shared_ptr<AsyncChain> &job : {asyncGif(), asyncChain()}) // [sa] (both)
     {
-        std::lock_guard<std::mutex> lock(g_asyncChain->m);
-        if (g_asyncChain->done)
-            return;
-    }
-    const auto start = ps2x::hostNow();
-    {
+        if (!job || job->isDone())
+            continue;
         ps2perf::PhaseScope wait(ps2perf::Phase::Render);
-        g_asyncChain->wait();
+        job->wait();
     }
-    ++g_heldWaits;
-    g_heldNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - start).count());
 }
+// [sa] the asynchronous chain walk's side of the runtime and the game (ps2_chain_async.h)
+void ps2chain::addAsyncKickPc(uint32_t guestPc) { g_asyncKickPcs.push_back(guestPc); }
+bool ps2chain::asyncKickPc(uint32_t guestPc) { return std::find(g_asyncKickPcs.begin(), g_asyncKickPcs.end(), guestPc) != g_asyncKickPcs.end(); }
+void ps2chain::setKickDeferrable(bool on) { g_kickDeferrable = on; }
+void ps2chain::setAsyncDoneHook(void (*hook)(void *, uint64_t), void *user)
+{
+    std::lock_guard<std::mutex> lock(g_doneHookMutex);
+    g_doneHook = hook;
+    g_doneHookUser = user;
+}
+ps2chain::VerifyCounts ps2chain::asyncVerifyCounts()
+{
+    return {g_verifyCompared.load(std::memory_order_relaxed), g_verifyDiffered.load(std::memory_order_relaxed),
+            g_verifyGif.load(std::memory_order_relaxed), g_verifyGifDiffered.load(std::memory_order_relaxed)};
+}
+void ps2chain::setGifAsync(bool on) { gifAsyncSwitch().store(on, std::memory_order_relaxed); }
+ps2chain::GifCounts ps2chain::gifCounts()
+{
+    return {gifAsyncSwitch().load(std::memory_order_relaxed), gifAsyncPossible(), g_gifKicks.load(std::memory_order_relaxed),
+            g_gifAsyncKicks.load(std::memory_order_relaxed)};
+}
+namespace
+{
+    bool pendingWalk(const std::shared_ptr<AsyncChain> &job) { return job && !job->early; }
+}
+bool ps2chain::asyncWalkPending() { return pendingWalk(asyncGif()) || pendingWalk(asyncChain()); }
+void ps2chain::finishAsyncWalk()
+{
+    for (std::shared_ptr<AsyncChain> *slot : {&asyncGif(), &asyncChain()}) // in the order of their kicks
+        if (pendingWalk(*slot))
+            finishAsyncChain(*slot, false);
+}
+void ps2chain::completeAsyncWalk(uint64_t serial)
+{
+    for (std::shared_ptr<AsyncChain> *slot : {&asyncGif(), &asyncChain()})
+        if (pendingWalk(*slot) && (*slot)->serial == serial)
+            finishAsyncChain(*slot, true);
+}
+// [sa] ps2chain::beginTextureWrite (game thread)
+namespace
+{
+    std::vector<uint32_t> g_textureWrites; // the writes going on
+    // [sa] PS2X_CHAIN_TEXTURE_WRITES: unset = follows the GIF walk (on while `gifchain` is on, so an unset configuration behaves as main does);
+    // =1 forces the wait for the VIF1 walk too; =0 off
+    bool textureWriteRule()
+    {
+        static const std::optional<bool> forced = sa_env::opt("PS2X_CHAIN_TEXTURE_WRITES");
+        return forced ? *forced : gifChainAsync();
+    }
+}
+void ps2chain::beginTextureWrite(uint32_t key)
+{
+    if (!textureWriteRule())
+        return;
+    if (std::find(g_textureWrites.begin(), g_textureWrites.end(), key) == g_textureWrites.end())
+        g_textureWrites.push_back(key); // first: what is kicked from here on is walked at the kick
+    ++g_asyncStats.writes;
+    for (const std::shared_ptr<AsyncChain> *slot : {&asyncGif(), &asyncChain()})
+        if (*slot && !(*slot)->isDone())
+        {
+            const auto start = ps2x::hostNow();
+            (*slot)->wait(); // it has read its last byte; the channel completes by its event, as ever
+            ++g_asyncStats.writeWaits;
+            g_asyncStats.writeWaitNs += static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - start).count());
+        }
+}
+void ps2chain::endTextureWrite(uint32_t key) { g_textureWrites.erase(std::remove(g_textureWrites.begin(), g_textureWrites.end(), key), g_textureWrites.end()); }
+bool ps2chain::textureWriteOpen() { return !g_textureWrites.empty(); }
+void ps2chain::setWalkNowPredicate(bool (*walkNow)()) { g_walkNow.store(walkNow, std::memory_order_relaxed); }
+void ps2chain::stopAsyncWalks()
+{
+    setAsyncDoneHook(nullptr, nullptr);
+    dropAsyncChain();
+}
+void ps2chain::setObserverActive(bool (*active)()) { g_observerActive.store(active, std::memory_order_relaxed); }
+void ps2chain::setKickRecordSource(KickRecord (*source)(uint32_t)) { g_kickRecordSource.store(source, std::memory_order_relaxed); }
+const ps2chain::KickRecord &ps2chain::kickRecord() { return t_walking ? t_walking->record : g_kickRecord; }
+bool ps2chain::referenceWalk() { return !t_walking && g_referenceWalk; }
 bool ps2chain::chainImagesWithObserver() { return g_chainImagesWithObserver.load(std::memory_order_relaxed); } // [gta-recomp]
 
 uint32_t ps2chain::notifyTag(uint32_t tagAddr, uint32_t id, uint32_t tagTarget, uint32_t dataAddr, uint32_t qwc, uint64_t vifCodes,
@@ -728,6 +992,7 @@ namespace
         }
     };
     uint32_t g_chainCycle = 0x0101; // VifBoundaries::cycle at the end of the last VIF1 chain
+    bool g_chainCycleKnown = true;  // [sa] false: chains went by unparsed (setObserverActive); the next one parsed makes no marks
 
     // [gta-recomp] Chain images. RSL games upload a texture as two REFs: its transfer header (FLUSHE, DIRECTHL 6: the GIF
     // registers and the IMAGE tag) and its pixels (NOP, DIRECTHL n: n qwords straight from the texture in RAM). LCS
@@ -817,7 +1082,7 @@ namespace
         return x;
     }
 
-    struct ChainImageStore // the thread that kicks VIF1 chains (the game thread) only
+    struct ChainImageStore // one walk at a time: the game thread's at a kick, or the walk's thread until the channel completes
     {
         std::unordered_map<uint64_t, ChainImage> byRange;
         size_t bytes = 0;
@@ -847,13 +1112,17 @@ namespace
             return e;
         }
 
+        bool unwatched = false; // [sa] the chain of a side executor: its RAM is a copy the write watch does not know
         GSImageBytes *intern(const uint8_t *rdram, uint32_t phys, uint32_t size)
         {
+            const bool watched = ps2writewatch::enabled() && !unwatched;
             const uint64_t key = uint64_t(phys) | (uint64_t(size) << 32);
             ChainImage &e = entryFor(key);
             ++uses;
             const uint32_t first = phys >> ps2writewatch::kPageShift;
             const uint32_t pages = ((phys + size - 1u) >> ps2writewatch::kPageShift) - first + 1u;
+            if (!unwatched && !(e.image && e.checkedKick == kick && chainImageMemo())) // [sa] before the generations are read, and the bytes
+                ps2writewatch::touch(first, pages);
             if (e.image)
             {
                 bool same = false;
@@ -862,7 +1131,7 @@ namespace
                     same = true;
                     ++memo;
                 }
-                else if (ps2writewatch::enabled())
+                else if (watched)
                 {
                     same = e.firstPage == first && e.gens.size() == pages;
                     for (uint32_t i = 0; i < pages && same; ++i)
@@ -897,8 +1166,8 @@ namespace
             image->hash = chainImageHash(image->bytes.data(), size);
             e.image = image;
             e.firstPage = first;
-            e.gens.resize(pages);
-            for (uint32_t i = 0; i < pages; ++i)
+            e.gens.resize(unwatched ? 0u : pages); // (none: the next watched kick makes it again)
+            for (uint32_t i = 0; i < e.gens.size(); ++i)
                 e.gens[i] = ps2writewatch::generation(first + i);
             e.lastUse = uses;
             e.checkedKick = kick;
@@ -952,6 +1221,8 @@ GSImageBytes *ps2chain::newChainImage(const uint8_t *data, uint32_t size) // [gt
     return image;
 }
 
+uint64_t ps2chain::chainImageHashOf(const uint8_t *data, uint32_t size) { return chainImageHash(data, size); } // [sa]
+
 uint32_t ps2chain::notifyMark(PS2Memory &memory, uint32_t imm, const uint8_t *next, uint32_t avail) // [gta-recomp]
 {
     if (const MarkHandler h = g_markHandler.load(std::memory_order_relaxed))
@@ -977,6 +1248,7 @@ PS2Memory::~PS2Memory()
 {
     if (m_rdram)
     {
+        dropAsyncChain(); // [sa]
         ps2writewatch::release(m_rdram); // [gta-recomp] runtime/ps2_write_watch.h
         m_rdram = nullptr;
     }
@@ -1026,6 +1298,7 @@ bool PS2Memory::initialize(size_t ramSize)
 {
     auto cleanup = [this]()
     {
+        dropAsyncChain(); // [sa]
         ps2writewatch::release(m_rdram); // [gta-recomp]
         delete[] m_scratchpad;
         delete[] iop_ram;
@@ -1058,7 +1331,9 @@ bool PS2Memory::initialize(size_t ramSize)
     }
     m_codeRegions.clear();
     m_path3Masked = false;
+    ps2_render_worker::gsDrain(); // [sa] packets sent as places in these buffers (gsPath3ByRef)
     m_path3MaskedFifo.clear();
+    heldPacketsClear(); // [sa]
     m_vif1PendingPath2ImageQwc = 0u;
     m_vif1PendingPath2DirectHl = false;
     m_vif1DirectRemainQwc = 0u;
@@ -1479,9 +1754,11 @@ uint32_t PS2Memory::read32(uint32_t address)
 
     if (isGsPrivReg(address))
     {
+        if (PS2Memory *const front = ps2FrontOf(this)) // [sa] a side executor's
+            return front->read32(address);
         uint32_t off = address & 7;
         const uint32_t regOff = (address - PS2_GS_PRIV_REG_BASE) & ~0x7u;
-        if (regOff == kGsCsrRegOffset || regOff == 0x1080u) // [gta-recomp] CSR / SIGLBLID: set by GS work
+        if ((regOff == kGsCsrRegOffset && !t_csrNoFence) || regOff == 0x1080u) // [gta-recomp] CSR / SIGLBLID: set by GS work ([sa] t_csrNoFence)
             ps2_render_worker::fence(ps2_render_worker::FenceReason::GsPrivileged);
         if (regOff == kGsCsrRegOffset)
         {
@@ -1520,6 +1797,20 @@ uint32_t PS2Memory::read32(uint32_t address)
     return 0;
 }
 
+void ps2SetCsrReadNoFence(bool on) { t_csrNoFence = on; } // [sa] ps2_memory.h
+
+// [gta-recomp] ps2_memory.h: the store on the render worker, after what was posted before it (the entry exists:
+// reserveIORegister, so the map is not changed in shape while the game thread reads it)
+void PS2Memory::postIORegisterStore(uint32_t address, uint32_t value)
+{
+    if (!ps2_render_worker::enabled() || ps2_render_worker::onWorker())
+    {
+        writeIORegister(address, value);
+        return;
+    }
+    ps2_render_worker::post([this, address, value] { m_ioRegisters[address] = value; });
+}
+
 uint64_t PS2Memory::read64(uint32_t address)
 {
     if (address & 7)
@@ -1529,8 +1820,10 @@ uint64_t PS2Memory::read64(uint32_t address)
 
     if (isGsPrivReg(address))
     {
+        if (PS2Memory *const front = ps2FrontOf(this)) // [sa] a side executor's
+            return front->read64(address);
         const uint32_t regOff = (address - PS2_GS_PRIV_REG_BASE) & ~0x7u;
-        if (regOff == kGsCsrRegOffset || regOff == 0x1080u) // [gta-recomp] CSR / SIGLBLID: set by GS work
+        if ((regOff == kGsCsrRegOffset && !t_csrNoFence) || regOff == 0x1080u) // [gta-recomp] CSR / SIGLBLID: set by GS work ([sa] t_csrNoFence)
             ps2_render_worker::fence(ps2_render_worker::FenceReason::GsPrivileged);
         if (regOff == kGsCsrRegOffset)
         {
@@ -1692,6 +1985,8 @@ void PS2Memory::write32(uint32_t address, uint32_t value)
 
     if (isGsPrivReg(address))
     {
+        if (PS2Memory *const front = ps2FrontOf(this)) // [sa] a side executor's
+            return front->write32(address, value);
         uint32_t off = address & 7;
         const uint32_t regOff = (address - PS2_GS_PRIV_REG_BASE) & ~0x7u;
         if (regOff == kGsCsrRegOffset)
@@ -1753,6 +2048,8 @@ void PS2Memory::write64(uint32_t address, uint64_t value)
 
     if (isGsPrivReg(address))
     {
+        if (PS2Memory *const front = ps2FrontOf(this)) // [sa] a side executor's
+            return front->write64(address, value);
         const uint32_t regOff = (address - PS2_GS_PRIV_REG_BASE) & ~0x7u;
         if (regOff == kGsCsrRegOffset)
         {
@@ -1822,12 +2119,14 @@ void PS2Memory::write128(uint32_t address, __m128i value)
     {
         if (ps2_render_worker::enabled()) // [gta-recomp] in order with the chains on the render worker
         {
+            if (ps2SideMuted(this)) // [sa]
+                return;
             g_renderWorkerNeedsDrain = true;
-            ps2_render_worker::post([this, value]
+            ps2_render_worker::post([self = ps2FrontOf(this) ? ps2FrontOf(this) : this, value] // [sa] a side executor's go to the main memory
                                     {
                 alignas(16) uint8_t fifoData[16];
                 _mm_storeu_si128(reinterpret_cast<__m128i *>(fifoData), value);
-                processVIF1Data(fifoData, sizeof(fifoData)); });
+                self->processVIF1Data(fifoData, sizeof(fifoData)); });
             return;
         }
         alignas(16) uint8_t fifoData[16];
@@ -1875,8 +2174,7 @@ void PS2Memory::write128(uint32_t address, __m128i value)
 
 bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
 {
-    if (g_asyncChain && (address & 0xFFFFFF00u) == 0x10009000u) // [gta-recomp] the VIF1 channel: its walk done first
-        syncAsyncChain(m_ioRegisters, address);
+    finishForRegister(address); // [gta-recomp] the VIF1 (GIF) channel: its walk done and completed first
     size_t timerIndex = 0u;
     uint32_t timerOffset = 0u;
     if (decodeEeTimerRegister(address, timerIndex, timerOffset))
@@ -2138,7 +2436,8 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     // (the render worker hands them back through its own pool)
                     // [gta-recomp] sized from the last chain (reserved once, not grown by reallocation)
                     static size_t lastChainBytes = 0;
-                    const size_t wantBytes = channelBase == 0x10009000u ? lastChainBytes : 0u;
+                    static size_t lastGifBytes = 0; // [sa] (two walks of one channel never run at once)
+                    const size_t wantBytes = channelBase == 0x10009000u ? lastChainBytes : w.gifAsync ? lastGifBytes : 0u;
                     std::vector<uint8_t> chainBuf = ps2_render_worker::enabled() ? ps2_render_worker::takeBuffer(wantBytes) : takeChainBuffer();
                     if (chainBuf.capacity() < wantBytes)
                         chainBuf.reserve(wantBytes + wantBytes / 4u);
@@ -2206,15 +2505,18 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                         const char *e = std::getenv("PS2X_CHAIN_BOUNDARIES");
                         return e && *e == '1';
                     }();
-                    const bool observedChain = channelBase == 0x10009000u && (alwaysBoundaries || ps2chain::tagObserved());
+                    const bool observedChain = channelBase == 0x10009000u && (alwaysBoundaries || w.observe); // [sa] (w.observe)
                     // [gta-recomp] chain images (ChainImageStore): not with an observer (its marks and replays own the chain)
                     // unless it asks for them (LCS's RSL replay: setChainImagesWithObserver) - then never inside a marked packet
                     const bool chainImages = channelBase == 0x10009000u && (!observedChain || ps2chain::chainImagesWithObserver()) &&
                                              chainImagesEnabled() && !w.noImages; // [gta-recomp] (PS2X_CHAIN_ASYNC=verify)
-                    if (observedChain || (chainImages && ps2writewatch::enabled())) // [gta-recomp] the pages written since the last chain (runtime/ps2_write_watch.h)
-                        ps2writewatch::fold();
+                    if ((observedChain || chainImages) && ps2writewatch::enabled() && !ps2FrontOf(this)) // [gta-recomp] the pages written since the last chain (runtime/ps2_write_watch.h)
+                        ps2writewatch::beginKick(); // [sa] (ChainImageStore::intern asks for the pages it needs; an observer that reads generations: watchEverything)
                     if (chainImages) // [gta-recomp] a new kick: images found current in the last one are checked again
+                    {
+                        chainImageStore().unwatched = ps2FrontOf(this) != nullptr; // [sa]
                         chainImageStore().beginKick();
+                    }
                     int tagsProcessed = 0;
                     uint32_t lastTagUpper = (chcr >> 16) & 0xFFFFu;
                     // [gta-recomp] CALLed packets as segments of the flattened stream (runtime/ps2_hle_survey.h)
@@ -2231,7 +2533,9 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                         uint32_t depth = 0;
                     } openMark;
                     VifBoundaries vifAt;       // [gta-recomp] command boundaries in what is copied so far
-                    vifAt.cycle = g_chainCycle;
+                    if (channelBase == 0x10009000u) // [sa] (a GIF chain's walk may run beside a VIF1 chain's, which writes both)
+                        vifAt.cycle = g_chainCycle;
+                    const bool cycleKnown = channelBase == 0x10009000u && g_chainCycleKnown; // [sa]
                     size_t vifParsed = 0;
                     auto vifSync = [&]() {
                         vifAt.feed(chainBuf.data() + vifParsed, chainBuf.size() - vifParsed);
@@ -2241,7 +2545,8 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     size_t refLengthAt = 0; // a marked REF's length word, zeroed if its payload ends inside a command
                     auto appendMark = [&](uint32_t imm, uint32_t units)
                     {
-                        const uint32_t mark[4] = {0x07000000u | (imm & 0xFFFFu), units & 0x00FFFFFFu, 0u, 0u}; // MARK imm, NOP (length) x 3
+                        uint32_t mark[4]; // [sa] runtime/ps2_chain_mark.h
+                        ps2chain::markQword(imm, units, mark);
                         const auto *bytes = reinterpret_cast<const uint8_t *>(mark);
                         chainBuf.insert(chainBuf.end(), bytes, bytes + sizeof(mark));
                     };
@@ -2381,6 +2686,8 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                                 chainImage = chainImageStore().intern(m_rdram, phys, static_cast<uint32_t>(tagQwc) * 16u);
                                 chainImageCode = (ps2chain::kVifChainImage << 24) | (secondOp == 0x51u ? 0x10000u : 0u) | tagQwc;
                                 const uint8_t *firstBytes = reinterpret_cast<const uint8_t *>(&first);
+                                if (w.noteImages) // [sa]
+                                    w.images.push_back({chainBuf.size(), second, chainImage});
                                 chainBuf.insert(chainBuf.end(), firstBytes, firstBytes + 4u);
                                 const uint8_t *code = reinterpret_cast<const uint8_t *>(&chainImageCode);
                                 chainBuf.insert(chainBuf.end(), code, code + 4u);
@@ -2395,7 +2702,7 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                         // [gta-recomp] chain observers (runtime/ps2_chain_observer.h); one may mark a REF's payload or a
                         // CALL's packet with a MARK whose handler does its work (not inside a marked packet)
                         uint32_t replace = 0u;
-                        if (channelBase == 0x10009000u && ps2chain::tagObserved())
+                        if (channelBase == 0x10009000u && w.observe) // [sa] (was: whenever an observer is installed)
                             replace = ps2chain::notifyTag(currentTagAddr, id, addr, hasPayload ? dataAddr : 0u, hasPayload ? tagQwc : 0u,
                                                           loadScalar<uint64_t>(tp, 8, 16, "dma tag hi", currentTagAddr), flatOffset,
                                                           tagsProcessed == 1);
@@ -2411,7 +2718,7 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                                              !transferTagData ? "no TTE" : openMark.open ? "inside a marked packet" : "inside a VIF command");
                             }
                         }
-                        if (!transferTagData || openMark.open || !atBoundary)
+                        if (!transferTagData || openMark.open || !atBoundary || !cycleKnown) // [sa] (cycleKnown)
                             replace = 0u;
                         const bool skip = (replace & ps2chain::kSkipWithMark) != 0u; // [gta-recomp] none of its bytes
                         if (replace && skip && id == 3u && hasPayload)
@@ -2423,6 +2730,8 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                                 appendMark(replace, static_cast<uint32_t>(tagQwc) * 2u);
                                 refLengthAt = chainBuf.size() - 12u;
                             }
+                            if (w.noteSources && hasPayload)
+                                w.sources.emplace_back(chainBuf.size(), dataAddr);
                             if (hasPayload && !chainImage) // [gta-recomp] (chain images: the reference instead)
                                 appendData(dataAddr, tagQwc);
                             if (replace && id == 3u && hasPayload && !vifSync())
@@ -2559,7 +2868,10 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     {
                         vifSync();
                         g_chainCycle = vifAt.cycle;
+                        g_chainCycleKnown = true;
                     }
+                    else if (channelBase == 0x10009000u)
+                        g_chainCycleKnown = false; // [sa]
                     static const bool dmaHist = std::getenv("PS2X_DMA_HIST") != nullptr; // [gta-recomp] once, not per chain
                     if (dmaHist && channelBase == 0x10009000u)
                     {
@@ -2590,6 +2902,8 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     chcr = (chcr & 0x0000FFFFu) | (lastTagUpper << 16);
                     if (channelBase == 0x10009000u) // [gta-recomp] the size the next VIF1 chain's buffer is taken / reserved for
                         lastChainBytes = chainBuf.size();
+                    else if (channelBase == 0x1000A000u) // [sa]
+                        lastGifBytes = chainBuf.size();
                     if (trackSegments)
                     {
                         while (openDepth > 0) // a packet that never returned runs to the end
@@ -2599,72 +2913,156 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     w.chainBuf = std::move(chainBuf);
                     }; // walkChain
 
+                    // [sa] the tag observers: installed, and with something to mark
+                    if (channelBase == 0x10009000u)
+                    {
+                        const auto source = g_kickRecordSource.load(std::memory_order_relaxed);
+                        g_kickRecord = source ? source(walkState.tagAddr) : nullptr;
+                    }
+                    if (channelBase == 0x10009000u && ps2chain::tagObserved())
+                    {
+                        const auto active = g_observerActive.load(std::memory_order_relaxed);
+                        walkState.observe = !active || active();
+                    }
                     // [gta-recomp] PS2X_CHAIN_ASYNC (above): the VIF1 chain walked on its own thread, with the render worker
-                    // and no observer / survey / debug walk of the chain on this thread; TTE on (every tag adds its VIFcodes,
-                    // so the copy is never empty and the channel completes here as it would below)
+                    // and no survey / debug walk of the chain on this thread; TTE on (every tag adds its VIFcodes)
                     static const bool alwaysBoundariesAsync = [] {
                         const char *e = std::getenv("PS2X_CHAIN_BOUNDARIES");
                         return e && *e == '1';
                     }();
-                    const bool observedAsync = ps2chain::tagObserved(); // [gta-recomp] (setAsyncWithObserver)
-                    if (channelBase == 0x10009000u && (chcr & 0x40u) != 0u && ps2_render_worker::enabled() &&
-                        (!observedAsync || g_asyncWithObserver.load(std::memory_order_relaxed)) && !ps2hle::surveyEnabled() &&
-                        !alwaysBoundariesAsync && !chainCensus() && asyncChainWanted())
+                    const bool gifChain = channelBase == 0x1000A000u; // [sa] PS2X_GIF_CHAIN_ASYNC
+                    walkState.gifAsync = gifChain && gifChainAsync() && !ps2FrontOf(this); // (a side executor's: at the kick)
+                    if (channelBase == 0x10009000u || gifChain)
                     {
-                        if (!m_pendingGifTransfers.empty() || !m_pendingVif0Transfers.empty() || !m_pendingVif1Transfers.empty())
-                            processPendingTransfers(); // what was queued before goes to the worker first
-                        auto job = std::make_shared<AsyncChain>();
-                        if (asyncChainVerify() && !observedAsync) // (an observer would see the chain twice)
+                        const AsyncMode mode = asyncChainMode();
+                        const bool can = g_kickDeferrable && !ps2SideMuted(this) && mode != AsyncMode::Off && ps2_render_worker::enabled() &&
+                                         (gifChain ? walkState.gifAsync && (m_gifPacketCallback || m_gifArbiter)
+                                                   : (chcr & 0x40u) != 0u && !ps2hle::surveyEnabled() && !alwaysBoundariesAsync && !chainCensus());
+                        // [sa] an observed chain is walked here unless its observers keep to their KickRecord (setAsyncWithObserver)
+                        const bool observed = walkState.observe &&
+                                              (mode == AsyncMode::NoModels || ps2FrontOf(this) || !g_asyncWithObserver.load(std::memory_order_relaxed));
+                        const auto walkNow = g_walkNow.load(std::memory_order_relaxed);
+                        const bool asked = can && !observed && !asyncChainEarly() && walkNow && walkNow();
+                        const bool held = can && !observed && !asyncChainEarly() && ps2chain::textureWriteOpen(); // [sa] (after walkNow, which may end one)
+                        g_asyncStats.held += held;
+                        const bool now = asked || held;
+                        if (gifChain)
                         {
-                            ChainWalk ref = walkState;
-                            ref.noImages = true;
-                            walkChain(ref);
-                            job->verify = true;
-                            job->ref = std::move(ref.chainBuf);
-                            walkState.noImages = true;
+                            ++g_asyncStats.gifKicks;
+                            g_asyncStats.gifAsync += can && !now;
+                            g_gifKicks.fetch_add(1, std::memory_order_relaxed);
+                            g_gifAsyncKicks.fetch_add(can && !now, std::memory_order_relaxed);
                         }
-                        job->w = std::move(walkState);
-                        if (observedAsync) // the queued observer on the walk's thread, as the walk below would call it here
-                            job->walk = [walkChain](ChainWalk &w) {
+                        else
+                        {
+                            ++g_asyncStats.kicks;
+                            ++(!can ? g_asyncStats.other : observed ? g_asyncStats.observed : now ? g_asyncStats.now : g_asyncStats.async);
+                            noteAsyncStats();
+                        }
+                        if (can && !observed && !now)
+                        {
+                            if (!m_pendingGifTransfers.empty() || !m_pendingVif0Transfers.empty() || !m_pendingVif1Transfers.empty())
+                                processPendingTransfers(); // what was queued before goes to the worker first
+                            auto job = std::make_shared<AsyncChain>();
+                            job->serial = ++g_asyncSerial;
+                            if (!gifChain)
+                                job->record = g_kickRecord;
+                            job->early = asyncChainEarly();
+                            job->side = ps2FrontOf(this) != nullptr;
+                            if (mode == AsyncMode::Verify)
+                            {
+                                ChainWalk ref = walkState;
+                                ref.noImages = true;
+                                ref.noteSources = true;
+                                walkState.noteImages = true;
+                                const uint32_t cycle = g_chainCycle; // (a walk leaves them for the next chain: both start alike)
+                                const bool known = g_chainCycleKnown;
+                                g_referenceWalk = true;
+                                walkChain(ref);
+                                g_referenceWalk = false;
+                                g_chainCycle = cycle;
+                                g_chainCycleKnown = known;
+                                job->verify = true;
+                                job->ref = std::move(ref.chainBuf);
+                                job->refSources = std::move(ref.sources);
+                                if (!gifChain && !job->ref.empty()) // (it is the one processed: the worker swaps the two)
+                                    ps2chain::notifyQueued(job->ref.data(), static_cast<uint32_t>(job->ref.size()));
+                            }
+                            job->w = std::move(walkState);
+                            AsyncChain *const walking = job.get(); // (the job owns the function)
+                            job->walk = [walkChain, walking, gifChain](ChainWalk &w) {
+                                struct Walking
+                                {
+                                    explicit Walking(const AsyncChain *j) { t_walking = j; }
+                                    ~Walking() { t_walking = nullptr; }
+                                } scope(walking);
                                 walkChain(w);
-                                if (!w.chainBuf.empty())
+                                expandImages(w); // (verify)
+                                if (!gifChain && !walking->verify && !w.chainBuf.empty())
                                     ps2chain::notifyQueued(w.chainBuf.data(), static_cast<uint32_t>(w.chainBuf.size()));
                             };
-                        else
-                            job->walk = walkChain;
-                        g_asyncChain = job;
-                        ps2_render_worker::post([this, job, observedAsync]
-                                                {
-                            const auto waitStart = ps2x::hostNow();
-                            job->wait(); // (not the worker's busy time)
-                            ps2_render_worker::noteIdle(static_cast<uint64_t>(
-                                std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - waitStart).count()));
-                            if (job->verify)
+                            const uint32_t cause = gifChain ? 2u : 1u;
+                            job->complete = [this, early = job->early, gifChain, cause, walking](const ChainWalk &w) {
+                                if (gifChain) // [sa] as processPendingTransfers leaves GIF_STAT: FQC, 16 quadwords at most
+                                {
+                                    uint32_t &gifStat = m_ioRegisters[0x10003020u];
+                                    gifStat = (gifStat & ~0x1F000000u) | (static_cast<uint32_t>(std::min<size_t>(16u, walking->bytes / 16u)) << 24u);
+                                }
+                                m_ioRegisters[w.channelBase + 0x30] = w.tagAddr;
+                                m_ioRegisters[w.channelBase + 0x40] = w.asr0;
+                                m_ioRegisters[w.channelBase + 0x50] = w.asr1;
+                                m_ioRegisters[w.channelBase + 0x20] = 0;
+                                m_ioRegisters[w.channelBase + 0x00] = w.chcr;
+                                if (!early)
+                                    completeDmacChannel(w.channelBase, cause); // STR clear, D_STAT, the cause
+                            };
+                            (gifChain ? asyncGif() : asyncChain()) = job;
+                            if (gifChain)
                             {
-                                noteAsyncVerify(job->ref, job->w.chainBuf);
-                                job->w.chainBuf.swap(job->ref); // the kick's walk is drawn
-                                ps2_render_worker::recycleBuffer(std::move(job->ref));
+                                g_renderWorkerNeedsDrain = false; // (the job below drains)
+                                m_seenGifCopy = true;
+                                m_gifCopyCount.fetch_add(1, std::memory_order_relaxed);
                             }
-                            std::vector<uint8_t> &data = job->w.chainBuf;
-                            if (!data.empty())
+                            ps2_render_worker::post([self = ps2FrontOf(this) ? ps2FrontOf(this) : this, job, gifChain]
+                                                    {
+                                const auto waitStart = ps2x::hostNow();
+                                job->wait(); // (not the worker's busy time)
+                                ps2_render_worker::noteIdle(static_cast<uint64_t>(
+                                    std::chrono::duration_cast<std::chrono::nanoseconds>(ps2x::hostNow() - waitStart).count()));
+                                std::vector<uint8_t> data;
+                                if (job->verify)
+                                {
+                                    noteAsyncVerify(job->ref, job->w.chainBuf, gifChain, job->refSources);
+                                    data = std::move(job->ref); // the kick's walk is drawn
+                                    ps2_render_worker::recycleBuffer(std::move(job->w.chainBuf));
+                                }
+                                else
+                                    data = std::move(job->w.chainBuf);
+                                if (gifChain)
+                                {
+                                    g_path3Owner = &data; // [sa] (HeldPacket)
+                                    self->submitGifPacket(GifPathId::Path3, data.data(), static_cast<uint32_t>(data.size()), false);
+                                    g_path3Owner = nullptr;
+                                }
+                                else if (!data.empty())
+                                    self->processVif1ChainData(data.data(), static_cast<uint32_t>(data.size()), nullptr, !job->verify, true);
+                                if (self->m_gifArbiter)
+                                    self->m_gifArbiter->drain();
+                                ps2_render_worker::recycleBuffer(std::move(data)); });
+                            chainWalker().start(job);
+                            m_ioRegisters[channelBase + 0x00] = chcr; // STR: busy until the walk is done
+                            if (job->early)
                             {
-                                if (observedAsync)
-                                    ps2chain::notifyProcessing(data.data(), true);
-                                processVIF1Data(data.data(), static_cast<uint32_t>(data.size()));
-                                if (observedAsync)
-                                    ps2chain::notifyProcessing(data.data(), false);
+                                m_ioRegisters[channelBase + 0x00] = chcr & ~0x100u;
+                                m_ioRegisters[channelBase + 0x20] = 0;
+                                completeDmacChannel(channelBase, cause);
                             }
-                            if (m_gifArbiter)
-                                m_gifArbiter->drain();
-                            ps2_render_worker::recycleBuffer(std::move(data)); });
-                        chainWalker().start(job);
-                        // completed now, as the copy below would be (processPendingTransfers' VIF1 end)
-                        m_ioRegisters[channelBase + 0x00] = chcr & ~0x100u;
-                        m_ioRegisters[channelBase + 0x20] = 0;
-                        completeDmacChannel(channelBase, 1u);
-                        return true;
+                            return true;
+                        }
                     }
 
+                    if (ps2SideMuted(this)) // [sa] nobody takes the images' references
+                        walkState.noImages = true;
                     walkChain(walkState);
                     m_ioRegisters[channelBase + 0x30] = walkState.tagAddr;
                     m_ioRegisters[channelBase + 0x40] = walkState.asr0;
@@ -2672,6 +3070,11 @@ bool PS2Memory::writeIORegister(uint32_t address, uint32_t value)
                     chcr = walkState.chcr;
                     m_ioRegisters[channelBase + 0x00] = chcr;
                     std::vector<uint8_t> &chainBuf = walkState.chainBuf;
+                    if (gifChain) // [sa]
+                    {
+                        g_asyncStats.gifNowBytes += chainBuf.size();
+                        g_asyncStats.gifNowMax = std::max<uint64_t>(g_asyncStats.gifNowMax, chainBuf.size());
+                    }
                     const bool trackSegments = channelBase == 0x10009000u && ps2hle::surveyEnabled();
                     if (!chainBuf.empty())
                     {
@@ -2740,54 +3143,212 @@ bool PS2Memory::tryProcessScratchpadDma(uint32_t channelBase, uint32_t chcr)
         return false;
 
     const uint32_t mode = (chcr >> 2u) & 0x3u;
-    if (mode != 0u)
-        return false;
-
-    const uint32_t qwc = m_ioRegisters[channelBase + 0x20u] & 0xFFFFu;
-    const uint32_t byteCount = qwc * 16u;
-    const uint32_t originalMadr = m_ioRegisters[channelBase + 0x10u] & 0x7FFFFFF0u;
-    const uint32_t originalSadr = m_ioRegisters[channelBase + 0x80u] & 0x3FF0u;
-
-    uint32_t mainOffset = 0u;
-    try
-    {
-        mainOffset = translateAddress(originalMadr);
-    }
-    catch (const std::exception &)
-    {
-        return false;
-    }
-
-    if (mainOffset > PS2_RAM_SIZE || byteCount > PS2_RAM_SIZE - mainOffset)
+    if (mode != 0u && mode != 1u)
         return false;
 
     const bool fromScratchpad = channelBase == kSprFromChannel;
-    uint32_t scratchOffset = originalSadr;
-    uint32_t bytesLeft = byteCount;
-    uint32_t copied = 0u;
-    while (bytesLeft != 0u)
+    auto copySprSegment = [&](uint32_t ramGuestAddr, uint32_t &scratchOffset, uint32_t byteCount) -> bool
     {
-        const uint32_t scratchChunk = PS2_SCRATCHPAD_SIZE - scratchOffset;
-        const uint32_t chunk = std::min(bytesLeft, scratchChunk);
-        if (fromScratchpad)
+        if (byteCount == 0u)
+            return true;
+        uint32_t mainOffset = 0u;
+        try
         {
-            std::memcpy(m_rdram + mainOffset + copied, m_scratchpad + scratchOffset, chunk);
-            markModified(mainOffset + copied, chunk);
+            mainOffset = translateAddress(ramGuestAddr);
         }
-        else
+        catch (const std::exception &)
         {
-            std::memcpy(m_scratchpad + scratchOffset, m_rdram + mainOffset + copied, chunk);
+            return false;
         }
+        if (mainOffset > PS2_RAM_SIZE || byteCount > PS2_RAM_SIZE - mainOffset)
+            return false;
 
-        copied += chunk;
-        bytesLeft -= chunk;
-        scratchOffset = (scratchOffset + chunk) & (PS2_SCRATCHPAD_SIZE - 1u);
+        uint32_t bytesLeft = byteCount;
+        uint32_t copied = 0u;
+        while (bytesLeft != 0u)
+        {
+            const uint32_t scratchChunk = PS2_SCRATCHPAD_SIZE - scratchOffset;
+            const uint32_t chunk = std::min(bytesLeft, scratchChunk);
+            if (fromScratchpad)
+            {
+                std::memcpy(m_rdram + mainOffset + copied, m_scratchpad + scratchOffset, chunk);
+                markModified(mainOffset + copied, chunk);
+            }
+            else
+            {
+                std::memcpy(m_scratchpad + scratchOffset, m_rdram + mainOffset + copied, chunk);
+            }
+            copied += chunk;
+            bytesLeft -= chunk;
+            scratchOffset = (scratchOffset + chunk) & (PS2_SCRATCHPAD_SIZE - 1u);
+        }
+        return true;
+    };
+
+    if (mode == 0u)
+    {
+        const uint32_t qwc = m_ioRegisters[channelBase + 0x20u] & 0xFFFFu;
+        const uint32_t byteCount = qwc * 16u;
+        const uint32_t originalMadr = m_ioRegisters[channelBase + 0x10u] & 0x7FFFFFF0u;
+        uint32_t scratchOffset = m_ioRegisters[channelBase + 0x80u] & 0x3FF0u;
+        if (!copySprSegment(originalMadr, scratchOffset, byteCount))
+            return false;
+
+        m_ioRegisters[channelBase + 0x10u] = (originalMadr + byteCount) & 0x7FFFFFF0u;
+        m_ioRegisters[channelBase + 0x20u] = 0u;
+        m_ioRegisters[channelBase + 0x80u] = scratchOffset;
+        completeDmacChannel(channelBase, fromScratchpad ? 8u : 9u);
+        return true;
     }
 
-    m_ioRegisters[channelBase + 0x10u] = (originalMadr + byteCount) & 0x7FFFFFF0u;
+    // [sa] Chain mode (mode == 1) for toSPR (ch9) and fromSPR (ch8): GTA SA streams animation frames/keyframes
+    // into scratchpad with TTE=1 via toSPR chain mode before blending.
+    const bool tieEnabled = (chcr & 0x80u) != 0u;
+    const bool tteEnabled = (chcr & 0x40u) != 0u;
+    uint32_t scratchOffset = m_ioRegisters[channelBase + 0x80u] & 0x3FF0u;
+    uint32_t madr = m_ioRegisters[channelBase + 0x10u] & 0x7FFFFFF0u;
+
+    if (fromScratchpad)
+    {
+        for (int tags = 0; tags < 65536; ++tags)
+        {
+            const uint64_t tag = loadScalar<uint64_t>(m_scratchpad + scratchOffset, 0, 16, "fromSPR chain tag",
+                                                      PS2_SCRATCHPAD_BASE + scratchOffset);
+            const uint16_t tagQwc = static_cast<uint16_t>(tag & 0xFFFFu);
+            const uint32_t id = static_cast<uint32_t>((tag >> 28u) & 0x7u);
+            const bool irq = ((tag >> 31u) & 0x1ull) != 0ull;
+            const uint32_t addr = static_cast<uint32_t>((tag >> 32u) & 0x7FFFFFFFu);
+            scratchOffset = (scratchOffset + 16u) & (PS2_SCRATCHPAD_SIZE - 1u);
+
+            if (id != 0u && id != 1u && id != 7u)
+                break;
+
+            madr = addr & 0x7FFFFFF0u;
+            const uint32_t bytes = static_cast<uint32_t>(tagQwc) * 16u;
+            if (!copySprSegment(madr, scratchOffset, bytes))
+                break;
+            madr = (madr + bytes) & 0x7FFFFFF0u;
+            if (id == 7u || (tieEnabled && irq))
+                break;
+        }
+        m_ioRegisters[channelBase + 0x10u] = madr;
+        m_ioRegisters[channelBase + 0x20u] = 0u;
+        m_ioRegisters[channelBase + 0x80u] = scratchOffset;
+        completeDmacChannel(channelBase, 8u);
+        return true;
+    }
+
+    uint32_t tagAddr = m_ioRegisters[channelBase + 0x30u];
+    uint32_t asr0 = m_ioRegisters[channelBase + 0x40u];
+    uint32_t asr1 = m_ioRegisters[channelBase + 0x50u];
+    uint32_t asp = (chcr >> 4u) & 0x3u;
+    for (int tags = 0; tags < 65536; ++tags)
+    {
+        uint32_t physTag = 0u;
+        try
+        {
+            physTag = translateAddress(tagAddr);
+        }
+        catch (const std::exception &)
+        {
+            break;
+        }
+        if (isScratchpad(tagAddr) || physTag + 16u > PS2_RAM_SIZE)
+            break;
+
+        const uint32_t currentTagAddr = tagAddr;
+        const uint64_t tag = loadScalar<uint64_t>(m_rdram + physTag, 0, 16, "toSPR chain tag", currentTagAddr);
+        const uint16_t tagQwc = static_cast<uint16_t>(tag & 0xFFFFu);
+        const uint32_t id = static_cast<uint32_t>((tag >> 28u) & 0x7u);
+        const bool irq = ((tag >> 31u) & 0x1ull) != 0ull;
+        const uint32_t addr = static_cast<uint32_t>((tag >> 32u) & 0x7FFFFFFFu);
+
+        uint32_t dataAddr = 0u;
+        bool endChain = false;
+        switch (id)
+        {
+        case 0u:
+            dataAddr = addr;
+            tagAddr = currentTagAddr + 16u;
+            endChain = true;
+            break;
+        case 1u:
+            dataAddr = currentTagAddr + 16u;
+            tagAddr = dataAddr + static_cast<uint32_t>(tagQwc) * 16u;
+            break;
+        case 2u:
+            dataAddr = currentTagAddr + 16u;
+            tagAddr = addr;
+            break;
+        case 3u:
+        case 4u:
+            dataAddr = addr;
+            tagAddr = currentTagAddr + 16u;
+            break;
+        case 5u:
+            dataAddr = currentTagAddr + 16u;
+            {
+                const uint32_t retAddr = dataAddr + static_cast<uint32_t>(tagQwc) * 16u;
+                if (asp == 0u)
+                {
+                    asr0 = retAddr;
+                    asp = 1u;
+                }
+                else if (asp == 1u)
+                {
+                    asr1 = retAddr;
+                    asp = 2u;
+                }
+            }
+            tagAddr = addr;
+            break;
+        case 6u:
+            dataAddr = currentTagAddr + 16u;
+            if (asp == 2u)
+            {
+                tagAddr = asr1;
+                asp = 1u;
+            }
+            else if (asp == 1u)
+            {
+                tagAddr = asr0;
+                asp = 0u;
+            }
+            else
+            {
+                endChain = true;
+            }
+            break;
+        case 7u:
+            dataAddr = currentTagAddr + 16u;
+            endChain = true;
+            break;
+        default:
+            endChain = true;
+            break;
+        }
+
+        if (tteEnabled && !copySprSegment(currentTagAddr, scratchOffset, 16u))
+            break;
+        if (tagQwc > 0u)
+        {
+            const uint32_t bytes = static_cast<uint32_t>(tagQwc) * 16u;
+            madr = dataAddr & 0x7FFFFFF0u;
+            if (!copySprSegment(madr, scratchOffset, bytes))
+                break;
+            madr = (madr + bytes) & 0x7FFFFFF0u;
+        }
+        if (endChain || (tieEnabled && irq))
+            break;
+    }
+
+    m_ioRegisters[channelBase + 0x10u] = madr;
     m_ioRegisters[channelBase + 0x20u] = 0u;
-    m_ioRegisters[channelBase + 0x80u] = (originalSadr + byteCount) & 0x3FF0u;
-    completeDmacChannel(channelBase, fromScratchpad ? 8u : 9u);
+    m_ioRegisters[channelBase + 0x30u] = tagAddr;
+    m_ioRegisters[channelBase + 0x40u] = asr0;
+    m_ioRegisters[channelBase + 0x50u] = asr1;
+    m_ioRegisters[channelBase + 0x80u] = scratchOffset;
+    completeDmacChannel(channelBase, 9u);
     return true;
 }
 
@@ -3024,11 +3585,8 @@ void PS2Memory::processPendingTransfers()
     {
         if (!p.chainData.empty())
         {
-            m_vif1Segments = p.segments.empty() ? nullptr : &p.segments;
-            ps2chain::notifyProcessing(p.chainData.data(), true); // [gta-recomp]
-            processVIF1Data(p.chainData.data(), static_cast<uint32_t>(p.chainData.size()));
-            ps2chain::notifyProcessing(p.chainData.data(), false);
-            m_vif1Segments = nullptr;
+            const std::vector<ps2hle::ChainSegment> *segments = p.segments.empty() ? nullptr : &p.segments;
+            processVif1ChainData(p.chainData.data(), static_cast<uint32_t>(p.chainData.size()), segments, true, true);
             if (ps2hle::surveyEnabled())
                 ps2hle::onChainEnd();
         }
@@ -3087,27 +3645,27 @@ void PS2Memory::processPendingTransfers()
 
     if (toWorker)
     {
-        if (!batch->gif.empty() || !batch->vif1.empty() || g_renderWorkerNeedsDrain)
+        if (!ps2SideMuted(this) && (!batch->gif.empty() || !batch->vif1.empty() || g_renderWorkerNeedsDrain)) // [sa]
         {
             g_renderWorkerNeedsDrain = false;
-            ps2_render_worker::post([this, batch]
+            ps2_render_worker::post([self = ps2FrontOf(this) ? ps2FrontOf(this) : this, batch] // [sa] as above
                                     {
                 for (auto &g : batch->gif)
-                    submitGifPacket(GifPathId::Path3, g.data(), static_cast<uint32_t>(g.size()), false);
+                {
+                    g_path3Owner = &g; // [sa] (HeldPacket)
+                    self->submitGifPacket(GifPathId::Path3, g.data(), static_cast<uint32_t>(g.size()), false);
+                    g_path3Owner = nullptr;
+                }
                 for (size_t i = 0; i < batch->vif1.size(); ++i)
                 {
-                    m_vif1Segments = batch->vif1Segments[i].empty() ? nullptr : &batch->vif1Segments[i];
-                    if (batch->vif1Chain[i])
-                        ps2chain::notifyProcessing(batch->vif1[i].data(), true); // [gta-recomp]
-                    processVIF1Data(batch->vif1[i].data(), static_cast<uint32_t>(batch->vif1[i].size()));
-                    if (batch->vif1Chain[i])
-                        ps2chain::notifyProcessing(batch->vif1[i].data(), false);
-                    m_vif1Segments = nullptr;
+                    const std::vector<ps2hle::ChainSegment> *segments = batch->vif1Segments[i].empty() ? nullptr : &batch->vif1Segments[i];
+                    self->processVif1ChainData(batch->vif1[i].data(), static_cast<uint32_t>(batch->vif1[i].size()), segments,
+                                         batch->vif1Chain[i], batch->vif1Chain[i]);
                     if (batch->vif1Chain[i] && ps2hle::surveyEnabled())
                         ps2hle::onChainEnd();
                 }
-                if (m_gifArbiter)
-                    m_gifArbiter->drain();
+                if (self->m_gifArbiter)
+                    self->m_gifArbiter->drain();
                 for (auto &g : batch->gif)
                     ps2_render_worker::recycleBuffer(std::move(g));
                 for (auto &v : batch->vif1)
@@ -3160,6 +3718,20 @@ void PS2Memory::processPendingTransfers()
     }
 }
 
+void PS2Memory::processVif1ChainData(const uint8_t *data, uint32_t sizeBytes, const std::vector<ps2hle::ChainSegment> *segments,
+                                      bool isChain, bool notifyObserver)
+{
+    m_vif1Segments = segments;
+    m_vif1AllowChainImage = isChain && chainImagesEnabled(); // [sa] never decode kVifChainImage outside walked chains
+    if (notifyObserver)
+        ps2chain::notifyProcessing(data, true);
+    processVIF1Data(data, sizeBytes);
+    if (notifyObserver)
+        ps2chain::notifyProcessing(data, false);
+    m_vif1AllowChainImage = false;
+    m_vif1Segments = nullptr;
+}
+
 void PS2Memory::recycleChainBuffer(std::vector<uint8_t> &&buffer)
 {
     // [gta-recomp] With the render worker, chain buffers come from its pool (ps2_render_worker::takeBuffer): back there.
@@ -3190,25 +3762,143 @@ std::vector<uint32_t> PS2Memory::consumeCompletedDmacCauses()
     return causes;
 }
 
-void PS2Memory::flushMaskedPath3Packets(bool drainImmediately)
+// [sa] PATH3 arbitration model (PS2X_GIF_PATH3_ORDER, default 1; 0 = old behaviour). A PATH3 DMA chain that arrives while
+// MSKPATH3 is set is queued split at EOP boundaries (one entry per GIF packet), and each MSKPATH3(0) of the VIF1 stream
+// releases only the next packet (what the real GIF lets PATH3 move in that window), instead of the whole chain at once.
+// Without it SA's texture ring (VRAM 11744..16384) is overwritten by later uploads before earlier PATH1 draws sample it.
+bool PS2Memory::path3OrderEnabled()
 {
-    if (m_path3Masked || m_path3MaskedFifo.empty())
+    static const bool enabled = []
+    {
+        const char *e = std::getenv("PS2X_GIF_PATH3_ORDER");
+        return !(e && e[0] == '0');
+    }();
+    return enabled;
+}
+
+namespace
+{
+    // [sa] fn(first byte, bytes) for every GIF packet (up to its EOP tag) of the data; a tag whose payload goes on in the next
+    // chunk keeps the rest together
+    template <typename Fn>
+    void forEachGifPacket(const uint8_t *data, uint32_t sizeBytes, Fn fn)
+    {
+        uint32_t pos = 0u, start = 0u;
+        while (pos + 16u <= sizeBytes)
+        {
+            uint64_t lo = 0u;
+            std::memcpy(&lo, data + pos, 8u);
+            const uint32_t nloop = static_cast<uint32_t>(lo & 0x7FFFu);
+            const bool eop = ((lo >> 15) & 1u) != 0u;
+            const uint32_t flg = static_cast<uint32_t>((lo >> 58) & 3u);
+            uint32_t nregs = static_cast<uint32_t>((lo >> 60) & 0xFu);
+            if (nregs == 0u)
+                nregs = 16u;
+            uint64_t payload = nloop;
+            if (flg == 0u)
+                payload = static_cast<uint64_t>(nloop) * nregs;
+            else if (flg == 1u)
+                payload = (static_cast<uint64_t>(nloop) * nregs + 1u) / 2u;
+            const uint64_t next = static_cast<uint64_t>(pos) + 16u + payload * 16u;
+            if (next > sizeBytes) // tag/payload continues in the next chunk: keep the rest together
+                break;
+            pos = static_cast<uint32_t>(next);
+            if (eop)
+            {
+                fn(start, pos - start);
+                start = pos;
+            }
+        }
+        if (start < sizeBytes)
+            fn(start, sizeBytes - start);
+    }
+
+    // [sa] The PATH3 packets held back by MSKPATH3, in order. Each was copied out of its chain into a vector of its own, again into
+    // the GIF arbiter and a third time to the GS stage (~6% of the render worker in a city: SA sends its textures this way).
+    // Now the chain's buffer is kept (PS2Memory::m_path3MaskedFifo) and a packet is a place in it; with nothing else queued
+    // it goes to the GS from there, as a PATH2 packet does. PS2X_GIF_PATH3_IN_PLACE=0: the copies as before.
+    struct HeldPacket
+    {
+        const uint8_t *data;
+        uint32_t bytes;
+        bool last; // of its chain buffer
+    };
+    std::vector<HeldPacket> g_held;
+    std::vector<std::vector<uint8_t>> g_heldCopies; // path3InPlace() 2
+    size_t g_heldFirst = 0u;
+    void heldPacketsClear()
+    {
+        g_held.clear();
+        g_heldCopies.clear();
+        g_heldFirst = 0u;
+    }
+    int path3InPlace() // 0 off, 1 on, 2 (=verify) on, and every packet compared with a copy made the old way when it was held back
+    {
+        static const int mode = [] { const char *e = std::getenv("PS2X_GIF_PATH3_IN_PLACE"); return !e || !*e ? 1 : *e == '0' ? 0 : *e == 'v' ? 2 : 1; }();
+        return mode;
+    }
+    void checkHeldPacket(const HeldPacket &packet)
+    {
+        static uint64_t s_checked = 0, s_differ = 0, s_bytes = 0;
+        const bool same = !g_heldCopies.empty() && g_heldCopies.front().size() == packet.bytes &&
+                          std::memcmp(g_heldCopies.front().data(), packet.data, packet.bytes) == 0;
+        if (!g_heldCopies.empty())
+            g_heldCopies.erase(g_heldCopies.begin());
+        if (!same && ++s_differ <= 8u)
+            std::fprintf(stderr, "[gif-path3] held packet of %u bytes differs\n", packet.bytes);
+        s_bytes += packet.bytes;
+        if ((++s_checked & 0xFFFFu) == 0u)
+            std::fprintf(stderr, "[gif-path3] %llu held packets (%llu MB) checked, %llu differ\n", (unsigned long long)s_checked,
+                         (unsigned long long)(s_bytes >> 20), (unsigned long long)s_differ);
+    }
+}
+
+void PS2Memory::splitGifPacketsAtEop(const uint8_t *data, uint32_t sizeBytes, std::vector<std::vector<uint8_t>> &out)
+{
+    forEachGifPacket(data, sizeBytes, [&](uint32_t at, uint32_t bytes) { out.emplace_back(data + at, data + at + bytes); });
+}
+
+void PS2Memory::flushMaskedPath3Packets(bool drainImmediately, size_t maxPackets)
+{
+    if (m_path3Masked || g_heldFirst == g_held.size())
         return;
 
-    auto emit = [&](const uint8_t *packetData, uint32_t packetSize)
+    const bool inPlace = path3InPlace() && drainImmediately && m_gifPacketCallback && (!m_gifArbiter || m_gifArbiter->empty());
+    // [sa] the GS stage reads the packet from the chain's buffer too: the buffer goes back to the pool after it, on that thread
+    const bool byRef = inPlace && ps2_render_worker::gsStage() && gsPath3ByRef() != 0;
+    for (size_t released = 0u; g_heldFirst < g_held.size() && released < maxPackets; ++released)
     {
-        if (m_gifArbiter)
-            m_gifArbiter->submit(GifPathId::Path3, packetData, packetSize, false);
-        else if (m_gifPacketCallback)
-            m_gifPacketCallback(packetData, packetSize);
-    };
-
-    for (const auto &packet : m_path3MaskedFifo)
-    {
-        if (packet.size() >= 16u)
-            emit(packet.data(), static_cast<uint32_t>(packet.size()));
+        const HeldPacket packet = g_held[g_heldFirst++];
+        if (path3InPlace() == 2 && path3OrderEnabled())
+            checkHeldPacket(packet);
+        if (packet.bytes >= 16u)
+        {
+            if (inPlace)
+            {
+                gsSetCurrentGifPath(3u);
+                gsSetGifDataStays(byRef && packet.bytes >= 256u); // (a few rows are copied as fast as they are named)
+                m_gifPacketCallback(packet.data, packet.bytes);
+                gsSetGifDataStays(false);
+            }
+            else if (m_gifArbiter)
+                m_gifArbiter->submit(GifPathId::Path3, packet.data, packet.bytes, false);
+            else if (m_gifPacketCallback)
+                m_gifPacketCallback(packet.data, packet.bytes);
+        }
+        if (packet.last)
+        {
+            // also with the switch just turned off: packets of this buffer may still be named in the ring
+            if (ps2_render_worker::gsStage())
+                ps2_render_worker::runOnGsStage([buffer = std::make_shared<std::vector<uint8_t>>(std::move(m_path3MaskedFifo.front()))] {
+                    ps2_render_worker::recycleBuffer(std::move(*buffer));
+                });
+            else
+                recycleChainBuffer(std::move(m_path3MaskedFifo.front()));
+            m_path3MaskedFifo.erase(m_path3MaskedFifo.begin());
+        }
     }
-    m_path3MaskedFifo.clear();
+    if (g_heldFirst == g_held.size())
+        heldPacketsClear();
 
     if (m_gifArbiter && drainImmediately)
         m_gifArbiter->drain();
@@ -3225,10 +3915,21 @@ void PS2Memory::submitGifPacket(GifPathId pathId, const uint8_t *data, uint32_t 
     {
         if (m_path3Masked)
         {
-            m_path3MaskedFifo.emplace_back(data, data + sizeBytes);
+            if (g_path3Owner && g_path3Owner->data() == data && g_path3Owner->size() == sizeBytes && path3InPlace()) // [sa] HeldPacket
+                m_path3MaskedFifo.push_back(std::move(*g_path3Owner));
+            else
+                m_path3MaskedFifo.emplace_back(data, data + sizeBytes);
+            const uint8_t *const kept = m_path3MaskedFifo.back().data();
+            if (path3InPlace() == 2 && path3OrderEnabled())
+                splitGifPacketsAtEop(kept, sizeBytes, g_heldCopies);
+            if (path3OrderEnabled())
+                forEachGifPacket(kept, sizeBytes, [&](uint32_t at, uint32_t bytes) { g_held.push_back({kept + at, bytes, false}); });
+            else
+                g_held.push_back({kept, sizeBytes, false});
+            g_held.back().last = true;
             return;
         }
-        flushMaskedPath3Packets(false);
+        flushMaskedPath3Packets(false); // PATH3 data queued earlier goes first
     }
 
     // [gta-recomp] A PATH2 packet drained at once into an empty arbiter queue is processed in place: what submit + drain
@@ -3566,11 +4267,8 @@ int PS2Memory::pollDmaRegisters()
 
 uint32_t PS2Memory::readIORegister(uint32_t address)
 {
-    // [gta-recomp] the VIF1 channel: its walk done first - but for CHCR, which LCS polls right after each kick (DmaSync):
-    // the channel completed at the kick, so STR reads 0 at once; only its ASP / tag bits are the kick's until the walk is
-    // synced (by any other access to the channel, or the next kick)
-    if (g_asyncChain && (address & 0xFFFFFF00u) == 0x10009000u && address != 0x10009000u)
-        syncAsyncChain(m_ioRegisters, address);
+    // [sa] the VIF1 (GIF) channel (CHCR polled for STR too): its walk done and completed first
+    finishForRegister(address);
     size_t timerIndex = 0u;
     uint32_t timerOffset = 0u;
     if (decodeEeTimerRegister(address, timerIndex, timerOffset))

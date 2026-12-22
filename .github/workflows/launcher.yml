@@ -2,7 +2,7 @@
 # Linux (Vulkan through lavapipe, with the validation layer: any message fails the job) and on macOS (Apple Silicon).
 # CI builds no program for release (decision 2026-12-01, docs/RELEASING.md): no DMG, AppImage or prebuilt Windows exe, because
 # unsigned builds are flagged by antivirus. On a tag v* the "source" job makes only the source archive
-# (release.py --platform source; no windows-source bundle since 2026-12-03) as a build artifact. It never builds or signs an Android APK: the optional
+# (tools/package_source.py; the Windows, macOS and AppImage packages of tools/package_*.py are made by hand) as a build artifact. It never builds or signs an Android APK: the optional
 # runtime-only APK of a release (decision 2026-12-03) is signed with a key that lives only on the maintainer's machine, and is
 # built and attached by hand. This workflow never posts to GitHub or creates a release page (AGENTS.md rule 5, 8): the
 # maintainer attaches the files by hand.
@@ -11,10 +11,10 @@ name: launcher
 on:
   push:
     branches: [main]
-    paths: ["launcher/**", "tools/**", "src/disc/**", "src/util/sha1.h", ".github/workflows/launcher.yml"]
+    paths: ["launcher/**", "tools/**", "src/disc/**", "src/util/**", "games/stories/launcher/**", "games/stories/tools/**", ".github/workflows/launcher.yml"]
     tags: ["v*"]
   pull_request:
-    paths: ["launcher/**", "tools/**", "src/disc/**", "src/util/sha1.h", ".github/workflows/launcher.yml"]
+    paths: ["launcher/**", "tools/**", "src/disc/**", "src/util/**", "games/stories/launcher/**", "games/stories/tools/**", ".github/workflows/launcher.yml"]
   # a manual run builds and tests every platform, or the ones named (gh workflow run launcher.yml -f platforms=macos);
   # nothing is published
   workflow_dispatch:
@@ -55,10 +55,10 @@ jobs:
           curl -sSfL -o wp.tar.xz "https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/$WAYLAND_PROTOCOLS/downloads/wayland-protocols-$WAYLAND_PROTOCOLS.tar.xz"
           echo "$WAYLAND_PROTOCOLS_SHA256  wp.tar.xz" | sha256sum -c -
           tar xf wp.tar.xz
-          echo "VCS_WAYLAND_PROTOCOLS_DIR=$RUNNER_TEMP/wayland-protocols-$WAYLAND_PROTOCOLS" >> "$GITHUB_ENV"
+          echo "SA_WAYLAND_PROTOCOLS_DIR=$RUNNER_TEMP/wayland-protocols-$WAYLAND_PROTOCOLS" >> "$GITHUB_ENV"
 
       - name: Build the launcher
-        run: python3 tools/build.py --launcher
+        run: python3 games/stories/tools/build.py --launcher
 
       - name: Self-test
         run: |
@@ -69,7 +69,7 @@ jobs:
       # offscreen (no display on the runner), validated: a [vulkan] line is a failure
       - name: Screenshots
         env:
-          VCS_LAUNCHER_VK_DEBUG: "1"
+          SA_LAUNCHER_VK_DEBUG: "1"
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           for screen in home gallery setup:disc setup:tools sheet:settings; do
@@ -98,13 +98,13 @@ jobs:
       # downloaded by the build: kept between runs
       - uses: actions/cache@v4
         with:
-          path: build/build-tools
+          path: build/stories/build-tools
           key: build-tools-windows-${{ hashFiles('tools/toolchain.py') }}
 
       - name: Build the launcher
-        run: python tools/build.py --launcher
+        run: python games/stories/tools/build.py --launcher
 
-      # its report outside the checkout: release.py refuses a working tree with untracked files
+      # its report outside the checkout: package_source.py refuses a working tree with untracked files
       - name: Self-test
         shell: pwsh
         run: |
@@ -117,22 +117,22 @@ jobs:
       - name: Tool checks
         shell: pwsh
         run: |
-          python tools/doctor.py
+          python games/stories/tools/doctor.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
           python tools/deps.py list
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          python tools/recompile.py --check
+          python games/stories/tools/recompile.py --check
           if ($LASTEXITCODE -ne 0) { "no generated code here (expected)" }
           exit 0
 
   # macOS on Apple Silicon (docs/MACOS.md): GTAStoriesLauncher.app with Apple's clang, Metal and Core Text; its shader through
   # glslang + SPIRV-Cross built from pinned sources (tools/shader_tools.py, cached). A virtual Mac may have no Metal
-  # device: the self-test then reports the renderer as skipped (VCS_SELFTEST_NO_GPU) instead of failing.
+  # device: the self-test then reports the renderer as skipped (SA_SELFTEST_NO_GPU) instead of failing.
   macos:
     if: github.event_name != 'workflow_dispatch' || inputs.platforms == 'all' || contains(inputs.platforms, 'macos')
     runs-on: macos-15
     env:
-      VCS_SELFTEST_NO_GPU: "1"
+      SA_SELFTEST_NO_GPU: "1"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -140,11 +140,11 @@ jobs:
 
       - uses: actions/cache@v4
         with:
-          path: build/build-tools
+          path: build/stories/build-tools
           key: build-tools-macos-${{ hashFiles('tools/toolchain.py', 'tools/shader_tools/CMakeLists.txt') }}
 
       - name: Build the launcher
-        run: python3 tools/build.py --launcher
+        run: python3 games/stories/tools/build.py --launcher
 
       - name: Self-test
         run: |
@@ -154,9 +154,9 @@ jobs:
 
       - name: Tool checks
         run: |
-          python3 tools/doctor.py || true
+          python3 games/stories/tools/doctor.py || true
           python3 tools/deps.py list --platform macos
-          /usr/bin/python3 -I tools/doctor.py --json > /dev/null
+          /usr/bin/python3 -I games/stories/tools/doctor.py --json > /dev/null
 
       - name: Screenshots
         continue-on-error: true # no Metal device on some virtual Macs
@@ -184,11 +184,11 @@ jobs:
           fetch-depth: 0
 
       - name: Source archive
-        run: python3 tools/release.py --platform source --ref ${{ github.ref_name }}
+        run: python3 tools/package_source.py --ref ${{ github.ref_name }}
 
       - uses: actions/upload-artifact@v4
         with:
           name: release-source
           path: |
-            build/dist/*.zip
-            build/dist/*.zip.sha256
+            build/stories/dist/*.zip
+            build/stories/dist/*.zip.sha256

@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""Headless Ghidra analysis of your SLUS_215.90, exporting the PS2Recomp function map
+"""Headless Ghidra analysis of your SLUS_209.46, exporting the PS2Recomp function map
 (ghidra/export/ghidra_export.toml + functions.csv). Only needed to redo the analysis.
 
-    python tools/ghidra_analyze.py [build/elf/SLUS_215.90]
-
-Another game (bring-up): its ELF, and a project / export folder outside the repository's ghidra/ (VCS's):
-
-    python tools/ghidra_analyze.py --name lcs --project <dir> --out <dir> <SLUS_214.23>
-    python tools/make_config.py --game lcs --elf SLUS_214.23 <out>/ghidra_export.toml <analyzer.toml>
+    python tools/ghidra_analyze.py [build/sa/elf/SLUS_209.46]
+    python tools/make_config.py --game sa --elf SLUS_209.46 <out>/ghidra_export.toml <analyzer.toml>
 
 Needs Ghidra 12.1.4 with the ghidra-emotionengine-reloaded extension and JDK 21: set GHIDRA_HOME and JAVA_HOME
 (defaults: the scoop install locations on Windows; on macOS ~/tools/ghidra_12.1.4_PUBLIC and Homebrew's openjdk@21).
@@ -40,9 +36,9 @@ def default_java(home):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("elf", nargs="?", default=os.path.join(tc.BUILD, "elf", "SLUS_215.90"))
+    ap.add_argument("elf", nargs="?", default=os.path.join(tc.BUILD, "elf", "SLUS_209.46"))
     ap.add_argument("--max-cpu", type=int, default=6)
-    ap.add_argument("--name", default="vcs", help="the Ghidra project's name (vcs)")
+    ap.add_argument("--name", default="sa", help="the Ghidra project's name (sa)")
     ap.add_argument("--project", default=os.path.join(tc.ROOT, "ghidra", "project"), help="project folder (ghidra/project)")
     ap.add_argument("--out", default=os.path.join(tc.ROOT, "ghidra", "export"), help="export folder (ghidra/export)")
     a = ap.parse_args()

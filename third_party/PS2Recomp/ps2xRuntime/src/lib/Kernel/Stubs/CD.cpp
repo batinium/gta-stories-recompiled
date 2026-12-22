@@ -987,3 +987,24 @@ namespace ps2_stubs
         setReturnS32(ctx, 1);
     }
 }
+
+// [sa] hot reload: see ps2_disc_image.h
+#include "runtime/ps2_disc_image.h"
+namespace ps2_disc
+{
+    void forgetFile(const std::string &leaf)
+    {
+        const std::string want = toLowerAscii(leaf);
+        for (auto it = g_cdFilesByKey.begin(); it != g_cdFilesByKey.end();)
+        {
+            const std::string &k = it->first;
+            const size_t slash = k.find_last_of("/\\");
+            const std::string name = slash == std::string::npos ? k : k.substr(slash + 1);
+            const size_t semi = name.find(';');
+            if ((semi == std::string::npos ? name : name.substr(0, semi)) == want)
+                it = g_cdFilesByKey.erase(it);
+            else
+                ++it;
+        }
+    }
+}

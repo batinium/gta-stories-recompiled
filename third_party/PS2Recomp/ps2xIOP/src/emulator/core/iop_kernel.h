@@ -43,6 +43,7 @@ namespace ps2x::iop::detail
         uint32_t waitMode = 0;
         uint32_t waitResultAddress = 0;
         int wakeupCount = 0;
+        int interruptedThread = 0; // [sa] the thread that was running when this one got its slice (inside a handler or interrupt), 0: none
     };
 
     class IopKernel
@@ -53,8 +54,8 @@ namespace ps2x::iop::detail
         void reset();
 
         [[nodiscard]] bool dispatchThreadImport(uint16_t ordinal, IopCpuState &cpu, uint64_t currentCycle);
-        [[nodiscard]] bool dispatchSemaphoreImport(uint16_t ordinal, IopCpuState &cpu);
-        [[nodiscard]] bool dispatchEventImport(uint16_t ordinal, IopCpuState &cpu);
+        [[nodiscard]] bool dispatchSemaphoreImport(uint16_t ordinal, IopCpuState &cpu, uint64_t currentCycle = 0); // [sa]
+        [[nodiscard]] bool dispatchEventImport(uint16_t ordinal, IopCpuState &cpu, uint64_t currentCycle = 0);     // [sa]
 
         [[nodiscard]] int createInternalEventFlag(uint32_t attr, uint32_t option, uint32_t bits);
         [[nodiscard]] bool setInternalEventFlag(int id, uint32_t bits);
@@ -64,7 +65,7 @@ namespace ps2x::iop::detail
         void setCallContextWait(std::function<void(uint64_t)> wait) { m_callContextWait = std::move(wait); } // [gta-recomp]
         void delayCurrentUntil(uint64_t wakeCycle, IopCpuState &cpu);
 
-        [[nodiscard]] IopThread *beginNextReady(uint64_t currentCycle);
+        [[nodiscard]] IopThread *beginNextReady(uint64_t currentCycle, uint32_t lowestPriority = UINT32_MAX); // [sa] lowestPriority
         [[nodiscard]] uint64_t nextWakeCycle(uint64_t fallback) const;
         void endTimeslice(IopThread &thread, uint32_t returnSentinel);
         void cleanupDeadThreads();
@@ -92,6 +93,7 @@ namespace ps2x::iop::detail
         };
 
         [[nodiscard]] bool referThreadStatus(int id, uint32_t outputAddress);
+        void pumpCallContextWaitUntil(uint64_t currentCycle, const std::function<bool()> &ready); // [sa]
         void wakeOneSemaphore(int id);
         [[nodiscard]] static bool eventSatisfied(const EventFlag &event, uint32_t bits, uint32_t mode);
         void wakeEventWaiters(EventFlag &event);

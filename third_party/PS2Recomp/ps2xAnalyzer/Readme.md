@@ -19,8 +19,8 @@ Use this path only as a quick fallback when you do not yet have a Ghidra project
 
 ### 3. SCE SDK Symbol Database (For SDK Function Names)
 For stripped retail games, the analyzer can identify SCE/PS2SDK library functions from a
-`sce-symbol-scanner` compatible database. A snapshot of the database is embedded in the
-analyzer. Pass the directory that contains `symbols.json` and `tree.json`, or point
+`sce-symbol-scanner` compatible database. A snapshot of the database can be compiled into the
+analyzer (`PS2X_WITH_SCE_SYMBOLS`, off: not bundled, see `docs/ANALYZER_SYMBOLS.md`). Pass the directory that contains `symbols.json` and `tree.json`, or point
 `PS2RECOMP_SCE_SYMBOL_DB` at that directory, only when you want to override the embedded
 snapshot.
 

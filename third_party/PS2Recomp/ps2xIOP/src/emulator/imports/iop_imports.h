@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace ps2x::iop::detail
@@ -31,6 +32,7 @@ namespace ps2x::iop::detail
         [[nodiscard]] uint32_t findTable(std::string_view library, std::optional<uint16_t> version = std::nullopt) const;
         [[nodiscard]] uint32_t resolve(std::string_view library, uint16_t ordinal, std::optional<uint16_t> version = std::nullopt) const;
         [[nodiscard]] int32_t setRebootTimeLibraryHandlingMode(uint32_t address, uint32_t mode);
+        void forgetDecoded() { m_decoded.clear(); } // [sa] a module was loaded
         void eraseRange(uint32_t base, uint32_t size);
 
     private:
@@ -46,5 +48,11 @@ namespace ps2x::iop::detail
 
         IopMemory &m_memory;
         std::map<uint32_t, ExportLibrary> m_libraries;
+        struct Decoded
+        {
+            uint32_t table = 0;
+            IopImportCall call;
+        };
+        mutable std::unordered_map<uint32_t, Decoded> m_decoded; // [sa] import stubs by physical address
     };
 }

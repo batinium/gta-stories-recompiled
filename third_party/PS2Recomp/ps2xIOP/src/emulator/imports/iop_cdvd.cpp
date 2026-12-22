@@ -357,6 +357,18 @@ namespace ps2x::iop::detail
                 cpu.gpr[2] = 1u;
                 return true;
 
+            case 83: // [sa] sceCdReadDvdDualInfo(int *on_dual, u32 *layer1_start)
+                if (a0 != 0u)
+                    memory.write32(a0, 0u);
+                if (a1 != 0u)
+                    memory.write32(a1, 0u);
+                cpu.gpr[2] = 1u;
+                return true;
+
+            case 84: // [sa] sceCdLayerSearchFile(sceCdlFILE *fp, const char *name, int layer)
+                cpu.gpr[2] = (cpu.gpr[6] == 0u && searchFile(a0, a1)) ? 1u : 0u;
+                return true;
+
             default:
                 return false;
             }

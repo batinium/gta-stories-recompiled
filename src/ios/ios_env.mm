@@ -1,9 +1,9 @@
 // [ios] The log and env.txt (ios_app.h): stdout / stderr copied to Documents/logs/game.log, switches read from
-// Documents/env.txt before the game starts (as Android's). Adapted from gta-sa-ps2-recomp's src/ios/ios_env.mm (same
-// author, GPL-3.0).
+// Documents/env.txt before the game starts (as Android's).
 #import <Foundation/Foundation.h>
 
 #include "ios/ios_app.h"
+#include "util/kv.h" // sa_util::forEachEnvTxtLine
 
 #include <unistd.h>
 
@@ -12,7 +12,7 @@
 #include <string>
 #include <thread>
 
-namespace vcs_ios
+namespace sa_ios
 {
     double freeDiskGb()
     {
@@ -59,30 +59,12 @@ namespace vcs_ios
         }).detach();
     }
 
-    // Documents/env.txt: NAME=value a line, # comments; a name already in the environment is left as it is (as Android's)
     void loadEnvFile()
     {
-        std::FILE *f = std::fopen((documentsDir() + "/env.txt").c_str(), "r");
-        if (!f)
-            return;
-        char line[512];
-        while (std::fgets(line, sizeof(line), f))
-        {
-            std::string s(line);
-            while (!s.empty() && (s.back() == '\n' || s.back() == '\r' || s.back() == ' '))
-                s.pop_back();
-            const size_t eq = s.find('=');
-            if (s.empty() || s[0] == '#' || eq == std::string::npos || eq == 0)
-                continue;
-            const std::string name = s.substr(0, eq), value = s.substr(eq + 1);
-            if (std::getenv(name.c_str()))
-            {
-                std::fprintf(stderr, "[ios] env.txt: %s already set, kept\n", name.c_str());
-                continue;
-            }
+        sa_util::forEachEnvTxtLine(documentsDir() + "/env.txt", [](const std::string &line, const std::string &name, const std::string &value) {
             setenv(name.c_str(), value.c_str(), 1);
-            std::fprintf(stderr, "[ios] env.txt: %s=%s\n", name.c_str(), value.c_str());
-        }
-        std::fclose(f);
+            std::fprintf(stderr, "[ios] env.txt: %s\n", line.c_str());
+        });
     }
+
 }

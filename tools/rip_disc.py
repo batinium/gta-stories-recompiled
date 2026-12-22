@@ -2,7 +2,7 @@
 """Copy your PS2 disc from a PC DVD drive to an .iso - for when you own the disc and have no image. Standard library.
 
     python tools/rip_disc.py list               the DVD drives and the disc in each
-    python tools/rip_disc.py rip E: OUT.iso     copy the disc in E: to OUT.iso, then check it (tools/vcs_disc.py check)
+    python tools/rip_disc.py rip E: OUT.iso     copy the disc in E: to OUT.iso, then check it (sa_disc.py check)
 
 A PS2 DVD reads as a plain data disc on a PC drive: the copy is the disc's sectors as they are, the size its ISO 9660
 volume says (sector 16). Reads that fail are retried, then the copy stops with the sector it failed at (a scratched
@@ -17,8 +17,11 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import games  # noqa: E402
+
+GAME = games.use_tools()
 import toolchain as tc  # noqa: E402
-import vcs_disc  # noqa: E402
+disc = __import__(GAME["disc_module"])  # sa_disc, vcs_disc: which disc it is
 
 SECTOR = 2048
 CHUNK = 512 * SECTOR  # 1 MB per read
@@ -52,10 +55,10 @@ def drives():
                     entry["boot"] = m.group(1) if m else ""
                 except OSError:
                     pass
-                if entry["boot"].upper() == vcs_disc.ELF_NAME:
-                    entry.update(ok=True, message="GTA: Vice City Stories (USA)")
+                if entry["boot"].upper() == disc.ELF_NAME:
+                    entry.update(ok=True, message=GAME["disc_title"])
                 elif entry["boot"]:
-                    other = vcs_disc.OTHER_RELEASES.get(entry["boot"].upper())
+                    other = disc.OTHER_RELEASES.get(entry["boot"].upper())
                     entry["message"] = "%s, not the supported disc" % (other or "another PS2 game")
                 else:
                     entry["message"] = "not a PS2 disc"
@@ -111,7 +114,7 @@ def rip(source, out):
                 eta = int(elapsed * (total - done) / done) if done and elapsed > 5 else None
                 tc.event(progress=done >> 20, total=total >> 20, eta=eta, note="MB")
     tc.stage("check", "Checking the copy")
-    result = vcs_disc.check(part)
+    result = disc.check(part)
     if not result["ok"]:
         os.remove(part)
         tc.fail("the copy is not the supported disc: " + result["message"], "wrong_disc")

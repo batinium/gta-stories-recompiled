@@ -86,8 +86,29 @@ void vu1RegisterCompiledPieces(const Vu1CompiledPiece *pieces, size_t count);
 #else
 #define VU1_FORCEINLINE inline __attribute__((always_inline))
 #endif
+extern bool g_vuMinMaxRaw; // [sa] MAX / MINI on raw bits (src/lib/vu/ps2_vu1_core.cpp, SA_VU_MINMAX_RAW=0 = off)
 namespace vu1fast
 {
+    // [sa] = vuMaxBits / vuMinBits (src/lib/vu/ps2_vu1_detail.h)
+    VU1_FORCEINLINE float maxBits(float a, float b)
+    {
+        int32_t x, y;
+        std::memcpy(&x, &a, 4);
+        std::memcpy(&y, &b, 4);
+        const int32_t r = (x < 0 && y < 0) ? (x < y ? x : y) : (x > y ? x : y);
+        std::memcpy(&a, &r, 4);
+        return a;
+    }
+    VU1_FORCEINLINE float minBits(float a, float b)
+    {
+        int32_t x, y;
+        std::memcpy(&x, &a, 4);
+        std::memcpy(&y, &b, 4);
+        const int32_t r = (x < 0 && y < 0) ? (x > y ? x : y) : (x < y ? x : y);
+        std::memcpy(&a, &r, 4);
+        return a;
+    }
+
     // = VU1Interpreter::normalizeOperand: denormals -> signed zero, Inf / NaN -> signed max
     VU1_FORCEINLINE float operand(float value)
     {
@@ -264,6 +285,20 @@ namespace vu1v
     VU1_FORCEINLINE V max(V a, V b) { return _mm_blendv_ps(b, a, _mm_cmpgt_ps(a, b)); }
     VU1_FORCEINLINE V min(V a, V b) { return _mm_blendv_ps(b, a, _mm_cmplt_ps(a, b)); }
 #endif
+    // [sa] MAX / MINI on the registers' raw bits (= vuMaxBits / vuMinBits, src/lib/vu/ps2_vu1_detail.h): signed integer order,
+    // reversed when both lanes are negative
+    VU1_FORCEINLINE V maxBits(V a, V b)
+    {
+        const __m128i x = _mm_castps_si128(a), y = _mm_castps_si128(b);
+        const __m128i bothNegative = _mm_srai_epi32(_mm_and_si128(x, y), 31);
+        return _mm_castsi128_ps(_mm_blendv_epi8(_mm_max_epi32(x, y), _mm_min_epi32(x, y), bothNegative));
+    }
+    VU1_FORCEINLINE V minBits(V a, V b)
+    {
+        const __m128i x = _mm_castps_si128(a), y = _mm_castps_si128(b);
+        const __m128i bothNegative = _mm_srai_epi32(_mm_and_si128(x, y), 31);
+        return _mm_castsi128_ps(_mm_blendv_epi8(_mm_min_epi32(x, y), _mm_max_epi32(x, y), bothNegative));
+    }
 
     // = vu1fast::operand per lane: denormals -> signed zero, Inf / NaN -> signed max
     VU1_FORCEINLINE V operand(V value)
@@ -366,6 +401,89 @@ namespace vu1v
 #endif
     }
 
+    // [sa] MAC flags of an FMAC result (what VU1Interpreter::updateFmacFlags builds for the instruction: per written lane
+    // Z at bit 3..0, S at 7..4, U at 11..8, O at 15..12, by lane x = 8 ... w = 1), from the exact result as
+    // normalizeFmacExactResult reads it: zero -> Z, below the smallest normal -> Z + U, above the largest float -> O, S the sign
+    VU1_FORCEINLINE unsigned exactFlags(double exact)
+    {
+        const double magnitude = exact < 0.0 ? -exact : exact;
+        unsigned flags = std::signbit(exact) ? 2u : 0u;
+        if (magnitude == 0.0)
+            flags |= 1u;
+        else if (magnitude > static_cast<double>(std::numeric_limits<float>::max()))
+            flags |= 8u;
+        else if (magnitude < static_cast<double>(std::numeric_limits<float>::min()))
+            flags |= 5u;
+        return flags;
+    }
+    VU1_FORCEINLINE uint32_t laneMac(unsigned component, unsigned flags)
+    {
+        return (8u >> component) * ((flags & 1u) | ((flags & 2u) << 3) | ((flags & 4u) << 6) | ((flags & 8u) << 9));
+    }
+    enum MacKind { MacAdd, MacSub, MacMul, MacMadd, MacMsub };
+    // The MAC flags of a (+ - *) b, or c +- a * b (operands already clamped, as the compiled arithmetic has them). The
+    // float result decides the common lanes (a normal result well inside the range has no Z / U / O and the sign of the
+    // exact one - for the product sums only when the float product is not much larger than the result, the test
+    // `fused` uses); the other lanes take the interpreter's rule on the exact double.
+    template <unsigned Dest, int Kind>
+    VU1_FORCEINLINE uint32_t macFlags(V a, V b, V c)
+    {
+        const V product = _mm_mul_ps(a, b);
+        V value;
+        if (Kind == MacAdd) value = _mm_add_ps(a, b);
+        else if (Kind == MacSub) value = _mm_sub_ps(a, b);
+        else if (Kind == MacMul) value = product;
+        else if (Kind == MacMadd) value = _mm_add_ps(c, product);
+        else value = _mm_sub_ps(c, product);
+        const __m128i bits = _mm_castps_si128(value);
+        const __m128i exponent = _mm_and_si128(_mm_srli_epi32(bits, 23), _mm_set1_epi32(0xFF));
+        // exponent field 2 .. 253: the exact result is a normal number below the largest float, whatever the rounding
+        V sane = _mm_castsi128_ps(_mm_and_si128(_mm_cmpgt_epi32(exponent, _mm_set1_epi32(1)), _mm_cmplt_epi32(exponent, _mm_set1_epi32(254))));
+        unsigned zeroMul = 0u;
+        if (Kind == MacMadd || Kind == MacMsub)
+        {
+            const V sign = _mm_set1_ps(-0.0f);
+            const V magnitude = _mm_andnot_ps(sign, value);
+            const V inRange = _mm_and_ps(_mm_and_ps(_mm_cmpge_ps(magnitude, _mm_set1_ps(0x1p-100f)),
+                                                    _mm_cmple_ps(magnitude, _mm_set1_ps(0x1p126f))),
+                                         _mm_cmple_ps(_mm_andnot_ps(sign, product), _mm_mul_ps(magnitude, _mm_set1_ps(0x1p20f))));
+            const V zeroOperand = _mm_or_ps(_mm_cmpeq_ps(a, _mm_setzero_ps()), _mm_cmpeq_ps(b, _mm_setzero_ps()));
+            // a zero operand: the product is a signed zero and the exact result is c (+- 0), the float result as well
+            sane = _mm_and_ps(sane, _mm_or_ps(inRange, zeroOperand));
+        }
+        else if (Kind == MacMul)
+        {
+            // a zero operand: the exact product is a signed zero (the float one has the same sign): Z, and S if negative
+            zeroMul = static_cast<unsigned>(_mm_movemask_ps(_mm_or_ps(_mm_cmpeq_ps(a, _mm_setzero_ps()), _mm_cmpeq_ps(b, _mm_setzero_ps())))) & Dest;
+        }
+        static const uint8_t reverse4[16] = {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15}; // component bit c -> lane bit 3 - c
+        const unsigned good = static_cast<unsigned>(_mm_movemask_ps(sane)) & Dest;
+        const unsigned negative = static_cast<unsigned>(_mm_movemask_ps(value));
+        uint32_t mac = (static_cast<uint32_t>(reverse4[(good | zeroMul) & negative]) << 4) | reverse4[zeroMul];
+        const unsigned bad = Dest & ~good & ~zeroMul;
+        if (bad != 0u)
+        {
+            alignas(16) float fa[4], fb[4], fc[4];
+            _mm_store_ps(fa, a);
+            _mm_store_ps(fb, b);
+            _mm_store_ps(fc, c);
+            for (unsigned component = 0; component < 4u; ++component)
+            {
+                if ((bad & (1u << component)) == 0u)
+                    continue;
+                const double x = fa[component], y = fb[component], z = fc[component];
+                double exact;
+                if (Kind == MacAdd) exact = x + y;
+                else if (Kind == MacSub) exact = x - y;
+                else if (Kind == MacMul) exact = x * y;
+                else if (Kind == MacMadd) exact = z + x * y;
+                else exact = z - x * y;
+                mac |= laneMac(component, exactFlags(exact));
+            }
+        }
+        return mac;
+    }
+
     // = vu1fast::floatToInt(value, scale) per lane: (double)value * scale, clamped to int32, truncated
     VU1_FORCEINLINE V floatToInt(V value, float scale)
     {
@@ -422,8 +540,48 @@ namespace vu1v
     VU1_FORCEINLINE V mul(V a, V b) { return each(a, b, [](float x, float y) { return x * y; }); }
     VU1_FORCEINLINE V max(V a, V b) { return each(a, b, [](float x, float y) { return x > y ? x : y; }); }
     VU1_FORCEINLINE V min(V a, V b) { return each(a, b, [](float x, float y) { return x < y ? x : y; }); }
+    VU1_FORCEINLINE V maxBits(V a, V b) { return each(a, b, [](float x, float y) { return vu1fast::maxBits(x, y); }); } // [sa]
+    VU1_FORCEINLINE V minBits(V a, V b) { return each(a, b, [](float x, float y) { return vu1fast::minBits(x, y); }); }
     VU1_FORCEINLINE V operand(V v) { return V{{vu1fast::operand(v.f[0]), vu1fast::operand(v.f[1]), vu1fast::operand(v.f[2]), vu1fast::operand(v.f[3])}}; }
     VU1_FORCEINLINE V abs(V v) { return V{{std::fabs(v.f[0]), std::fabs(v.f[1]), std::fabs(v.f[2]), std::fabs(v.f[3])}}; }
+
+    // [sa] MAC flags of an FMAC result (see the vector version): every lane by the exact rule
+    VU1_FORCEINLINE unsigned exactFlags(double exact)
+    {
+        const double magnitude = exact < 0.0 ? -exact : exact;
+        unsigned flags = std::signbit(exact) ? 2u : 0u;
+        if (magnitude == 0.0)
+            flags |= 1u;
+        else if (magnitude > static_cast<double>(std::numeric_limits<float>::max()))
+            flags |= 8u;
+        else if (magnitude < static_cast<double>(std::numeric_limits<float>::min()))
+            flags |= 5u;
+        return flags;
+    }
+    VU1_FORCEINLINE uint32_t laneMac(unsigned component, unsigned flags)
+    {
+        return (8u >> component) * ((flags & 1u) | ((flags & 2u) << 3) | ((flags & 4u) << 6) | ((flags & 8u) << 9));
+    }
+    enum MacKind { MacAdd, MacSub, MacMul, MacMadd, MacMsub };
+    template <unsigned Dest, int Kind>
+    VU1_FORCEINLINE uint32_t macFlags(V a, V b, V c)
+    {
+        uint32_t mac = 0u;
+        for (unsigned component = 0; component < 4u; ++component)
+        {
+            if ((Dest & (1u << component)) == 0u)
+                continue;
+            const double x = a.f[component], y = b.f[component], z = c.f[component];
+            double exact;
+            if (Kind == MacAdd) exact = x + y;
+            else if (Kind == MacSub) exact = x - y;
+            else if (Kind == MacMul) exact = x * y;
+            else if (Kind == MacMadd) exact = z + x * y;
+            else exact = z - x * y;
+            mac |= laneMac(component, exactFlags(exact));
+        }
+        return mac;
+    }
 
     template <unsigned Dest, bool Subtract>
     VU1_FORCEINLINE V fused(V c, V a, V b)
@@ -488,6 +646,9 @@ namespace vu1v
 
 // The compiled code's access to the interpreter (a friend of VU1Interpreter). The generated functions take
 // references to these once and then use them as plain variables.
+// [sa] the interpreter's MAC-read table for this unit (ps2_vu1_core.cpp); nullptr = not built (everything in a window)
+const uint8_t *vu1ProgramMacTable(const void *owner);
+
 struct Vu1Compiled
 {
     static VU1State &state(VU1Interpreter &vu) { return vu.m_state; }
@@ -538,6 +699,8 @@ struct Vu1Compiled
         vu.queueStore(address, words, laneMask);
     }
     static void queueClip(VU1Interpreter &vu, uint32_t clip) { vu.queueClip(clip); }
+    // [sa] an FMAC op's MAC flags into the interpreter's flag pipeline (status flags not kept: ps2_vu1_core.cpp)
+    static void queueMac(VU1Interpreter &vu, uint32_t mac);
     static void queueFcset(VU1Interpreter &vu, uint32_t clip) { vu.queueFcset(clip); }
     static void startXgkick(VU1Interpreter &vu, uint32_t qwordAddress) { vu.startXgkick(qwordAddress); }
 
@@ -583,7 +746,19 @@ struct Vu1Compiled
     }
 
     // the instructions the generator leaves to the interpreter
-    static void runUpper(VU1Interpreter &vu, uint32_t instr) { vu.runUpper(instr); }
+    // [sa] MAC / status flag windows: the interpreter's per-pc table (1 = the pc is within kMacWindow pairs of an
+    // FMEQ / FMAND / FMOR, or in a program that reads the status flags; 2 = same, with the compiled code switched
+    // off for such pairs, SA_VU1_MAC_COMPILED=0). Pairs the generator marked may be in a window check it per pair
+    // and run their upper instruction through the interpreter's flag-computing execUpper.
+    static const uint8_t *macTable(VU1Interpreter &vu) { return vu1ProgramMacTable(&vu); }
+    static void execUpperFull(VU1Interpreter &vu, uint32_t instr) { vu.execUpper(instr); }
+    static void runUpper(VU1Interpreter &vu, uint32_t instr)
+    {
+        // runUpper's fast path is for pairs outside a flag window: decide by the pc the generator stored
+        const uint8_t *table = vu1ProgramMacTable(&vu);
+        vu.m_codeReadsMacStatus = table == nullptr || table[(vu.m_state.pc >> 3) & 0x7FFu] != 0u;
+        vu.runUpper(instr);
+    }
     static void execLower(VU1Interpreter &vu, uint32_t instr, uint32_t upper)
     {
         vu.execLower(instr, vu.m_activeVuData, vu.m_activeVuDataSize, *vu.m_activeGs, vu.m_activeMemory, upper);

@@ -1,7 +1,7 @@
 # Vendored from BigDaddyJRich/hctp-recomp (tools/vu1_recomp.py, GPL-3.0) for gta-recomp. Local changes, marked
-# [gta-recomp]: an uploads list input (VCS sends its microcode as REF payloads whose DMAtags carry the MPG VIFcode, so
+# [gta-recomp]: an uploads list input (game sends its microcode as REF payloads whose DMAtags carry the MPG VIFcode, so
 # there is no VIF stream to parse) and PS2X_* switch names.
-#   python tools/vu1_recomp.py <elf> <out.cpp> game/vcs/vu1_uploads.txt
+#   python tools/vu1_recomp.py <elf> <out.cpp> game/sa/vu1_uploads.txt
 # VU1 recompiler: the game's VU1 microprograms (the MPG uploads in SLUS_206.39's .vutext) -> C++
 # (generated\vu1_compiled.cpp), which PS2Recomp's VU1 runs instead of interpreting while VU1 code memory holds exactly
 # that code (PS2Recomp ps2xRuntime/include/runtime/ps2_vu1_compiled.h). Each instruction pair becomes straight C++ with
@@ -22,10 +22,12 @@ import struct
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ELF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build', 'elf', 'SLUS_215.90')
+ELF = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, 'build', 'elf', 'SLUS_209.46')
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, 'generated', 'vu1_compiled.cpp')
 UPLOADS = sys.argv[3] if len(sys.argv) > 3 else None  # [gta-recomp] 'src_hex vu_hex pairs' per line
 CODE_SIZE = 0x4000       # VU1 code memory
+PART_BYTES = 1_600_000   # aimed size of one generated part file (compile time and memory scale with it)
+PART_MAX = 2_200_000     # no part is larger unless one function is
 CHUNK_PAIRS = 256        # pairs per C++ function (jumps between functions go back through the VU1 loop)
 
 
@@ -455,7 +457,7 @@ FAST_UPPER_ACC = {0x1C: ('mul', 'q'), 0x1E: ('mul', 'i'), 0x20: ('add', 'q'), 0x
 THROUGHPUT = False   # HCTP_VU1_FAST variant: no vf/vi/acc stall/ready/settle bookkeeping, plain float MADD/MSUB
 
 
-def emit_upper(e, address, upper):
+def emit_upper(e, address, upper, mac_idx=None, untimed=False):
     op, dest, fs, ft, fd = upper & 0x3F, DEST(upper), FS(upper), FT(upper), FD(upper)
     kind = None
     if op < 0x3C:
@@ -496,6 +498,26 @@ def emit_upper(e, address, upper):
             kind, source, bc, to_acc = 'mul', 'bc', sp & 3, True
         elif sp in FAST_UPPER_ACC:
             (kind, source), bc, to_acc = FAST_UPPER_ACC[sp], 0, True
+    if kind is None and untimed and (op == 0x2E or (op >= 0x3C and upper_special(upper) == 0x2E)) and \
+            all(l in (0, 1, 2) for l in lanes_of(dest)):
+        # [sa] untimed copies only: the cross product pair (OPMULA ACC = fs.yzx * ft.zxy, OPMSUB fd = ACC - fs.yzx * ft.zxy,
+        # lanes xyz), plain float products as the interpreter's fast mode (the w lane would be 0.0: not emitted)
+        mask = components(dest)
+        e.lines.append('{')
+        e.lines.append(f'    const vu1v::V a = vu1v::yzx(vu1v::operand(vu1v::load(s.vf[{fs}])));')
+        e.lines.append(f'    const vu1v::V b = vu1v::zxy(vu1v::operand(vu1v::load(s.vf[{ft}])));')
+        if op == 0x2E:
+            e.lines.append('    const vu1v::V c = vu1v::operand(vu1v::load(s.acc));')
+            e.lines.append(f'    vu1v::store<0x{mask:x}u>(s.vf[{fd}], vu1v::operand(vu1v::sub(c, vu1v::mul(a, b))));')
+            if mac_idx is not None:  # the culling tests read the sign flags of the cross product (FMAND)
+                e.lines.append(f'    if (macTab[{mac_idx}] != 0u) Vu1Compiled::queueMac(vu, vu1v::macFlags<0x{mask:x}u, vu1v::MacMsub>(a, b, c));')
+            e.writes_vf0 |= fd == 0
+        else:
+            e.lines.append(f'    vu1v::store<0x{mask:x}u>(s.acc, vu1v::operand(vu1v::mul(a, b)));')
+            if mac_idx is not None:
+                e.lines.append(f'    if (macTab[{mac_idx}] != 0u) Vu1Compiled::queueMac(vu, vu1v::macFlags<0x{mask:x}u, vu1v::MacMul>(a, b, a));')
+        e.lines.append('}')
+        return
     if kind is None:                                                    # OPMSUB / OPMULA: the interpreter
         e.lines.append(f's.pc = 0x{address:04x}u;')
         e.lines.append(f'Vu1Compiled::runUpper(vu, 0x{upper:08x}u); // {upper_name(upper)}')
@@ -518,14 +540,31 @@ def emit_upper(e, address, upper):
     if kind in ('add', 'sub', 'mul'):
         result = f'vu1v::operand(vu1v::{kind}(a, b))'
     elif kind in ('max', 'mini'):
-        result = f'vu1v::{"max" if kind == "max" else "min"}(a, b)'
+        # [sa] MAX / MINI compare the raw register bits (no operand clamping) unless SA_VU_MINMAX_RAW=0 (g_vuMinMaxRaw)
+        if source == 'bc':
+            raw_b = f'vu1v::splat(s.vf[{ft}][{bc}])'
+        elif source == 'i':
+            raw_b = 'vu1v::splat(s.i)'
+        elif source == 'q':
+            raw_b = 'vu1v::splat(s.q)'
+        else:
+            raw_b = f'vu1v::load(s.vf[{ft}])'
+        name = 'max' if kind == 'max' else 'min'
+        result = f'(g_vuMinMaxRaw ? vu1v::{name}Bits(vu1v::load(s.vf[{fs}]), {raw_b}) : vu1v::{name}(a, b))'
     elif THROUGHPUT:
-        result = f'vu1v::operand(vu1v::{"add" if kind == "madd" else "sub"}(vu1v::operand(vu1v::load(s.acc)), vu1v::mul(a, b)))'
+        e.lines.append('    const vu1v::V c = vu1v::operand(vu1v::load(s.acc));')
+        result = f'vu1v::operand(vu1v::{"add" if kind == "madd" else "sub"}(c, vu1v::mul(a, b)))'
     else:
+        e.lines.append('    const vu1v::V c = vu1v::operand(vu1v::load(s.acc));')
         result = (f'vu1v::fused<0x{mask:x}u, {"false" if kind == "madd" else "true"}>'
-                  f'(vu1v::operand(vu1v::load(s.acc)), a, b)')
+                  f'(c, a, b)')
     target = 's.acc' if to_acc else f's.vf[{fd}]'
     e.lines.append(f'    vu1v::store<0x{mask:x}u>({target}, {result});')
+    if mac_idx is not None and kind in ('add', 'sub', 'mul', 'madd', 'msub'):
+        # [sa] in a MAC flag window (the interpreter's table, checked at run time) the op's MAC flags go into the flag pipeline
+        kname = {'add': 'MacAdd', 'sub': 'MacSub', 'mul': 'MacMul', 'madd': 'MacMadd', 'msub': 'MacMsub'}[kind]
+        cexpr = 'c' if kind in ('madd', 'msub') else 'a'
+        e.lines.append(f'    if (macTab[{mac_idx}] != 0u) Vu1Compiled::queueMac(vu, vu1v::macFlags<0x{mask:x}u, vu1v::{kname}>(a, b, {cexpr}));')
     e.lines.append('}')
     if not to_acc:
         e.writes_vf0 |= fd == 0
@@ -724,6 +763,8 @@ class Program:
             lower, upper = struct.unpack_from('<II', code, k * 8)
             self.pairs[vu + k * 8] = Pair(vu + k * 8, lower, upper)
         self.generic = {}
+        self.maybe = set()      # [sa] pairs that may be in a MAC / status flag window (checked at run time)
+        self.full = set()       # [sa] of those, the pairs of blocks that read the status flags: upper ops through execUpper
 
     def plain(self, address):
         """Can run as a delay slot here: no branch, no E / D / T bit, not reserved."""
@@ -749,6 +790,10 @@ def pair_work(prog, p, exit_stmt):
     """The pair from its budget check to its write marks (the interpreter's loop body up to the pc update)."""
     out = []
     out.append(f'if (cyc >= budgetEnd || stop) {exit_stmt}')
+    maybe = p.address in prog.maybe
+    if maybe:
+        # [sa] 2 = in a flag window and the compiled code is switched off there (SA_VU1_MAC_COMPILED=0)
+        out.append(f'if (macTab[{(p.address >> 3) & 0x7FF}] > 1u) {exit_stmt}')
     # stall test: any read lane not ready at cyc (= calculatePairReadyCycle(...) > cycle); the stall itself is the
     # interpreter's loop (Vu1Compiled::stall), which advances the cycle — reloaded after it
     late = []
@@ -775,12 +820,19 @@ def pair_work(prog, p, exit_stmt):
         out.append('}')
 
     e_up, e_lo = Emitted(), Emitted()
-    emit_upper(e_up, p.address, p.upper)
+    mac_idx = (p.address >> 3) & 0x7FF if (p.address in prog.maybe and p.address not in prog.full) else None
+    emit_upper(e_up, p.address, p.upper, mac_idx)
     if not p.i_bit:
         emit_lower(e_lo, p.address, p.lower, p.upper)
     for e in (e_up, e_lo):
         if e.generic:
             prog.generic[e.generic] = prog.generic.get(e.generic, 0) + 1
+    if p.address in prog.full and e_up.lines and not e_up.generic:
+        # [sa] in a flag window the interpreter's exact upper (MAC / status flags computed), else the plain code
+        e_up.lines = [f'if (macTab[{(p.address >> 3) & 0x7FF}] != 0u)', '{',
+                      f'    s.pc = 0x{p.address:04x}u;',
+                      f'    Vu1Compiled::execUpperFull(vu, 0x{p.upper:08x}u);', '}', 'else', '{'] + \
+                     ['    ' + x for x in e_up.lines] + ['}']
     backup = p.lower_vi_write and p.lo.delays_branch
     if backup:
         out.append(f'const int32_t oldVi = s.vi[{p.lower_vi_write}];')
@@ -910,7 +962,9 @@ def emit_chunk(prog, start, end, fn_name):
         'const auto *const dec = Vu1Compiled::decodedPairs(vu);',
         'uint64_t pairs = 0u;',
         'uint32_t jumpTarget = 0u;',
-        '(void)fdiv; (void)efu; (void)efuReady; (void)data; (void)jumpTarget; (void)kickActive;']]
+        '(void)fdiv; (void)efu; (void)efuReady; (void)data; (void)jumpTarget; (void)kickActive;'] +
+        (['const uint8_t *const macTab = Vu1Compiled::macTable(vu);', 'if (macTab == nullptr) return Vu1CompiledResult::Continue; // not built: the interpreter runs it']
+         if prog.maybe else [])]
     out.append('dispatch:')
     out.append('    switch (s.pc)')
     out.append('    {')
@@ -923,6 +977,288 @@ def emit_chunk(prog, start, end, fn_name):
     return out, inside
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# [sa] Untimed copies of whole programs ("@untimed NAME SOURCE..." lines in the uploads list): one function for the
+# program, run by a game hook instead of the VU1 (ps2xRuntime/include/runtime/ps2_vu1_untimed.h). The pair work is the
+# throughput variant's (emit_upper / emit_lower); of the timing model only the Q / P / MAC / clip latencies and the
+# DIV / EFU / XGKICK stalls stay (one cycle a pair), so what the program reads from those comes out as on the VU1.
+UNTIMED_MAC_WINDOW = 16   # pairs before an FMEQ / FMAND / FMOR whose FMAC ops queue their MAC flags
+
+
+def untimed_mac_window_wide(prog):
+    """Every pair of an E-bit delimited block that holds a MAC flag reader (FMEQ / FMAND / FMOR) queues its MAC flags: the
+    VU1 interpreter's own window is the 16 pairs before a reader along the control flow (loop back edges included), a
+    window of the addresses before it misses the end of a software-pipelined loop's previous pass, and the flags of
+    the latest FMAC op are what the hardware has anyway."""
+    addrs = sorted(prog.pairs)
+    window = set()
+    block, has_reader, prev = [], False, None
+    for a in addrs:
+        p = prog.pairs[a]
+        if prev is not None and prev.e_bit:  # the pair before had the E bit: a new block
+            if has_reader:
+                window.update(block)
+            block, has_reader = [], False
+        block.append(a)
+        if not p.i_bit and ((p.lower >> 25) & 0x7F) in (0x18, 0x1A, 0x1B):
+            has_reader = True
+        prev = p
+    if has_reader:
+        window.update(block)
+    return window
+
+
+UNTIMED_MAC_WINDOW = 16   # pairs before an FMEQ / FMAND / FMOR whose FMAC ops queue their MAC flags
+
+
+def untimed_mac_window(prog, wide=True):
+    if wide:
+        return untimed_mac_window_wide(prog)
+    window = set()
+    for a, p in prog.pairs.items():
+        if not p.i_bit and ((p.lower >> 25) & 0x7F) in (0x18, 0x1A, 0x1B):
+            for k in range(UNTIMED_MAC_WINDOW + 1):
+                window.add(a - k * 8)
+    return window
+
+
+def pair_work_untimed(prog, p, window):
+    import re
+    out = []
+    lo_sp = lower_special(p.lower) if (not p.i_bit and ((p.lower >> 25) & 0x7F) == 0x40 and (p.lower & 0x3F) >= 0x3C) else None
+    lo_op = None if p.i_bit else (p.lower >> 25) & 0x7F
+    # stalls first (they move the cycle the whole pair runs at), then the results it reads
+    if lo_sp is not None and 0x38 <= lo_sp <= 0x3B:
+        out.append('Vu1Untimed::waitQ(vu);')
+    if lo_sp is not None and 0x70 <= lo_sp <= 0x7D:
+        out.append('Vu1Untimed::waitEfu(vu);')
+    if lo_sp == 0x6C:
+        out.append('if (vu.kickEnd > vu.t) vu.t = vu.kickEnd;')
+    if upper_name(p.upper).endswith('q'):
+        out.append('Vu1Untimed::commitQ(vu);')
+    if lo_op in (0x10, 0x12, 0x13, 0x1C):
+        out.append('Vu1Untimed::commitFlags(vu);')
+    e_up, e_lo = Emitted(), Emitted()
+    emit_upper(e_up, p.address, p.upper, (p.address >> 3) & 0x7FF if p.address in window else None, untimed=True)
+    if not p.i_bit:
+        emit_lower(e_lo, p.address, p.lower, p.upper)
+
+    def fix(lines):
+        res = []
+        for x in lines:
+            x = re.sub(r'if \(macTab\[\d+\] != 0u\) ', '', x)
+            m = re.search(r'Vu1Compiled::execLower\(vu, (0x[0-9a-f]+)u, 0x[0-9a-f]+u\);', x)
+            if m:
+                x = x[:m.start()] + f'Vu1Untimed::lower(vu, {m.group(1)}u); if (vu.error) return Vu1UntimedResult::Error;' + x[m.end():]
+            if 'Vu1Compiled::runUpper' in x or 'Vu1Compiled::execUpperFull' in x:
+                x = f'vu.error = true; vu.errorPc = 0x{p.address:04x}u; return Vu1UntimedResult::Error;'
+            res.append(x.replace('Vu1Compiled::', 'Vu1Untimed::'))
+        return res
+    e_up.lines, e_lo.lines = fix(e_up.lines), fix(e_lo.lines)
+    backup = p.lower_vi_write and p.lo.delays_branch
+    if backup:
+        out.append(f'const int32_t oldVi = s.vi[{p.lower_vi_write}];')
+    if p.i_bit:
+        out += e_up.lines
+        out.append(f's.i = vu1fast::fromBits(0x{f32_normalised_bits(p.lower):08x}u);')
+    elif p.shadow:
+        out.append(f'float shadowOld[4]; std::memcpy(shadowOld, s.vf[{p.shadow}], 16);')
+        out += e_up.lines
+        out.append(f'float shadowNew[4]; std::memcpy(shadowNew, s.vf[{p.shadow}], 16);')
+        out.append(f'std::memcpy(s.vf[{p.shadow}], shadowOld, 16);')
+        out += e_lo.lines
+        out.append(f'std::memcpy(s.vf[{p.shadow}], shadowNew, 16);')
+    else:
+        out += e_up.lines + e_lo.lines
+    if lo_sp == 0x6C:
+        out.append('if (vu.error) { vu.errorPc = 0x%04xu; return Vu1UntimedResult::Error; }' % p.address)
+    out.append('bkValid = false;')
+    if backup:
+        out.append(f'bkValue = oldVi; bkReg = {p.lower_vi_write}; bkValid = true;')
+    if e_up.writes_vf0 or e_lo.writes_vf0:
+        out.append('{ static const float vf0[4] = {0.0f, 0.0f, 0.0f, 1.0f}; std::memcpy(s.vf[0], vf0, 16); }')
+    if e_up.writes_vi0 or e_lo.writes_vi0:
+        out.append('s.vi[0] = 0;')
+    comment = (f'// 0x{p.address:04x}: {upper_name(p.upper)}{"[E]" if p.e_bit else ""}{"[I]" if p.i_bit else ""} | '
+               + (f'LOI 0x{p.lower:08x}' if p.i_bit else lower_name(p.lower)))
+    return comment, out, e_lo.branch
+
+
+def emit_untimed(name, vu0, code):
+    prog = Program(0, vu0, code)
+    window = untimed_mac_window(prog, wide=name != 'sa_water')  # the water program's flag readers are all close to their ops (verified identical)
+    labels = {a for a in prog.pairs if prog.compiled(a)}
+    advance = 'if (++vu.t, ++pairs > maxPairs) { vu.errorPc = s.pc; return Vu1UntimedResult::Error; }'
+    fn = f'vu1u_{name}'
+    body, tails = [], []
+
+    def goto(target):
+        return f'goto P_{target:04x};' if target in labels else f'{{ vu.errorPc = 0x{target:04x}u; return Vu1UntimedResult::Error; }}'
+
+    for a in sorted(labels):
+        p = prog.pairs[a]
+        comment, work, branch = pair_work_untimed(prog, p, window)
+        body.append(f'P_{a:04x}: {comment}')
+        body.append('{')
+        if branch and branch[0] == 'if':
+            body.append('    bool taken;')
+        body += ['    ' + x for x in work]
+        nxt = next_pc(a)
+        if p.e_bit:
+            body.append('    ' + advance)
+            body.append(f'    goto E_{a:04x};')
+            tails.append(f'E_{a:04x}: // the E-bit delay slot')
+            if prog.plain(nxt):
+                c2, w2, _ = pair_work_untimed(prog, prog.pairs[nxt], window)
+                tails.append('{ ' + c2)
+                tails += ['    ' + x for x in w2]
+                tails.append(f'    s.pc = 0x{next_pc(nxt):04x}u;')
+                tails.append('    ++vu.t;')
+                tails.append('    vu.pairsRun += pairs;')
+                tails.append('    return Vu1UntimedResult::Ended;')
+                tails.append('}')
+            else:
+                tails.append(f'{{ vu.errorPc = 0x{nxt:04x}u; return Vu1UntimedResult::Error; }}')
+        elif branch:
+            body.append('    ' + advance)
+            if branch[0] == 'if':
+                body.append(f'    if (taken) goto D_{a:04x};')
+                body.append('    ' + goto(nxt))
+            else:
+                body.append(f'    goto D_{a:04x};')
+            dynamic = branch[0] == 'jump'
+            tails.append(f'D_{a:04x}: // the delay slot of the branch at 0x{a:04x}')
+            if prog.plain(nxt):
+                c2, w2, _ = pair_work_untimed(prog, prog.pairs[nxt], window)
+                tails.append('{ ' + c2)
+                tails += ['    ' + x for x in w2]
+                tails.append('    ' + advance)
+                if dynamic:
+                    tails.append('    s.pc = jumpTarget;')
+                    tails.append('    goto dispatch;')
+                else:
+                    tails.append('    ' + goto(branch[1]))
+                tails.append('}')
+            else:
+                tails.append(f'{{ vu.errorPc = 0x{nxt:04x}u; return Vu1UntimedResult::Error; }}')
+        else:
+            body.append('    ' + advance)
+            body.append('    ' + goto(nxt))
+        body.append('}')
+    out = [f'static Vu1UntimedResult {fn}(Vu1UntimedState &vu, uint32_t startPc, uint64_t maxPairs)', '{',
+           '    VU1State &s = vu.s;',
+           '    uint8_t *const data = vu.data;',
+           '    uint64_t pairs = 0u;',
+           '    uint32_t jumpTarget = 0u;',
+           '    bool bkValid = false;',
+           '    int32_t bkValue = 0;',
+           '    uint8_t bkReg = 0u;',
+           '    (void)jumpTarget; (void)bkValue; (void)bkReg; (void)data;',
+           '    s.pc = startPc;',
+           'dispatch:',
+           '    switch (s.pc)',
+           '    {']
+    for a in sorted(labels):
+        out.append(f'    case 0x{a:04x}u: goto P_{a:04x};')
+    out.append('    default: vu.errorPc = s.pc; return Vu1UntimedResult::Error;')
+    out.append('    }')
+    out += body + tails
+    out.append('}')
+    words = struct.unpack_from(f'<{len(code) // 4}I', code)
+    out.append(f'const uint32_t {fn}_code[] = {{')
+    for k in range(0, len(words), 8):
+        out.append('    ' + ', '.join(f'0x{w:08x}u' for w in words[k:k + 8]) + ',')
+    out.append('};')
+    return out, f'{{"{name}", 0x{vu0:04x}u, {len(code)}u, {fn}_code, {fn}}}'
+
+
+def compile_cost(size):
+    """What compiling one function costs, in bytes of an ordinary chunk: it grows faster than its size (the optimiser is
+    worse than linear in a function): the 256-pair chunks (up to 0.25 MB) took ~12 s per MB, the untimed programs (one
+    function of 0.3-1.2 MB each) ~90 s per MB."""
+    return size * (1.0 + size / 150000.0)
+
+
+def split_balanced(bodies, target, limit):
+    """The functions' texts, in order, as groups that take about the same time to compile (compile_cost), none larger
+    than `limit` bytes (unless one function is): the groups of the plain size cut - a group ended once it passed `target`
+    bytes - took 15 s for the first parts and 100-190 s for the last ones, which hold the untimed programs, and the
+    slowest one is what a parallel build waits for. Same functions, same order: the generated code is the same."""
+    sizes = [len(b) for b in bodies]
+    if not sizes:
+        return []
+    costs = [compile_cost(z) for z in sizes]
+    n = max(1, -(-sum(sizes) // target))
+
+    def cut(cap):
+        groups, cur, used, bytes_ = [], [], 0.0, 0
+        for b, sz, c in zip(bodies, sizes, costs):
+            if cur and (used + c > cap or bytes_ + sz > limit):
+                groups.append(cur)
+                cur, used, bytes_ = [], 0.0, 0
+            cur.append(b)
+            used += c
+            bytes_ += sz
+        groups.append(cur)
+        return groups
+
+    lo, hi = max(costs), sum(costs)
+    while hi - lo > 1.0:  # the smallest cost that fits n groups
+        mid = (lo + hi) / 2
+        if len(cut(mid)) <= n:
+            hi = mid
+        else:
+            lo = mid
+    groups = cut(hi)
+    biggest = max(sum(len(b) for b in g) for g in groups)
+    if biggest > limit:
+        print(f'vu1_recomp: warning: a part of {biggest} bytes (limit {limit}): one function is that large')
+    return groups
+
+
+def move_untimed_function(ulines, protos, bodies):
+    """The untimed function goes to the part files (external linkage, prototype in the header); its code table stays."""
+    i = next(k for k, l in enumerate(ulines) if l.startswith('const uint32_t '))
+    fn = ulines[:i]
+    fn[0] = fn[0].replace('static ', '', 1)
+    protos.append(fn[0] + ';')
+    bodies.append(chr(10).join(fn) + chr(10))
+    return ulines[i:]
+
+
+def read_untimed_directives(path):
+    """'@untimed NAME SRC...' lines: the program's uploads by ELF source (listed as uploads too)."""
+    if not path:
+        return []
+    found = []
+    for line in open(path):
+        line = line.split('#')[0].split()
+        if len(line) >= 3 and line[0] == '@untimed':
+            found.append((line[1], [int(x, 16) for x in line[2:]]))
+    return found
+
+
+def read_untimed_segs(path):
+    """'@untimed_segs NAME vu:src:pairs ... vu=hexbytes': a program assembled from pieces of the ELF (anywhere) and literal
+    pairs (tools/vu1_mosaic.py writes the line from a resident-image dump); all numbers hex, pairs decimal."""
+    if not path:
+        return []
+    found = []
+    for line in open(path):
+        line = line.split('#')[0].split()
+        if len(line) >= 3 and line[0] == '@untimed_segs':
+            pieces = []
+            for tok in line[2:]:
+                if '=' in tok:
+                    vu, hx = tok.split('=')
+                    pieces.append((int(vu, 16), bytes.fromhex(hx)))
+                else:
+                    vu, src, pairs = tok.split(':')
+                    pieces.append((int(vu, 16), read_vaddr_range(ELF, int(src, 16), int(src, 16) + int(pairs) * 8)))
+            found.append((line[1], pieces))
+    return found
+
+
 def main():
     if not os.path.exists(ELF):
         sys.exit(f'vu1_recomp: {ELF} not found (python tools/recompile.py extracts it from your disc)')
@@ -933,7 +1269,7 @@ def main():
         sets = []
         for line in open(UPLOADS):
             line = line.split('#')[0].split()
-            if len(line) != 3:
+            if len(line) != 3 or line[0].startswith('@'):  # [sa] '@untimed NAME SRC' with one upload is a directive
                 continue
             src, vu, pairs = int(line[0], 16), int(line[1], 16), int(line[2])
             code = read_vaddr_range(ELF, src, src + pairs * 8)
@@ -941,16 +1277,64 @@ def main():
                 sets[-1]['code'] += code
             else:
                 sets.append({'source': src + 4, 'vu': vu, 'code': code})
-        # A piece runs only while VU memory holds all of its bytes, and VCS overlays parts of its big block (e.g.
+        # [sa] MAC / status flag windows. The interpreter runs the pairs up to 16 steps before an FMEQ / FMAND / FMOR
+        # (and every pair of a program that reads the status flags) on its exact path (execUpper: MAC / status flags
+        # computed); the compiled code does the same per pair, by the interpreter's own table at run time. Here: every
+        # pair of an E-bit delimited block that holds a flag reader may be in a window (a superset of the interpreter's
+        # table, so a run-time difference of the block edges cannot leave a window pair without the check).
+        mac_maybe_by_set = [set() for _ in sets]
+        mac_full_by_set = [set() for _ in sets]
+        g_start = 0
+        while g_start < len(sets):
+            g_end = g_start + 1
+            while g_end < len(sets):
+                prev, cur = sets[g_end - 1], sets[g_end]
+                if prev['vu'] + len(prev['code']) == cur['vu'] and abs(cur['source'] - (prev['source'] + len(prev['code']))) <= 32:
+                    g_end += 1
+                else:
+                    break
+            g_code = b''.join(sets[k]['code'] for k in range(g_start, g_end))
+            g_vu0 = sets[g_start]['vu']
+            npairs = len(g_code) // 8
+            maybe_idx = set()
+            full_idx = set()
+            sub_start = 0
+            has_reader = False
+            has_status = False
+            for idx in range(npairs):
+                lo, hi = struct.unpack_from('<2I', g_code, idx * 8)
+                if not (hi & 0x80000000) and ((lo >> 25) & 0x7F) in (0x14, 0x16, 0x17, 0x18, 0x1A, 0x1B):
+                    has_reader = True      # FSEQ FSAND FSOR FMEQ FMAND FMOR
+                    has_status = has_status or ((lo >> 25) & 0x7F) in (0x14, 0x16, 0x17)
+                if idx + 1 == npairs or (idx > 0 and (struct.unpack_from('<I', g_code, (idx - 1) * 8 + 4)[0] & 0x40000000) != 0):
+                    if has_reader:
+                        maybe_idx.update(range(sub_start, idx + 1))
+                        if has_status:
+                            full_idx.update(range(sub_start, idx + 1))
+                    sub_start = idx + 1
+                    has_reader = False
+                    has_status = False
+            for k in range(g_start, g_end):
+                svu, slen = sets[k]['vu'], len(sets[k]['code'])
+                for idx in maybe_idx:
+                    addr = g_vu0 + idx * 8
+                    if svu <= addr < svu + slen:
+                        mac_maybe_by_set[k].add(addr)
+                        if idx in full_idx:
+                            mac_full_by_set[k].add(addr)
+            g_start = g_end
+        # A piece runs only while VU memory holds all of its bytes, and microcode uploads overlay parts of a block (e.g.
         # 0x07f0, 0x0c38, 0x1440) with per-pass variants: split every set at every upload boundary so the parts
         # that are not overlaid still match.
         cuts = sorted({s_['vu'] for s_ in sets} | {s_['vu'] + len(s_['code']) for s_ in sets})
         split = []
-        for st in sets:
+        for idx_st, st in enumerate(sets):
             lo, hi = st['vu'], st['vu'] + len(st['code'])
             edges = [lo] + [c for c in cuts if lo < c < hi] + [hi]
             for a, b in zip(edges, edges[1:]):
-                split.append({'source': st['source'] + (a - lo), 'vu': a, 'code': st['code'][a - lo:b - lo]})
+                sk = {addr for addr in mac_maybe_by_set[idx_st] if a <= addr < b}
+                fl = {addr for addr in mac_full_by_set[idx_st] if a <= addr < b}
+                split.append({'source': st['source'] + (a - lo), 'vu': a, 'code': st['code'][a - lo:b - lo], 'mac_maybe': sk, 'mac_full': fl})
         sets = split
     else:
       ranges = os.environ.get('HCTP_VU1_RANGES')
@@ -967,9 +1351,11 @@ def main():
       else:
           vaddr, vutext = read_vutext(ELF)
           sets = program_sets(vaddr, vutext)
-    lines = ['// Generated by tools/vu1_recomp.py from SLUS_206.39 (the game\'s VU1 microprograms) - do not edit, do not commit.',
+    head = ['// Generated by tools/vu1_recomp.py from SLUS_206.39 (the game\'s VU1 microprograms) - do not edit, do not commit.',
              '// See PS2Recomp ps2xRuntime/include/runtime/ps2_vu1_compiled.h.',
+             '#pragma once',
              '#include "runtime/ps2_vu1_compiled.h"',
+             '#include "runtime/ps2_vu1_untimed.h" // [sa]',
              '',
              '#include <algorithm>',
              '#include <cmath>',
@@ -977,16 +1363,17 @@ def main():
              '#include <cstdlib>',
              '#include <cstring>',
              '',
-             '#if defined(_MSC_VER)',
-             '#pragma float_control(precise, on, push) // the VU maths must not be reordered or fused',
-             '#endif',
-             '',
              '#define VU1C_EXIT(pcValue) do { s.pc = (pcValue); pairsRun += pairs; return Vu1CompiledResult::Continue; } while (0)',
              '#define VU1C_EXIT_DELAY(pcValue, target) do { s.branchPending = true; s.branchTarget = (target); s.branchDelay = 0u; VU1C_EXIT(pcValue); } while (0)',
              '#define VU1C_ADVANCE() do { cycle = ++cyc; if (cyc >= nextCommit) Vu1Compiled::commit(vu); if (kickActive) Vu1Compiled::progressXgkick(vu); ++pairs; } while (0)',
-             '',
-             'namespace',
-             '{']
+             '']
+    protos = []   # the chunk functions' declarations (in the header)
+    bodies = []   # (text of one function) in order
+    lines = ['#include "vu1_compiled.h"', '',
+             '#if defined(_MSC_VER)',
+             '#pragma float_control(precise, on, push)',
+             '#endif', '',
+             'namespace', '{']
     global THROUGHPUT
     for THROUGHPUT, sfx in ((False, ''), (True, '_t')):
       pieces = []
@@ -994,6 +1381,8 @@ def main():
       for n, st in enumerate(sets):
           prog = Program(n, st['vu'], st['code'])
           fns = {}
+          prog.maybe = st.get('mac_maybe', set())
+          prog.full = st.get('mac_full', set())
           start = st['vu']
           end_all = st['vu'] + len(st['code'])
           chunk = 0
@@ -1001,7 +1390,9 @@ def main():
               end = min(start + CHUNK_PAIRS * 8, end_all)
               name = f'vu1c_p{n}_c{chunk}{sfx}'
               code, inside = emit_chunk(prog, start, end, name)
-              lines += code + ['']
+              code[0] = code[0].replace('static ', '', 1)
+              protos.append(code[0] + ';')
+              bodies.append('\n'.join(code) + '\n')
               for a in inside:
                   fns[a] = name
               start, chunk = end, chunk + 1
@@ -1031,33 +1422,89 @@ def main():
       lines += ['    ' + p + ',' for p in pieces]
       lines.append('};')
       lines.append('')
+    # [sa] untimed copies of whole programs (game hooks run them instead of the VU1)
+    untimed = []
+    uploads_by_src = {}
+    if UPLOADS:
+        for line in open(UPLOADS):
+            f = line.split('#')[0].split()
+            if len(f) == 3 and not f[0].startswith('@'):
+                uploads_by_src[int(f[0], 16)] = (int(f[1], 16), int(f[2]))
+    for uname, srcs in read_untimed_directives(UPLOADS):
+        parts = sorted((uploads_by_src[src][0], read_vaddr_range(ELF, src, src + uploads_by_src[src][1] * 8)) for src in srcs)
+        ucode = b''
+        for uvu, ubytes in parts:
+            if uvu != parts[0][0] + len(ucode):
+                sys.exit(f'vu1_recomp: @untimed {uname}: the uploads do not continue each other at VU 0x{uvu:04x}')
+            ucode += ubytes
+        ulines, entry = emit_untimed(uname, parts[0][0], ucode)
+        lines += move_untimed_function(ulines, protos, bodies) + ['']
+        untimed.append(entry)
+        print(f'  untimed {uname}: VU 0x{parts[0][0]:04x}..0x{parts[0][0] + len(ucode):04x}, {len(ucode) // 8} pairs')
+    for uname, pieces in read_untimed_segs(UPLOADS):  # [sa] mosaic programs: one image from pieces
+        end = max(vu + len(b) for vu, b in pieces)
+        image = bytearray(end)
+        for vu, b in pieces:
+            image[vu:vu + len(b)] = b
+        ulines, entry = emit_untimed(uname, 0, bytes(image))
+        lines += move_untimed_function(ulines, protos, bodies) + ['']
+        untimed.append(entry)
+        print(f'  untimed {uname}: mosaic of {len(pieces)} pieces, VU 0x0000..0x{end:04x}, {end // 8} pairs')
+    if untimed:
+        lines.append('const Vu1UntimedProgram vu1u_programs[] = {')
+        lines += ['    ' + e + ',' for e in untimed]
+        lines.append('};')
+        lines.append('')
     lines.append('struct Vu1CompiledRegistrar')
     lines.append('{')
     lines += ['    Vu1CompiledRegistrar()',
               '    {',
               '        const char *fast = std::getenv("PS2X_VU1_FAST"); // throughput variant: no stall/ready bookkeeping, plain MADD',
-              "        if (!(fast && fast[0] == '0')) // default on; PS2X_VU1_FAST=0 = the cycle-exact variant",
+              "        if (!(fast && fast[0] == '0')) // default on; PS2X_VU1_FAST=0 = cycle-exact",
               '            vu1RegisterCompiledPieces(vu1c_pieces_t, sizeof(vu1c_pieces_t) / sizeof(vu1c_pieces_t[0]));',
               '        else',
-              '            vu1RegisterCompiledPieces(vu1c_pieces, sizeof(vu1c_pieces) / sizeof(vu1c_pieces[0]));',
-              '    }']
+              '            vu1RegisterCompiledPieces(vu1c_pieces, sizeof(vu1c_pieces) / sizeof(vu1c_pieces[0]));'] + \
+             (['        vu1RegisterUntimed(vu1u_programs, sizeof(vu1u_programs) / sizeof(vu1u_programs[0]));'] if untimed else []) + \
+             ['    }']
     lines.append('} vu1c_registrar;')
     lines.append('}')
     lines.append('')
-    lines.append('#undef VU1C_EXIT')
-    lines.append('#undef VU1C_EXIT_DELAY')
-    lines.append('#undef VU1C_ADVANCE')
+    lines.append('')
     lines.append('#if defined(_MSC_VER)')
     lines.append('#pragma float_control(pop)')
     lines.append('#endif')
-    text = '\n'.join(lines) + '\n'
+    outputs = {}
+    base = os.path.splitext(OUT)[0]
+    # the header: includes, macros, the prototypes
+    outputs[base + '.h'] = '\n'.join(head + ['', 'namespace vu1gen', '{'] + protos + ['}', '']) 
+    # the chunk functions, in files of about the same size (split_balanced)
+    parts = split_balanced(bodies, PART_BYTES, PART_MAX)
+    for i, group in enumerate(parts):
+        outputs[f'{base}_part{i:02d}.cpp'] = '\n'.join(
+            ['// Generated by tools/vu1_recomp.py - do not edit, do not commit (part %d of %d).' % (i + 1, len(parts)),
+             '#include "vu1_compiled.h"', '',
+             '#if defined(_MSC_VER)', '#pragma float_control(precise, on, push) // the VU maths must not be reordered or fused', '#endif', '',
+             'namespace vu1gen', '{'] + group + ['}', '',
+             '#if defined(_MSC_VER)', '#pragma float_control(pop)', '#endif', ''])
+    lines.insert(lines.index('namespace') + 0, 'using namespace vu1gen;')
+    outputs[OUT] = '\n'.join(lines) + '\n'
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    if os.path.exists(OUT) and open(OUT, encoding='utf-8').read() == text:
-        print(f'vu1_recomp: {len(sets)} programs, {total_pairs} pairs ({total_compiled} compiled) - {OUT} unchanged')
-        return
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
-        f.write(text)
-    print(f'vu1_recomp: {len(sets)} programs, {total_pairs} pairs ({total_compiled} compiled) -> {OUT} ({len(lines)} lines)')
+    stale = [f for f in os.listdir(os.path.dirname(OUT))
+             if f.startswith(os.path.basename(base) + '_part') and f not in {os.path.basename(k) for k in outputs}]
+    changed = 0
+    for path, text in outputs.items():
+        if text and not text.endswith('\n'):
+            text += '\n'
+        if os.path.exists(path) and open(path, encoding='utf-8', newline='').read() == text:
+            continue
+        with open(path, 'w', encoding='utf-8', newline='\n') as f:
+            f.write(text)
+        changed += 1
+    for f in stale:
+        os.remove(os.path.join(os.path.dirname(OUT), f))
+    what = f'{len(parts)} parts' if parts else 'no parts'
+    print(f'vu1_recomp: {len(sets)} programs, {total_pairs} pairs ({total_compiled} compiled) -> {OUT} + {what} '
+          f'({changed} files written{", " + str(len(stale)) + " stale removed" if stale else ""})')
 
 
 if __name__ == '__main__':

@@ -1,51 +1,37 @@
-"""[android] The app's identity, in one place for the tools: the Android application id, the file names of what the build
-makes, and the check that these agree with android/app/build.gradle and the manifest.
-
-The application id (what `adb install` and `pm` call the app) is `com.batinium.gtastories` (android/app/build.gradle
-`applicationId`). The Java package of the sources is a different thing, `io.github.batinium.vcsrecomp` (the `namespace`,
-the activities' package): tools/android.py used the application id already, so nothing changed; tools/android_tools_check.py
-reads both files and fails if they drift from this table. An LCS personal build adds ".lcs" to the application id; a
-side-by-side test build adds VCS_APP_ID_SUFFIX (build.gradle).
-
-Adapted from gta-sa-ps2-recomp's tools/app_ids.py (GPL-3.0, same author).
-"""
+"""The mobile app's identity, in one place for the tools: the Android application id, the iOS bundle id prefix and the
+file names of the packages. All of it is the game's "phone" in tools/games/<game>.json (tools/games.py says what each field is);
+android/app/build.gradle reads the same file. The Java package (its namespace, the sources, src/android/*.h) is a separate thing, the
+same for every game, and is not read from here."""
 import os
-import re
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+import games
 
-ANDROID_APP_ID = "com.batinium.gtastories"
-JAVA_PACKAGE = "io.github.batinium.vcsrecomp"
-LAUNCHER_ACTIVITY = "LauncherActivity"
-APP_NAME = "GTA Stories Recompiled"
-APK_NAME = "GTAStoriesRecompiled"  # + "-<version>[-debugsigned].apk"
-PACK_FILE = "libvcs_game.so.gz"    # the player's game library (tools/android_pack.py)
-
-
-def apk_file(version, signed):
-    """The shareable-looking file name: GTAStoriesRecompiled-0.3.3-1.apk, or ...-debugsigned.apk when the debug key signed it."""
-    return "%s-%s%s.apk" % (APK_NAME, version, "" if signed == "own" else "-debugsigned")
-
-
-def read_gradle():
-    """{application_id, namespace, min_sdk, ...} read from android/app/build.gradle (None for what is not found)."""
-    with open(os.path.join(ROOT, "android", "app", "build.gradle"), encoding="utf-8") as f:
-        text = f.read()
-
-    def one(pattern):
-        m = re.search(pattern, text)
-        return m.group(1) if m else None
-
-    return {"application_id": one(r"applicationId\s*=\s*'([^']+)'"), "namespace": one(r"namespace\s*=\s*'([^']+)'"),
-            "min_sdk": one(r"minSdk\s*=\s*(\d+)"), "compile_sdk": one(r"compileSdk\s*=\s*(\d+)"),
-            "target_sdk": one(r"targetSdk\s*=\s*(\d+)"), "build_tools": one(r"buildToolsVersion\s*=\s*'([^']+)'"),
-            "ndk": one(r"ndkVersion\s*=\s*'([^']+)'")}
+GAME = games.load()
+PHONE = GAME["phone"]
+ANDROID_APP_ID = PHONE["id"]
+IOS_BUNDLE_PREFIX = PHONE.get("ios_id", PHONE["id"])   # + ".<your team id>" (tools/ios.py)
+IOS_EXECUTABLE = PHONE["files"]  # and the bundle: <name>.app
+APK_DEBUG = PHONE["files"] + "-debug.apk"
+APP_NAME = PHONE["name"]
+# the release key (tools/android_keys.py): its folder in the user's config folder, its alias, whose it is, and the environment
+# names of a key the caller brings (the keystore, its password, the alias)
+KEY_FOLDER = PHONE["key"]["folder"]
+KEY_ALIAS = PHONE["key"]["alias"]
+KEY_OWNER = PHONE["key"]["owner"]
+KEY_ENV = tuple(PHONE["key"]["env"])
+# The release package's file name, like the desktop files': the game, the version, the system and the processor in it, so that people and
+# the sites that pick a file by its name find it
+APK_RELEASE = GAME.asset(PHONE["apk"])
+AAB_RELEASE = APK_RELEASE[:-len("apk")] + "aab"
+TITLES = tuple(PHONE.get("titles", {}).get("ids", ()))  # an app with several games has a pack for each
+TITLE = os.environ.get("RECOMP_TITLE") or (TITLES[0] if TITLES else "")  # --title of the phone tools
+if TITLE and TITLE not in TITLES:
+    raise SystemExit("unknown title %r (%s)" % (TITLE, ", ".join(TITLES) or "this app has one game"))
+PACK_GAME = TITLE or GAME["id"]  # whose code the pack holds
+PACK_NAME = "%s%s-pack.%s" % (PHONE["files"], "-" + TITLE if TITLE else "", PHONE["pack"])
+PACK_LIBRARY = "lib%s_game.so" % PACK_GAME  # inside the pack (launcher/model/pack_status.cpp, src/android/pack_loader.cpp)
 
 
-def app_version():
-    """The app's versionName as build.gradle makes it: X.Y.Z (VERSION), X.Y.Z-N from build 2 on (android/BUILD_NUMBER)."""
-    def read(rel):
-        with open(os.path.join(ROOT, rel), encoding="utf-8") as f:
-            return f.read().strip()
-    v, n = read("VERSION"), read("android/BUILD_NUMBER")
-    return v if n == "1" else "%s-%s" % (v, n)
+def has(feature):
+    """Whether the app has `feature` (tools/games.py, phone)."""
+    return feature in PHONE["features"]

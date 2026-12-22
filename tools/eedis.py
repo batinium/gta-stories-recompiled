@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Disassemble part of the EE ELF, with call targets named from game/vcs/functions.csv.
+"""Disassemble part of the EE ELF, with call targets named from game/sa/functions.csv.
 
     python -I tools/eedis.py <elf> <start_hex> [end_hex | +len_hex]
     python -I tools/eedis.py <elf> <name_or_addr_inside_function>     (whole function)
 
-The ELF is staged by vcs.exe at %LOCALAPPDATA%/GTAStoriesRecomp/VCS/cache/SLUS_215.90.
+The ELF is staged by sa.exe at %LOCALAPPDATA%/GTASARecomp/SA/cache/SLUS_209.46.
 Output is derived from game code: keep listings under build/analysis/.
 R5900-only opcodes (MMI, LQ/SQ, VU0 macro) show as '.word'. Needs capstone.
 """
@@ -19,18 +19,6 @@ import capstone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def load_elf(path):
-    d = open(path, 'rb').read()
-    phoff, = struct.unpack_from('<I', d, 0x1C)
-    phnum, = struct.unpack_from('<H', d, 0x2C)
-    segs = []
-    for i in range(phnum):
-        typ, off, vaddr, _, filesz, _, _, _ = struct.unpack_from('<8I', d, phoff + i * 32)
-        if typ == 1:
-            segs.append((vaddr, d[off:off + filesz]))
-    return segs
-
-
 def read(segs, addr, n):
     for base, blob in segs:
         if base <= addr < base + len(blob):
@@ -40,7 +28,7 @@ def read(segs, addr, n):
 
 def load_functions():
     rows = []
-    for r in csv.reader(open(os.path.join(ROOT, 'game', 'vcs', 'functions.csv'))):
+    for r in csv.reader(open(os.path.join(ROOT, 'game', 'sa', 'functions.csv'))):
         if len(r) >= 3 and r[1].startswith('0x'):
             rows.append((int(r[1], 16), int(r[2], 16), r[0]))
     rows.sort()
@@ -48,7 +36,9 @@ def load_functions():
 
 
 def main():
-    segs = load_elf(sys.argv[1])
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import elfio  # the ELF's segments (file bytes only)
+    segs = elfio.elf_segments(sys.argv[1])
     funcs = load_functions()
     starts = [f[0] for f in funcs]
     names = {f[0]: f[2] for f in funcs}

@@ -942,6 +942,12 @@ void register_ps2_memory_tests()
             const uint32_t clearMask = makeVifCmd(0x06u, 0u, 0x0000u);
             mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&clearMask), sizeof(clearMask));
 
+            if (PS2Memory::path3OrderEnabled()) // [sa] one PATH3 packet per MSKPATH3(0) window
+            {
+                t.Equals(captured.size(), static_cast<size_t>(1u), "unmask should release one queued PATH3 packet");
+                mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&setMask), sizeof(setMask));
+                mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&clearMask), sizeof(clearMask));
+            }
             t.Equals(captured.size(), static_cast<size_t>(2u), "unmask should flush queued PATH3 packets");
             bool firstOk = true;
             bool secondOk = true;
@@ -954,6 +960,40 @@ void register_ps2_memory_tests()
             }
             t.IsTrue(firstOk, "first queued PATH3 packet should flush in-order");
             t.IsTrue(secondOk, "second queued PATH3 packet should flush in-order");
+        });
+
+        tc.Run("PATH3 order: a masked chain is split at EOP and released one packet per unmask [sa]", [](TestCase &t)
+        {
+            PS2Memory mem;
+            t.IsTrue(mem.initialize(), "PS2Memory initialize should succeed");
+            if (!PS2Memory::path3OrderEnabled())
+                return;
+            std::vector<std::vector<uint8_t>> captured;
+            mem.setGifPacketCallback([&](const uint8_t *data, uint32_t sizeBytes)
+            {
+                captured.emplace_back(data, data + sizeBytes);
+            });
+            // two packets: GIFtag(NLOOP=1, EOP=1, FLG=PACKED, NREG=1, A+D) + 1 qword each, in one chain
+            std::vector<uint8_t> chain(64u, 0u);
+            for (uint32_t k = 0; k < 2u; ++k)
+            {
+                const uint64_t tag = 1ull | (1ull << 15) | (1ull << 60);
+                std::memcpy(chain.data() + k * 32u, &tag, 8u);
+                chain[k * 32u + 16u] = static_cast<uint8_t>(0xA0u + k);
+            }
+            const uint32_t setMask = makeVifCmd(0x06u, 0u, 0x8000u);
+            const uint32_t clearMask = makeVifCmd(0x06u, 0u, 0x0000u);
+            mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&setMask), sizeof(setMask));
+            mem.submitGifPacket(GifPathId::Path3, chain.data(), static_cast<uint32_t>(chain.size()));
+            t.Equals(captured.size(), static_cast<size_t>(0u), "nothing passes while masked");
+            mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&clearMask), sizeof(clearMask));
+            t.Equals(captured.size(), static_cast<size_t>(1u), "first window releases one EOP packet");
+            t.Equals(captured[0].size(), static_cast<size_t>(32u), "packet is tag + payload");
+            t.Equals(static_cast<uint32_t>(captured[0][16]), 0xA0u, "first packet first");
+            mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&setMask), sizeof(setMask));
+            mem.processVIF1Data(reinterpret_cast<const uint8_t *>(&clearMask), sizeof(clearMask));
+            t.Equals(captured.size(), static_cast<size_t>(2u), "second window releases the next");
+            t.Equals(static_cast<uint32_t>(captured[1][16]), 0xA1u, "second packet second");
         });
 
         tc.Run("GIF arbiter prioritizes PATH1 then PATH2 then PATH3", [](TestCase &t)
@@ -2243,6 +2283,60 @@ void register_ps2_memory_tests()
 
             t.IsTrue(threwRead32, "unaligned read32 should throw");
             t.IsTrue(threwWrite64, "unaligned write64 should throw");
+        });
+
+        tc.Run("toSPR and fromSPR chain mode transfers handle TTE and destination tags", [](TestCase &t)
+        {
+            PS2Memory mem;
+            t.IsTrue(mem.initialize(), "PS2Memory initialize should succeed");
+
+            // [sa] toSPR chain (mode=1, TTE=1): UCAB tag list at 0x30200000 referencing 2 QWs at 0x00210000.
+            const uint32_t tagListAddr = 0x30200000u;
+            const uint32_t payloadAddr = 0x00210000u;
+            mem.write32(payloadAddr + 0x00u, 0x11223344u);
+            mem.write32(payloadAddr + 0x10u, 0x55667788u);
+
+            mem.write64(tagListAddr + 0x00u, (static_cast<uint64_t>(payloadAddr) << 32) | (3ull << 28) | 2ull); // ref, qwc=2
+            mem.write64(tagListAddr + 0x08u, 0xAABBCCDDEEFF0011ull);
+            mem.write64(tagListAddr + 0x10u, (7ull << 28)); // end, qwc=0
+            mem.write64(tagListAddr + 0x18u, 0ull);
+
+            mem.writeIORegister(0x1000D420u, 0u);
+            mem.writeIORegister(0x1000D480u, 0u);
+            mem.writeIORegister(0x1000D430u, 0x00200000u);
+            mem.writeIORegister(0x1000D400u, 0x144u);
+
+            t.Equals(mem.read32(0x70000008u), 0xEEFF0011u, "TTE=1 toSPR should transfer tag QW at SADR=0");
+            t.Equals(mem.read32(0x70000010u), 0x11223344u, "toSPR ref payload QW0 should start at SADR+16");
+            t.Equals(mem.read32(0x70000020u), 0x55667788u, "toSPR ref payload QW1 should follow QW0");
+
+            // fromSPR chain (mode=1): cnt tag (id=1, qwc=1) + end tag (id=7, qwc=1) starting at SADR=0x100.
+            mem.write64(0x70000100u, (0x00220000ull << 32) | (1ull << 28) | 1ull);
+            mem.write32(0x70000110u, 0xCAFEBABEu);
+            mem.write64(0x70000120u, (0x00220020ull << 32) | (7ull << 28) | 1ull);
+            mem.write32(0x70000130u, 0xDEADBEEFu);
+
+            mem.writeIORegister(0x1000D020u, 0u);
+            mem.writeIORegister(0x1000D080u, 0x100u);
+            mem.writeIORegister(0x1000D000u, 0x104u);
+
+            t.Equals(mem.read32(0x00220000u), 0xCAFEBABEu, "fromSPR cnt chain tag should copy QW to target ADDR");
+            t.Equals(mem.read32(0x00220020u), 0xDEADBEEFu, "fromSPR end chain tag should copy QW to target ADDR");
+        });
+
+        tc.Run("raw VIF1 stream ignores kVifChainImage opcode instead of dereferencing pointer", [](TestCase &t)
+        {
+            PS2Memory mem;
+            t.IsTrue(mem.initialize(), "PS2Memory initialize should succeed");
+
+            std::vector<uint8_t> packet;
+            appendU32(packet, makeVifCmd(0x5Eu, 0u, 32u));
+            appendU32(packet, 0x80002955u);
+            appendU32(packet, 0xDF03E63Cu);
+            appendU32(packet, makeVifCmd(0x07u, 0u, 0x1234u)); // MARK 0x1234
+
+            mem.processVIF1Data(packet.data(), static_cast<uint32_t>(packet.size()));
+            t.Equals(mem.vif1_regs.mark, 0x1234u, "following MARK after literal 0x5E should still run safely");
         });
     });
 }

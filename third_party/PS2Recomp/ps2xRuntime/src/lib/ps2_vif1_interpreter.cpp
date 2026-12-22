@@ -92,7 +92,9 @@ namespace
                 nreg = 16u;
 
             uint64_t payloadBytes = 0u;
-            if (flg == 0u) // PACKED
+            if (nloop == 0u) // [sa] Per GIF spec, NLOOP=0 has 0 payload qwords regardless of FLG.
+                payloadBytes = 0u;
+            else if (flg == 0u) // PACKED
             {
                 payloadBytes = static_cast<uint64_t>(nloop) * nreg * 16ull;
             }
@@ -329,6 +331,33 @@ namespace
     {
         constexpr uint32_t comps = VN + 1u;
         constexpr uint32_t bytesPerVector = VL == 3u ? 2u : comps * (VL == 0u ? 4u : VL == 1u ? 2u : 1u);
+        // [sa] without a mask and with a source vector for every write (CL >= WL) a write is the decoded vector: no masks made
+        // per UNPACK, no four blends per vector. PS2X_VIF_UNPACK_PLAIN=0: the loop below for these too.
+        static const bool plain = [] {
+            const char *e = std::getenv("PS2X_VIF_UNPACK_PLAIN");
+            return !(e && *e == '0');
+        }();
+        if (plain && !a.maskEnable && a.cl >= a.wl)
+        {
+            const uint8_t *src = a.src;
+            uint32_t at = a.vuAddr, left = a.wl;
+            const uint32_t gap = a.cl - a.wl; // the addresses a cycle skips after its WL writes
+            for (uint32_t w = 0; w < a.writeCount; ++w, src += bytesPerVector)
+            {
+                __m128i *dst = reinterpret_cast<__m128i *>(a.vu + (at & 0x3FFu) * 16u);
+                __m128i old = _mm_setzero_si128();
+                if constexpr (comps == 2u || comps == 3u)
+                    old = _mm_loadu_si128(dst);
+                _mm_storeu_si128(dst, unpackDecodeVector<VL, VN>(src, old, a.zeroExtend));
+                ++at;
+                if (--left == 0u)
+                {
+                    left = a.wl;
+                    at += gap;
+                }
+            }
+            return;
+        }
         // per cycle position: the lanes taking the data, the ROW / COL constants of the others, the write-protected lanes;
         // a filling write (no source vector) takes ROW for data selections too
         __m128i dataMask[4], constVal[4], keepMask[4], fillConst[4];
@@ -730,6 +759,8 @@ void PS2Memory::vu1MscalInternal(uint32_t startPC, const ps2hle::ChainSegment *s
 {
     const uint32_t runTop = vif1_regs.tops & 0x3FFu;
     const uint32_t runItop = vif1_regs.itops & 0x3FFu;
+    if (static const bool logUnpack = std::getenv("PS2X_LOG_UNPACK_RANGE") != nullptr; logUnpack) // [sa] (with the [unpack] lines)
+        std::fprintf(stderr, "[mscal] pc %05x top %u\n", startPC, runTop);
     vif1_regs.top = runTop;
     vif1_regs.itop = runItop;
 
@@ -789,6 +820,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
         return inner;
     };
 
+    ps2chain::VifRecorder *const recorder = ps2chain::vifRecorder(); // [sa] set by its owner before the call: one thread-local read, not one per code
     while (pos + 4 <= sizeBytes)
     {
         if (m_vif1DirectRemainQwc != 0u)
@@ -804,6 +836,21 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
             continue;
         }
 
+        // [sa] runs of zero words (VIF NOP: the two free words of every DMA tag and the padding) without a turn of this loop each
+        if (!recorder)
+        {
+            uint64_t two = 1u;
+            const uint32_t from = pos;
+            while (pos + 8u <= sizeBytes && (std::memcpy(&two, data + pos, 8u), two == 0u))
+                pos += 8u;
+            if (pos != from)
+            {
+                vif1_regs.code = 0u;
+                vif1_regs.num = 0u;
+                continue;
+            }
+        }
+
         uint32_t cmd;
         memcpy(&cmd, data + pos, 4);
         pos += 4;
@@ -815,7 +862,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
 
         // Track most-recent command for VIFn_CODE emulation.
         vif1_regs.code = cmd;
-        if (ps2chain::VifRecorder *recorder = ps2chain::vifRecorder()) // [gta-recomp] every code but MSCAL / UNPACK (reported there)
+        if (recorder) // [gta-recomp] every code but MSCAL / UNPACK (reported there)
             if (opcode != VIF_MSCAL && (opcode & 0x60u) != 0x60u)
                 recorder->other(cmd);
         vif1_regs.num = num;
@@ -863,7 +910,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
             const bool wasMasked = m_path3Masked;
             m_path3Masked = (imm & 0x8000u) != 0u;
             if (wasMasked && !m_path3Masked)
-                flushMaskedPath3Packets();
+                flushMaskedPath3Packets(true, path3OrderEnabled() ? 1u : static_cast<size_t>(-1)); // [sa] one PATH3 packet per window
             continue;
         }
         else if (opcode == VIF_MARK)
@@ -881,7 +928,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
         else if (opcode == VIF_MSCAL || opcode == VIF_MSCALF)
         {
             uint32_t startPC = (uint32_t)imm * 8u;
-            if (ps2chain::VifRecorder *recorder = ps2chain::vifRecorder()) // [gta-recomp] runtime/ps2_chain_observer.h
+            if (recorder) // [gta-recomp] runtime/ps2_chain_observer.h
                 recorder->mscal(startPC);
             ps2chain::setStreamOffset(pos - 4u); // [gta-recomp] the MSCAL's place in the stream (runtime/ps2_chain_observer.h)
             vu1MscalInternal(startPC, survey ? segmentAt(pos - 4u) : nullptr, survey, data, sizeBytes);
@@ -901,8 +948,22 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
                 vif1_regs.tops = (vif1_regs.base + vif1_regs.ofst) & 0x3FFu;
             vif1_regs.stat ^= (1u << 7); // toggle DBF
 
-            if (m_vu1MscntCallback)
+            // [sa] Packet-level HLE hook for MSCNT continuations (multi-batch buildings)
+            const ps2hle::MscalBefore hleBefore = ps2hle::mscalBefore();
+            ps2hle::MscalContext hle;
+            hle.startPc = 0u;
+            hle.top = runTop;
+            hle.itop = runItop;
+            hle.vuCode = m_vu1Code;
+            hle.vuData = m_vu1Data;
+            hle.codeGeneration = m_vu1CodeGeneration.load(std::memory_order_relaxed);
+            hle.segment = nullptr;
+            hle.isMscnt = true;
+            const bool handled = hleBefore && hleBefore(hle);
+            if (!handled && m_vu1MscntCallback)
                 m_vu1MscntCallback(runTop, runItop);
+            if (!handled && ps2hle::mscalAfter()) // [sa] after hook for MSCNT too (SA_NATIVE_PEDS_VERIFY)
+                ps2hle::mscalAfter()(hle);
             continue;
         }
         else if (opcode == VIF_STMASK)
@@ -936,7 +997,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
             uint32_t destAddr = (uint32_t)imm * 8u;
             const uint32_t instructionCount = (num == 0u) ? 256u : static_cast<uint32_t>(num);
             const uint32_t mpgBytes = instructionCount * 8u;
-            if (ps2chain::VifRecorder *recorder = ps2chain::vifRecorder()) // [gta-recomp] the code, for a recording's replay
+            if (recorder) // [gta-recomp] the code, for a recording's replay
                 recorder->mpg(cmd, data + pos, std::min<uint32_t>(mpgBytes, sizeBytes - pos), pos + mpgBytes <= sizeBytes);
             if (m_vu1Code && destAddr < PS2_VU1_CODE_SIZE && mpgBytes > 0)
             {
@@ -959,13 +1020,16 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
                 break;
             continue;
         }
-        else if (opcode == ps2chain::kVifChainImage) // [gta-recomp] an interned DIRECT payload (runtime/ps2_chain_observer.h)
+        else if (opcode == ps2chain::kVifChainImage && m_vif1AllowChainImage && (cmd & 0x80FE0000u) == 0u &&
+                 imm >= 32u) // [gta-recomp] [sa] an interned DIRECT payload (runtime/ps2_chain_observer.h; walked chains only)
         {
             if (pos + 8u > sizeBytes)
                 break;
             uint64_t raw;
             std::memcpy(&raw, data + pos, 8u);
             pos += 8u;
+            if (raw == 0u || (raw & (alignof(GSImageBytes) - 1u)) != 0u)
+                continue;
             // When it is exactly the pixels of the IMAGE upload a header DIRECT left waiting, and PATH2 goes straight to the
             // GS (submitGifPacket's in-place case), the GS gets the interned bytes as a reference (gsSubmitImageShared:
             // hash known, nothing copied); otherwise its bytes go the DIRECT way.
@@ -998,7 +1062,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
                 qwCount = availableQw;
 
             const bool directHl = (opcode == VIF_DIRECTHL);
-            if (ps2chain::VifRecorder *recorder = ps2chain::vifRecorder()) // [gta-recomp] runtime/ps2_chain_observer.h
+            if (recorder) // [gta-recomp] runtime/ps2_chain_observer.h
                 recorder->direct(data + pos, qwCount, directHl, !truncated);
             ps2chain::notifyDirect(data + pos, qwCount * 16u); // [gta-recomp] runtime/ps2_chain_observer.h
             if (qwCount > 0)
@@ -1069,6 +1133,20 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
                 vuAddr = (vuAddr + (vif1_regs.tops & 0x3FFu)) & 0x3FFu;
             if (survey)
                 ps2hle::onUnpack(segmentAt(pos - 4u), opcode, num, imm);
+            { // [sa] PS2X_LOG_UNPACK_RANGE=lo,hi (VU1 qword addresses): every UNPACK that writes there, with its place in the stream
+                static uint32_t rlo = 0, rhi = 0;
+                static const bool rset = [] {
+                    const char *e = std::getenv("PS2X_LOG_UNPACK_RANGE");
+                    return e && std::sscanf(e, "%u,%u", &rlo, &rhi) == 2;
+                }();
+                static long rlogged = 0;
+                if (rset && vuAddr < rhi && vuAddr + writeVectorCount > rlo && rlogged < 400000)
+                {
+                    ++rlogged;
+                    std::fprintf(stderr, "[unpack] pos %u/%u vu %u n %u (imm %04x tops %u) cl %u wl %u\n", pos, sizeBytes, vuAddr, writeVectorCount,
+                                 (unsigned)imm, vif1_regs.tops & 0x3FFu, cl, wl);
+                }
+            }
 
             const bool zeroExtend = (imm & 0x4000u) != 0u;
 
@@ -1405,7 +1483,7 @@ void PS2Memory::processVIF1Data(const uint8_t *data, uint32_t sizeBytes)
                     std::fprintf(stderr, "[vif1-unpack-verify] %llu checked, %llu differ%c", static_cast<unsigned long long>(checked),
                                  static_cast<unsigned long long>(differing), 10);
             }
-            if (ps2chain::VifRecorder *recorder = ps2chain::vifRecorder()) // [gta-recomp] runtime/ps2_chain_observer.h
+            if (recorder) // [gta-recomp] runtime/ps2_chain_observer.h
             {
                 // the fields a CL = WL = 1 write sets (mask row 0): the format's, then the mask's choice
                 const uint32_t formatLanes = (components == 1 || (vl == 3u && vn == 3u)) ? 0xFu : ((1u << (components > 4 ? 4 : components)) - 1u);

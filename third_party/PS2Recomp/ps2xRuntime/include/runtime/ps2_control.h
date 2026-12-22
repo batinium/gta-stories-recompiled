@@ -17,7 +17,13 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <string>
+
+namespace rhi
+{
+    class Readback; // [sa] FrameAccess::grab
+}
 
 namespace ps2control
 {
@@ -47,6 +53,29 @@ namespace ps2control
     // "<w>x<h>" or "" once the file is written, on another thread (the PNG is written there: no hitch in the game).
     using Done = std::function<void(const std::string &size)>;
     void requestScreenshot(const std::string &path, Done done);
+    // [sa] Main thread: run a command (an addCommand one or `perf`) as if it came from the channel; `reply` gets its answer,
+    // maybe later and from another thread. The bug capture (src/game/sa_bugshot.cpp) collects its state this way.
+    void runCommand(const std::string &line, Reply reply);
+
+    // [sa] Once per host frame, after the window's picture is drawn and before present (ps2_runtime.cpp): the hook set
+    // here gets this frame's picture. `keep(slot, w, h)` draws it as shown (menus and overlays included) into kept GPU
+    // target `slot` at w x h, no readback (present::keep; present::readKept reads it back). newFrame: this host frame
+    // shows a game frame the last one did not.
+    struct FrameAccess
+    {
+        std::function<bool(int slot, int width, int height)> keep;
+        // [sa] the gameplay recording (src/game/sa_record.cpp): the same picture drawn at w x h into the recording target
+        // and copied out asynchronously (present::grab); null result when it cannot
+        std::function<std::shared_ptr<rhi::Readback>(int width, int height)> grab;
+        int windowWidth = 0, windowHeight = 0;
+        bool newFrame = false;
+    };
+    void setFrameHook(std::function<void(const FrameAccess &frame)> hook);
+    // [sa] a further hook, run after the one above in the order added (the recording beside the bug capture)
+    void addFrameHook(std::function<void(const FrameAccess &frame)> hook);
+    bool frameHookSet();
+    void runFrameHook(const FrameAccess &frame);
+
     // `capture(path)`: the control channel's screenshot at its size (PS2X_CAPTURE_SIZE, at least 960x672), written
     // before it returns. `shoot(path, done)`: requestScreenshot's.
     void pump(const std::function<std::string(const std::string &path)> &capture,

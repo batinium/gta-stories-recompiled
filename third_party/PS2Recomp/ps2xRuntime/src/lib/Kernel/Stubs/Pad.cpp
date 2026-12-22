@@ -326,7 +326,7 @@ namespace ps2_stubs
                     }
                     usedBackend = true;
                 }
-                else
+                else if (port == 0) // [sa] port 1 is the second controller (ps2_pad.cpp), never a copy of port 0
                 {
                     applyGamepadState(state);
                     applyKeyboardState(state, portState.analogMode);

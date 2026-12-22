@@ -1,0 +1,157 @@
+{
+  "id": "stories",
+  "name": "GTA Stories",
+  "product": "GTA Stories Recompiled",
+  "repository": "batinium/gta-stories-recompiled",
+  "version_file": "games/stories/VERSION",
+  "assets": "GTA-Stories-Recompiled",
+  "tools": "games/stories/tools",
+  "report_title": "GTA Stories Recompiled",
+  "longest_folder": 60,
+  "disc_module": "vcs_disc",
+  "disc_title": "GTA: Vice City Stories (USA)",
+  "build_folder": {
+    "settings": "vcs.ini",
+    "program": "vcs",
+    "name": "VCS-build",
+    "pointer": ".vcs-build-dir",
+    "variable": "VCS_BUILD_DIR"
+  },
+  "data_folder": {
+    "name": "GTAStoriesRecomp",
+    "variable": "VCS_DATA_DIR"
+  },
+  "launcher": "GTAStoriesLauncher",
+  "launcher_command": [
+    "games/stories/tools/build.py",
+    "--launcher"
+  ],
+  "discs": [
+    "GTA: Liberty City Stories for the PlayStation 2, USA version 1.01, SLUS-21423",
+    "GTA: Vice City Stories for the PlayStation 2, USA version 1.00, SLUS-21590"
+  ],
+  "icon": "games/stories/res/launcher.png",
+  "comment": "Builds the games from your own discs and plays them",
+  "folder": "gta-stories-recompiled",
+  "data_home": false,
+  "packages": {
+    "bundle": {
+      "macos": "macOS.zip",
+      "windows": "Windows-x64.zip"
+    },
+    "source": {
+      "name": "source.zip",
+      "same_as": [
+        "recomplauncher.zip",
+        "macOS-arm64.zip"
+      ],
+      "out": "build/stories/dist"
+    },
+    "appimage": "Linux-{arch}.AppImage"
+  },
+  "never": [
+    "-source.zip",
+    "-windows.zip",
+    "-macos-arm64.dmg",
+    "-x86_64.AppImage"
+  ],
+  "release_json": true,
+  "needed": [
+    "recomplauncher.json",
+    "games/stories/tools/prepare.py",
+    "VERSION"
+  ],
+  "recomplauncher": [
+    "packages"
+  ],
+  "phone": {
+    "apk": "android.apk",
+    "id": "com.batinium.gtastories",
+    "ios_id": "io.github.batinium.gtastories",
+    "label": "GTA Stories Recompiled",
+    "name": "GTA Stories Recompiled",
+    "files": "GTAStoriesRecompiled",
+    "pack": "storiespack",
+    "titles": {
+      "setting": "VCS_GAME",
+      "ids": [
+        "vcs",
+        "lcs"
+      ]
+    },
+    "settings": "vcs.ini",
+    "env": "VCS",
+    "icon_art": "games/stories/launcher/icon.py",
+    "version_code": {
+      "times": 1000,
+      "build_number": "games/stories/BUILD_NUMBER"
+    },
+    "java": "games/stories/android/java",
+    "assets": ["games/stories/tools/modslots", "games/stories/android/assets"],
+    "cmake": {
+      "SA_LSFG": "OFF"
+    },
+    "key": {
+      "folder": "gta-stories-recompiled",
+      "alias": "gtastories",
+      "owner": "Personal key of the person who built the app",
+      "env": [
+        "VCS_SIGN_STORE",
+        "VCS_SIGN_PASS",
+        "VCS_SIGN_ALIAS"
+      ]
+    },
+    "features": [
+      "phone_feel",
+      "phone_build"
+    ],
+    "pack_build": {
+      "scripts": [
+        "toolchain",
+        "vcs_disc",
+        "freshness",
+        "games"
+      ],
+      "entry": "games/stories/src/android/pack_entry.cpp",
+      "title_variable": "VCS_TOOLS_GAME"
+    }
+  },
+  "checks": {
+    "platform_dirs": [
+      "android",
+      "games/stories/android"
+    ],
+    "platform_allow": {
+      "android/app/src/main/java/io/github/batinium/sarecomp/TouchControls.java": "retired Java touch overlay, kept as a fallback until the native controls are verified on phones",
+      "android/app/src/main/java/io/github/batinium/sarecomp/TouchLayout.java": "retired Java touch layout (the fallback's), to be deleted with TouchControls.java",
+      "android/app/src/test/java/io/github/batinium/sarecomp/TouchLayoutCheck.java": "the retired Java layout's check, to be deleted with TouchLayout.java",
+      "games/stories/android/java/io/github/batinium/sarecomp/ModFormats.java": "reads PC mods for Stories' own slots on the phone; the computer's is tools/mods.py (Python), there is no C++ one yet"
+    },
+    "privacy_sources": [
+      "launcher/model/offline_data.h",
+      "launcher/model/phone_build.h",
+      "tools/phonebuild/termux_fetch.py",
+      "tools/deps.py",
+      "tools/toolchain.py",
+      "tools/linux_packages.py",
+      "src/util/update_check.cpp",
+      "src/util/update_apply.cpp",
+      "tools/android_env.py",
+      "games/stories/tools/toolchain_fetch.py",
+      "games/stories/tools/setup_vs.py",
+      "games/stories/tools/ios.py",
+      "games/stories/tools/update.py"
+    ],
+    "gradle": [
+      "android/settings.gradle"
+    ],
+    "privacy_links": [
+      "adoptium.net",
+      "www.python.org"
+    ],
+    "clones_alone": {
+      "src/core/text/gxt.h": "a table of names, it only looks like the cursor tables of the Linux launcher"
+    }
+  },
+  "privacy": "games/stories/docs/PRIVACY.md"
+}

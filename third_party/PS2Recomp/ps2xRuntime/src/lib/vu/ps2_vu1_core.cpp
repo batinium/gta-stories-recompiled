@@ -1,3 +1,4 @@
+#include <atomic>
 #include <type_traits>
 #include <chrono>
 #include <vector>
@@ -10,6 +11,7 @@
 #include "runtime/ps2_vu1.h"
 #include "runtime/ps2_vu1_tap.h"
 #include "runtime/ps2_vu1_compiled.h"
+#include "runtime/ps2_vu1_untimed.h" // [sa]
 #include "runtime/gs/ps2_gif_arbiter.h"
 #include "runtime/gs/gs_frontend.h"
 #include "runtime/ps2_memory.h"
@@ -84,6 +86,9 @@ namespace
 }
 
 void hctpDumpVifTrace(const char *why);
+// [sa] the last VU1 run reached the program's end (E bit, D / T halt) or stopped on an error: false = it stopped at
+// its cycle budget with the program still running (ps2_runtime.cpp runs the rest)
+bool g_vu1LastRunDone = true;
 static int g_vu1EntryKind = 0; // HCTP diag: 1 = MSCAL (execute), 2 = MSCNT (resume), 0 = other
 static uint32_t g_vu1PrevStart = 0, g_vu1PrevEndPc = 0;
 
@@ -1130,7 +1135,11 @@ void VU1Interpreter::progressXgkick()
                 nreg = 16u;
 
             uint64_t tagBytes = 16u;
-            if (format == 0u)
+            if (nloop == 0u)
+            {
+                // [sa] Per GIF spec, NLOOP=0 has 0 payload qwords regardless of FLG/NREG (e.g. ISWR.x EOP-only tag).
+            }
+            else if (format == 0u)
                 tagBytes += static_cast<uint64_t>(nloop) * nreg * 16u;
             else if (format == 1u)
                 tagBytes += ((static_cast<uint64_t>(nloop) * nreg + 1u) & ~1ull) * 8u;
@@ -1195,6 +1204,11 @@ void VU1Interpreter::finishXgkick()
     m_xgkick.active = false;
 }
 
+bool g_vuMinMaxRaw = [] { // [sa] MAX / MINI on raw bits (ps2_vu1_detail.h); SA_VU_MINMAX_RAW=0 = the old clamped compare
+    const char *e = std::getenv("SA_VU_MINMAX_RAW");
+    return !(e && e[0] == '0');
+}();
+std::atomic<int> g_saVu1TraceArm{0}; // [sa] diagnostics (control command "vutrace")
 uint64_t g_vu1XgkickCount = 0; // [gta-recomp] PS2X_TRACE_VU1 (ps2_runtime.cpp)
 std::vector<std::vector<uint8_t>> *ps2vu1tap::g_kicks = nullptr;
 bool ps2vu1tap::g_mscalNative = false;
@@ -1889,6 +1903,18 @@ namespace
         }
         auto &table = *tablePtr;
         table.fill(0u);
+        // [sa] value 1 = in a flag window; 2 = the same with the compiled code not allowed there (SA_VU1_MAC_COMPILED=0)
+        static const uint8_t kLive = []
+        {
+            const char *value = std::getenv("SA_VU1_MAC_COMPILED");
+            return value && value[0] == '0' ? uint8_t{2u} : uint8_t{1u};
+        }();
+        auto isBranchOp = [](uint32_t opHi, bool &uncond, bool &hasImmTarget) {
+            uncond = (opHi == 0x20u || opHi == 0x21u || opHi == 0x24u || opHi == 0x25u);
+            hasImmTarget = (opHi == 0x20u || opHi == 0x21u || opHi == 0x28u || opHi == 0x29u ||
+                            opHi == 0x2Cu || opHi == 0x2Du || opHi == 0x2Eu || opHi == 0x2Fu);
+            return uncond || hasImmTarget;
+        };
         uint32_t start = 0u;
         bool readsStatus = false;
         for (uint32_t i = 0; i < pairCount; ++i)
@@ -1897,19 +1923,98 @@ namespace
             {
                 const uint32_t opHi = (decoded[i].lower >> 25) & 0x7Fu;
                 const bool macOnly = opHi == 0x18u || opHi == 0x1Au || opHi == 0x1Bu;
-                if (macOnly && kMacWindow != 0u)
-                {
-                    const uint32_t from = i >= start + kMacWindow ? i - kMacWindow : start;
-                    std::fill(table.begin() + from, table.begin() + i + 1u, uint8_t{1u});
-                }
-                else
+                if (!macOnly || kMacWindow == 0u)
                     readsStatus = true;
             }
             const bool end = i + 1u == pairCount || (i > 0u && decoded[i - 1u].eBit);
             if (end)
             {
                 if (readsStatus)
-                    std::fill(table.begin() + start, table.begin() + i + 1u, uint8_t{1u});
+                {
+                    std::fill(table.begin() + start, table.begin() + i + 1u, kLive);
+                }
+                else
+                {
+                    // [sa] Walk CFG predecessors (including branch back-edges + delay slots) up to kMacWindow steps
+                    // from each FMEQ/FMAND/FMOR reader so loops like 0x1408->0x1358->0x1378 keep MAC flags updated.
+                    const uint32_t subLen = i + 1u - start;
+                    std::vector<int32_t> predHead(subLen, -1);
+                    std::vector<uint16_t> edgeFrom;
+                    std::vector<int32_t> edgeNext;
+                    edgeFrom.reserve(subLen * 2u);
+                    edgeNext.reserve(subLen * 2u);
+                    auto addEdge = [&](uint32_t from, uint32_t to) {
+                        if (from < start || from > i || to < start || to > i)
+                            return;
+                        const uint32_t toRel = to - start;
+                        edgeFrom.push_back(static_cast<uint16_t>(from));
+                        edgeNext.push_back(predHead[toRel]);
+                        predHead[toRel] = static_cast<int32_t>(edgeFrom.size() - 1u);
+                    };
+                    bool prevUncond = false;
+                    uint32_t prevBranchTarget = 0u;
+                    bool prevHasImmTarget = false;
+                    for (uint32_t j = start; j <= i; ++j)
+                    {
+                        bool uncond = false, hasImm = false;
+                        const bool isBr = !decoded[j].iBit &&
+                                          isBranchOp((decoded[j].lower >> 25) & 0x7Fu, uncond, hasImm);
+                        const bool wasDelaySlot = prevHasImmTarget || prevUncond;
+                        if (prevHasImmTarget)
+                            addEdge(j, prevBranchTarget);
+                        if (j + 1u <= i && (!wasDelaySlot || !prevUncond || isBr))
+                            addEdge(j, j + 1u);
+                        prevUncond = false;
+                        prevHasImmTarget = false;
+                        if (isBr)
+                        {
+                            prevUncond = uncond;
+                            prevHasImmTarget = hasImm;
+                            if (hasImm)
+                            {
+                                int32_t imm = static_cast<int32_t>(decoded[j].lower & 0x7FFu);
+                                if ((imm & 0x400) != 0)
+                                    imm -= 0x800;
+                                prevBranchTarget = static_cast<uint32_t>(static_cast<int32_t>(j + 1u) + imm) & (pairCount - 1u);
+                            }
+                        }
+                    }
+                    std::vector<uint8_t> dist(subLen, 0xFFu);
+                    std::vector<uint16_t> queue;
+                    for (uint32_t j = start; j <= i; ++j)
+                    {
+                        if (!decoded[j].iBit)
+                        {
+                            const uint32_t opHi = (decoded[j].lower >> 25) & 0x7Fu;
+                            if (opHi == 0x18u || opHi == 0x1Au || opHi == 0x1Bu)
+                            {
+                                const uint32_t rel = j - start;
+                                if (dist[rel] > 0u)
+                                {
+                                    dist[rel] = 0u;
+                                    queue.push_back(static_cast<uint16_t>(j));
+                                }
+                            }
+                        }
+                    }
+                    for (size_t q = 0; q < queue.size(); ++q)
+                    {
+                        const uint32_t cur = queue[q];
+                        const uint8_t d = dist[cur - start];
+                        table[cur] = kLive;
+                        if (d >= kMacWindow)
+                            continue;
+                        for (int32_t e = predHead[cur - start]; e >= 0; e = edgeNext[e])
+                        {
+                            const uint32_t p = edgeFrom[e];
+                            if (dist[p - start] > d + 1u)
+                            {
+                                dist[p - start] = static_cast<uint8_t>(d + 1u);
+                                queue.push_back(static_cast<uint16_t>(p));
+                            }
+                        }
+                    }
+                }
                 start = i + 1u;
                 readsStatus = false;
             }
@@ -1993,6 +2098,43 @@ namespace
             }
         }
     }
+}
+
+// [sa] The MAC flags of an FMAC op the compiled code ran, as VU1Interpreter::updateFmacFlags queues them (visible after
+// kFmacLatency cycles) but without the status flags: no microprogram of the game reads them (no FSEQ / FSAND / FSOR)
+void Vu1Compiled::queueMac(VU1Interpreter &vu, uint32_t mac)
+{
+    VU1Interpreter::FlagPipelineEntry *entry = vu.takeFreeSlot(vu.m_flagPipeline, vu.m_flagSlotsUsed);
+    if (!entry)
+    {
+        vu.reportReservedInstruction(true, 0xFFFFFFFFu);
+        return;
+    }
+    entry->clear();
+    entry->valid = true;
+    entry->issueCycle = vu.m_cycle;
+    entry->readyCycle = vu.m_cycle + VU1Interpreter::kFmacLatency;
+    vu.noteReadyCycle(entry->readyCycle);
+    entry->mac = mac;
+    entry->writesMac = true;
+}
+
+// [sa] The MAC-read table of one unit for the compiled code (ps2_vu1_compiled.h Vu1Compiled::macTable)
+const uint8_t *vu1ProgramMacTable(const void *owner)
+{
+    thread_local const void *cachedOwner = nullptr;
+    thread_local const uint8_t *cachedTable = nullptr;
+    if (owner != cachedOwner || cachedTable == nullptr)
+    {
+        std::lock_guard<std::mutex> lock(g_programMacReadTablesMutex);
+        const auto &tables = programMacReadTables();
+        const auto it = tables.find(owner);
+        if (it == tables.end())
+            return nullptr;
+        cachedOwner = owner;
+        cachedTable = it->second.data();
+    }
+    return cachedTable;
 }
 
 void VU1Interpreter::rebuildDecodedCodeCache(const uint8_t *vuCode, uint32_t codeSize,
@@ -2288,13 +2430,28 @@ void VU1Interpreter::runVerified(uint8_t *vuCode, uint32_t codeSize,
 {
     static uint32_t programs = 0u, mismatches = 0u;
     const uint32_t startPc = m_state.pc;
+
     auto reference = std::make_unique<VU1Interpreter>(*this);
     reference->m_fastMode = false;
     reference->m_verifying = true;
+    // [sa] Invalidate copied decoded-cache flag so verifier copies rebuild their own
+    // programMacReadTables() entries instead of reading stale/colliding heap-address entries.
+    reference->m_decodedCodeCacheValid = false;
     std::vector<uint8_t> referenceData(vuData, vuData + dataSize);
     std::vector<std::vector<uint8_t>> referenceKicks, kicks;
     reference->m_kickCapture = &referenceKicks;
     reference->runLoop(vuCode, codeSize, referenceData.data(), dataSize, gs, memory, maxCycles);
+
+    auto fastInterp = std::make_unique<VU1Interpreter>(*this);
+    fastInterp->m_fastMode = true;
+    fastInterp->m_compiledEnabled = false;
+    fastInterp->m_verifying = true;
+    // [sa] Same decoded-cache invalidation for the fast-interpreter comparison copy.
+    fastInterp->m_decodedCodeCacheValid = false;
+    std::vector<uint8_t> fastData(vuData, vuData + dataSize);
+    std::vector<std::vector<uint8_t>> fastKicks;
+    fastInterp->m_kickCapture = &fastKicks;
+    fastInterp->runLoop(vuCode, codeSize, fastData.data(), dataSize, gs, memory, maxCycles);
 
     m_verifying = true;
     m_kickCapture = &kicks;
@@ -2339,17 +2496,44 @@ void VU1Interpreter::runVerified(uint8_t *vuCode, uint32_t codeSize,
     if (what.empty() && referenceKicks != kicks)
         what = "xgkick packets (" + std::to_string(referenceKicks.size()) + " vs " + std::to_string(kicks.size()) + ")";
     // [gta-recomp] cycles last: the compiled throughput variant legitimately finishes a few cycles early
-    if (what.empty() && reference->m_cycle != m_cycle)
+    static const bool ignoreCycles = std::getenv("PS2X_VU1_VERIFY") && std::getenv("PS2X_VU1_VERIFY")[0] == '2';
+    if (what.empty() && !ignoreCycles && reference->m_cycle != m_cycle)
         what = "cycles " + std::to_string(reference->m_cycle) + " vs " + std::to_string(m_cycle);
     if (!what.empty() && ++mismatches <= 40u)
-        std::fprintf(stderr, "[vu1verify] program %u (start pc 0x%x): differs in %s%c", programs, startPc, what.c_str(), 10);
+    {
+        bool vsFastDiff = false;
+        for (uint32_t r = 0; r < 32u; ++r)
+            if (std::memcmp(fastInterp->m_state.vf[r], b.vf[r], 16) != 0)
+                vsFastDiff = true;
+        for (uint32_t r = 0; r < 16u; ++r)
+            if (static_cast<int16_t>(fastInterp->m_state.vi[r]) != static_cast<int16_t>(b.vi[r]))
+                vsFastDiff = true;
+        if (std::memcmp(fastData.data(), vuData, dataSize) != 0 || fastKicks != kicks)
+            vsFastDiff = true;
+        std::fprintf(stderr, "[vu1verify] program %u (start pc 0x%x): differs in %s (vs_fast_interp=%d)%c",
+                     programs, startPc, what.c_str(), vsFastDiff ? 1 : 0, 10);
+        if (what.rfind("vf", 0) == 0)
+        {
+            uint32_t r = static_cast<uint32_t>(std::atoi(what.c_str() + 2));
+            uint32_t ra[4], rb[4], rf[4];
+            std::memcpy(ra, a.vf[r], 16);
+            std::memcpy(rb, b.vf[r], 16);
+            std::memcpy(rf, fastInterp->m_state.vf[r], 16);
+            std::fprintf(stderr, "  ref =%08x %08x %08x %08x  fast=%08x %08x %08x %08x  comp=%08x %08x %08x %08x\n",
+                         ra[0], ra[1], ra[2], ra[3], rf[0], rf[1], rf[2], rf[3], rb[0], rb[1], rb[2], rb[3]);
+        }
+    }
     if ((programs & 0xFFFu) == 0u)
         std::fprintf(stderr, "[vu1verify] %u programs checked, %u differed%c", programs, mismatches, 10);
 }
 
 // PS2X_VU1_STAT=1: every 10 s, VU1 pairs run compiled vs interpreted and why (chain worker only)
 static const bool s_vu1Stat = std::getenv("PS2X_VU1_STAT") != nullptr;
+// [sa] compiled code may run the pairs in MAC / status flag windows (it runs their upper instructions through
+// execUpper); SA_VU1_MAC_COMPILED=0 = the old way: the interpreter runs those pairs
+static const bool s_macCompiled = !(std::getenv("SA_VU1_MAC_COMPILED") && std::getenv("SA_VU1_MAC_COMPILED")[0] == '0');
 static uint64_t s_vu1Interp[32][5];
+static uint64_t s_vu1InterpPc[0x4000u / 8u]; // [sa] interpreted pairs by pc (PS2X_VU1_STAT)
 static uint64_t s_vu1CompiledTotal, s_vu1PairsTotal, s_vu1Runs;
 static uint64_t s_vu1Starts[32], s_vu1StartPairs[32];
 static uint32_t s_vu1StartBucket;
@@ -2444,6 +2628,21 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
         ++s_vu1PcStarts[s_vu1StartPc >> 3];
         s_vu1ProgPairs = 0u;
     }
+    // [sa] diagnostics: control command "vutrace": trace the pairs of the next run of the program whose code word 0xb0
+    // is SA_VU1_TRACE_SIG (hex) started at 0, register writes per pair to stderr (with PS2X_VU1_COMPILED=0)
+    static int s_saTraceLeft = 0;
+    if (g_saVu1TraceArm.load() > 0 && m_unit == Unit::VU1 && m_state.pc == 0u && vuCode)
+    {
+        static const uint32_t sig = std::getenv("SA_VU1_TRACE_SIG") ? std::strtoul(std::getenv("SA_VU1_TRACE_SIG"), nullptr, 16) : 0x006503f6u;
+        uint32_t w = 0;
+        std::memcpy(&w, vuCode + 0xb0u, 4);
+        if (w == sig)
+        {
+            g_saVu1TraceArm = 0;
+            s_saTraceLeft = 3000;
+            std::fprintf(stderr, "[vutrace] start top=%u itop=%u fast=%d\n", (unsigned)m_state.top, (unsigned)m_state.itop, int(m_fastMode));
+        }
+    }
     const uint64_t startCycle = m_cycle;
     uint64_t pairsRun = 0u;
     uint64_t compiledPairsRun = 0u;
@@ -2476,7 +2675,8 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
         // Enter the compiled code at a compiled pair when no branch / E-bit / halt is pending; it runs until it
         // leaves its code, runs out of budget or ends the program, leaving the state as this loop would.
         if (compiledAllowed && !m_state.branchPending && !m_state.ebit && !m_state.haltAfterDelaySlot &&
-            (m_state.pc & 7u) == 0u && ensureDecodedCodeCache(vuCode, codeSize, memory) && !m_codeReadsMacStatus)
+            (m_state.pc & 7u) == 0u && ensureDecodedCodeCache(vuCode, codeSize, memory) &&
+            (s_macCompiled || !m_codeReadsMacStatus))
         {
             if (const Vu1CompiledFn compiledFn = m_compiledFnAt[m_state.pc >> 3])
             {
@@ -2503,6 +2703,7 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
                 why = m_codeReadsMacStatus ? 1u : (m_state.branchPending || m_state.ebit || m_state.haltAfterDelaySlot) ? 2u
                     : !m_compiledFnAt[m_state.pc >> 3] ? 3u : 4u;
             ++s_vu1Interp[bucket][why];
+            ++s_vu1InterpPc[(m_state.pc >> 3) & (0x4000u / 8u - 1u)];
         }
         const DecodedInstructionPair &decoded = getDecodedInstructionPairForPc(vuCode, codeSize, memory, m_state.pc);
         if (decoded.upperUsage.reserved || decoded.lowerUsage.reserved)
@@ -2582,6 +2783,20 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
         }
 
         m_viBranchBackupValid = false;
+
+        if (s_saTraceLeft > 0)
+        {
+            --s_saTraceLeft;
+            std::fprintf(stderr, "[vutrace] %04x c%llu", m_state.pc, (unsigned long long)m_cycle);
+            if (hasUpperWrite)
+                std::fprintf(stderr, " U vf%02u=%g,%g,%g,%g", upperWrite.reg, m_state.vf[upperWrite.reg][0], m_state.vf[upperWrite.reg][1],
+                             m_state.vf[upperWrite.reg][2], m_state.vf[upperWrite.reg][3]);
+            if (hasDistinctLowerWrite)
+                std::fprintf(stderr, " L vf%02u=%08x,%08x,%08x,%08x", lowerWrite.reg, *(const uint32_t *)&m_state.vf[lowerWrite.reg][0],
+                             *(const uint32_t *)&m_state.vf[lowerWrite.reg][1], *(const uint32_t *)&m_state.vf[lowerWrite.reg][2],
+                             *(const uint32_t *)&m_state.vf[lowerWrite.reg][3]);
+            std::fprintf(stderr, " vi1-5 %d %d %d %d %d\n", m_state.vi[1], m_state.vi[2], m_state.vi[3], m_state.vi[4], m_state.vi[5]);
+        }
 
         if (!m_fastMode)
         {
@@ -2687,6 +2902,8 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
             break;
     }
 
+    if (m_unit == Unit::VU1)
+        g_vu1LastRunDone = programEnded || m_stopRequested; // [sa]
     if (programEnded)
     {
         flushPipelines();
@@ -2759,6 +2976,19 @@ void VU1Interpreter::runLoop(uint8_t *vuCode, uint32_t codeSize,
                                  (unsigned long long)s_vu1Interp[b][1], (unsigned long long)s_vu1Interp[b][2],
                                  (unsigned long long)s_vu1Interp[b][3], (unsigned long long)s_vu1Interp[b][4]);
             }
+            std::fprintf(stderr, " | top interpreted pcs:");
+            for (int k = 0; k < 16; ++k)
+            {
+                uint32_t best = 0;
+                for (uint32_t i = 1; i < 0x4000u / 8u; ++i)
+                    if (s_vu1InterpPc[i] > s_vu1InterpPc[best])
+                        best = i;
+                if (s_vu1InterpPc[best] == 0u)
+                    break;
+                std::fprintf(stderr, " %04x:%llu", best * 8u, (unsigned long long)s_vu1InterpPc[best]);
+                s_vu1InterpPc[best] = 0u;
+            }
+            std::memset(s_vu1InterpPc, 0, sizeof(s_vu1InterpPc));
             std::fprintf(stderr, " | starts/pairs by start bucket:");
             for (uint32_t b = 0; b < 32u; ++b)
                 if (s_vu1Starts[b] != 0u)
@@ -2805,6 +3035,25 @@ void vu1RegisterCompiledPieces(const Vu1CompiledPiece *pieces, size_t count)
 {
     for (size_t index = 0; index < count; ++index)
         registeredVu1Pieces().push_back({&pieces[index]});
+}
+
+// [sa] untimed copies of whole programs (runtime/ps2_vu1_untimed.h), registered by the generated code at start-up
+static std::vector<const Vu1UntimedProgram *> &registeredUntimed()
+{
+    static std::vector<const Vu1UntimedProgram *> programs;
+    return programs;
+}
+void vu1RegisterUntimed(const Vu1UntimedProgram *programs, size_t count)
+{
+    for (size_t index = 0; index < count; ++index)
+        registeredUntimed().push_back(&programs[index]);
+}
+const Vu1UntimedProgram *vu1FindUntimed(const char *name)
+{
+    for (const Vu1UntimedProgram *program : registeredUntimed())
+        if (std::strcmp(program->name, name) == 0)
+            return program;
+    return nullptr;
 }
 
 // Every pair of the piece as the interpreter decodes it: the stall reads, write marks, latencies and bits the

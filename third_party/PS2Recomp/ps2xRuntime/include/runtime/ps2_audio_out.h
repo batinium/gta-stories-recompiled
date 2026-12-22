@@ -26,3 +26,21 @@ uint32_t ps2AudioMoviePush(const int16_t *stereo, uint32_t frames);
 uint64_t ps2AudioMoviePlayed();
 uint32_t ps2AudioMovieQueued();
 void ps2AudioMovieReset();
+
+// [sa] A host mixer of the game layer, called on the audio thread with each output block after the SPU2 and movie sound
+// (48 kHz interleaved stereo, add into `stereo`), before the player's volume. nullptr removes it.
+void ps2AudioSetExtraMixer(void (*mix)(int16_t *stereo, uint32_t frames));
+
+// [sa] The SPU2's output written to a 48 kHz stereo 16-bit wave file for a stretch of a running game (the control command
+// `audio dump FILE` / `audio dump stop`; PS2X_AUDIO_DUMP does the same from the start). Start returns false when the file
+// cannot be created; Stop returns the frames written. Before the host mixers (CLEO audio) and the player's volume.
+bool ps2AudioDumpStart(const char *path);
+uint32_t ps2AudioDumpStop();
+
+// [sa] The gameplay recording's tap (src/game/sa_record.cpp): each finished output block - 48 kHz interleaved stereo, as
+// the device gets it (after the volume) - on the audio thread, read-only. It must not block. nullptr removes it.
+void ps2AudioSetTap(void (*tap)(const int16_t *stereo, uint32_t frames));
+
+// [gta-recomp] Milliseconds of sound the SPU2 has produced beyond the wall clock since its first sample (negative =
+// behind). The IOP is held back while this is large (ps2_runtime.cpp advanceIopEeCycles).
+double ps2AudioProducedAheadMs();

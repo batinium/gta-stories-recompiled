@@ -247,6 +247,8 @@ struct GSDrawState
     uint16_t textureWidth = 1;
     uint16_t textureHeight = 1;
     bool linearFilter = false;
+    bool noMips = false; // [sa] TEX1 asks for no mipmapping (MXL 0 or MMIN NEAREST / LINEAR): the GS samples level 0 only
+    int16_t mipK = 0;    // [sa] TEX1 K (LOD bias, signed, 1/16 steps)
 };
 
 struct GSPrimitiveBatch

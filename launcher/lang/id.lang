@@ -1,0 +1,2278 @@
+# Indonesian translation (informal "kamu", imperatives).
+@code id
+@name Bahasa Indonesia
+@beta 1
+
+  ·  tap Trust on it	  ·  ketuk Trust
+(default)	(bawaan)
+(in use)	(dipakai)
+(not a Windows DLL)	(bukan DLL Windows)
+1. In Settings > About phone, tap Build number seven times.	1. Di Settings > About phone, ketuk Build number tujuh kali.
+1. In Settings > General > VPN & Device Management, trust your Apple ID.	1. Di Settings > General > VPN & Device Management, percayai Apple ID-mu.
+2. Turn on Developer Mode in Settings > Privacy & Security.	2. Aktifkan Developer Mode di Settings > Privacy & Security.
+2. Turn on USB debugging under Developer options.	2. Aktifkan USB debugging di Developer options.
+3. Connect the phone with a data cable and choose File transfer.	3. Sambungkan ponsel dengan kabel data dan pilih File transfer.
+3. Open the app. It asks for your disc: choose the .iso in Files.	3. Buka aplikasinya. Aplikasi meminta discmu: pilih .iso di Files.
+4. On the phone, tick Always allow and tap Allow.	4. Di ponsel, centang Always allow lalu ketuk Allow.
+5. Choose Look again. Wireless debugging also works.	5. Pilih Cari lagi. Wireless debugging juga bisa.
+A .cue file only describes the disc. Choose the .bin image it names (a plain one can be renamed to .iso), or make an .iso.	File .cue hanya menjelaskan disc. Pilih image .bin yang disebutnya (yang polos bisa diganti namanya menjadi .iso), atau buat .iso.
+A .zip, .7z, .rar or folder with mods, or a PC game folder	File .zip, .7z, .rar, atau folder berisi mod, atau folder game PC
+A copy of your settings to keep or share. No saves or personal details in it.	Salinan pengaturanmu untuk disimpan atau dibagikan. Tanpa simpanan atau data pribadi.
+A download failed	Unduhan gagal
+A download was blocked. You can save the file by hand instead.	Unduhan diblokir. Kamu bisa menyimpan file itu secara manual.
+A download was blocked: save the files by hand	Unduhan diblokir: simpan file secara manual
+A file is locked	Ada file yang terkunci
+A free Apple ID's app stops after 7 days. Install it again; saves stay.	Aplikasi dari Apple ID gratis berhenti setelah 7 hari. Instal lagi; simpanan tetap ada.
+A library the build needs.	Pustaka yang dibutuhkan build.
+A name for the mods that are on now	Nama untuk mod yang aktif sekarang
+A newer build is ready.	Build yang lebih baru sudah siap.
+A newer version of the game (release page)	Versi game yang lebih baru (halaman rilis)
+A pack note was left out: 	Satu catatan paket dilewati: 
+A path is too long	Path terlalu panjang
+A profile name is 1 to 80 characters.	Nama profil terdiri dari 1 sampai 80 karakter.
+A program of the build stopped on an instruction this phone's processor doesn't have. Update the app to the newest version, then press Continue. If it stops the same way, make a report from the Logs page.	Sebuah program build berhenti pada instruksi yang tidak dimiliki prosesor ponsel ini. Perbarui aplikasi ke versi terbaru, lalu tekan Lanjutkan. Jika berhenti dengan cara yang sama, buat laporan dari halaman Log.
+A program used an instruction this phone's processor doesn't have	Sebuah program memakai instruksi yang tidak dimiliki prosesor ponsel ini
+A program used an instruction this processor doesn't have	Sebuah program memakai instruksi yang tidak dimiliki prosesor ini
+A ready-made APK from a release skips the build.	APK siap pakai dari rilis tidak perlu build.
+A save file, .psu, .max, .zip, memory card image or save folder. Your saves are backed up first.	File simpanan, .psu, .max, .zip, image kartu memori, atau folder simpanan. Simpananmu dicadangkan dulu.
+A source library couldn't be fetched	Pustaka sumber tidak bisa diambil
+A task	Sebuah tugas
+A text file is there: it is replaced	Sudah ada file teks: akan diganti
+A tool couldn't run	Sebuah alat tidak bisa dijalankan
+ABOUT	TENTANG
+ABOUT ACHIEVEMENTS	TENTANG PENCAPAIAN
+ACHIEVEMENTS	PENCAPAIAN
+ANDROID	ANDROID
+ANDROID BUILD TOOLS (ONLY TO BUILD THE PHONE APP)	ALAT BUILD ANDROID (HANYA UNTUK MEMBANGUN APLIKASI PONSEL)
+APK (built here)	APK (dibuat di sini)
+APK (prebuilt)	APK (siap pakai)
+APPEARANCE	TAMPILAN
+AT START-UP	SAAT MULAI
+Accept USB debugging on the phone, then try again.	Setujui USB debugging di ponsel, lalu coba lagi.
+Accept and download ({0} MB)	Setuju dan unduh ({0} MB)
+Accept the question on the phone, then look again.	Setujui pertanyaan di ponsel, lalu cari lagi.
+Achievements	Pencapaian
+Achievements are off until you close the game.	Pencapaian nonaktif sampai kamu menutup game.
+Achievements: sign in again	Pencapaian: masuk lagi
+Achievements: signed in as {0}	Pencapaian: masuk sebagai {0}
+Active	Aktif
+Add "C++ Clang tools for Windows" in the Visual Studio Installer.	Tambahkan "C++ Clang tools for Windows" di Visual Studio Installer.
+Add NDK 28.2.13676358 and CMake 3.31.5 in Android Studio's SDK Manager.	Tambahkan NDK 28.2.13676358 dan CMake 3.31.5 di SDK Manager Android Studio.
+Add a language	Tambah bahasa
+Add a language: choose its .gxt text file	Tambah bahasa: pilih file teks .gxt-nya
+Add a language: choose the folder with its text file	Tambah bahasa: pilih folder berisi file teksnya
+Add one only if the problem is easier to see than describe.	Tambahkan hanya jika masalahnya lebih mudah dilihat daripada dijelaskan.
+Add the Clang tools	Tambahkan alat Clang
+Add the game pack first	Tambahkan paket game dulu
+Add the language	Tambahkan bahasa
+Add your Apple ID in Xcode > Settings > Accounts, then check again.	Tambahkan Apple ID-mu di Xcode > Settings > Accounts, lalu periksa lagi.
+Add your Apple ID in Xcode. With a free one, the app stops after 7 days.	Tambahkan Apple ID-mu di Xcode. Dengan yang gratis, aplikasi berhenti setelah 7 hari.
+Got San Andreas on PC? Look in its text folder for french.gxt, german.gxt, italian.gxt or spanish.gxt.	Punya San Andreas di PC? Cari french.gxt, german.gxt, italian.gxt, atau spanish.gxt di folder text.
+On Steam, right-click the game, then Manage > Browse local files.	Di Steam, klik kanan game-nya, lalu Manage > Browse local files.
+It has to be the old San Andreas. The Definitive Edition doesn't have these files.	Harus San Andreas yang lama. Definitive Edition tidak punya file ini.
+European PS2 discs have them too, in the TEXT folder.	Disc PS2 Eropa juga punya, di folder TEXT.
+Fan translations work as well. Pick the language that has the same accents as yours.	Terjemahan penggemar juga bisa. Pilih bahasa yang aksennya sama dengan bahasamu.
+This file is from the PC game. That's fine, you'll still see the right buttons.	File ini dari game PC. Tidak masalah, tombol yang muncul tetap benar.
+Address {0}, but no code. That works only if your friend plays without one.	Alamat {0}, tetapi tanpa kode. Itu hanya berhasil jika temanmu bermain tanpa kode.
+Adds a frame between two game frames. Needs macOS 26; best at 45 FPS or more.	Menambah satu frame di antara dua frame game. Perlu macOS 26; terbaik pada 45 FPS atau lebih.
+After the install	Setelah instalasi
+All	Semua
+All ({0})	Semua ({0})
+All files	Semua file
+All mods	Semua mod
+All {0}	Semua {0}
+Allow script access	Izinkan akses skrip
+Allowing script access for {0}	Mengizinkan akses skrip untuk {0}
+Already building there	Di sana sudah ada build berjalan
+Already installed: {0}. Switch this on to replace it.	Sudah terinstal: {0}. Nyalakan ini untuk menggantinya.
+Already installed: {0}. This replaces it.	Sudah terinstal: {0}. Ini menggantikannya.
+Also in the folder: {0}	Juga di folder: {0}
+Always dark.	Selalu gelap.
+Always light.	Selalu terang.
+An Android tool didn't install	Sebuah alat Android gagal diinstal
+An update was interrupted. The previous version is back.	Pembaruan terhenti. Versi sebelumnya dipulihkan.
+Android	Android
+Android NDK 28.2.13676358, CMake 3.31.5 and platform tools	Android NDK 28.2.13676358, CMake 3.31.5 dan platform tools
+Android app (*.apk)	Aplikasi Android (*.apk)
+Android command-line tools	Alat command-line Android
+Android needs the app and a game pack made from your disc on this computer.	Android membutuhkan aplikasi dan paket game yang dibuat dari discmu di komputer ini.
+Android phones and tablets	Ponsel dan tablet Android
+Android's time limit for background work was reached. Open the app and press Continue.	Batas waktu Android untuk kerja latar belakang tercapai. Buka aplikasi dan tekan Lanjutkan.
+Android's time limit for background work was reached. Open the app and press Continue: it goes on from where it was.	Batas waktu Android untuk kerja latar belakang tercapai. Buka aplikasi dan tekan Lanjutkan: proses berlanjut dari titik terakhir.
+Anims	Animasi
+Another pack	Paket lain
+Another pack format	Format paket lain
+Another update may be running. Try again later, or use "Install in a terminal".	Pembaruan lain mungkin sedang berjalan. Coba lagi nanti, atau pakai "Instal di terminal".
+Antivirus or cloud sync often causes this. Build again, or move the folder.	Penyebabnya sering antivirus atau sinkronisasi cloud. Build lagi, atau pindahkan folder.
+Anyone who wants to update while GitHub is blocked	Untuk yang ingin memperbarui saat GitHub diblokir
+Anything you want to remember about it	Apa pun yang ingin kamu ingat tentangnya
+App	Aplikasi
+Apple's Command Line Tools aren't installed	Command Line Tools Apple belum diinstal
+Applies at the next start	Berlaku saat mulai berikutnya
+Applies the next time the game starts.	Berlaku saat game dimulai berikutnya.
+Archives and folders put here are installed when the game starts, or press "{0}".	Arsip dan folder yang ditaruh di sini diinstal saat game dimulai, atau tekan "{0}".
+As a .psu file	Sebagai file .psu
+As a zip (the save folder)	Sebagai zip (folder simpanan)
+Audio	Audio
+Author unknown	Pembuat tak dikenal
+Automatic	Otomatis
+BACKUPS	CADANGAN
+BUG CAPTURE	TANGKAPAN BUG
+BUILD TOOLS	ALAT BUILD
+BUILD TOOLS FOR ANDROID	ALAT BUILD UNTUK ANDROID
+Back	Kembali
+Back to how it was before	Kembalikan seperti semula
+Back to the disc	Ke disc
+Back up now	Cadangkan
+Back up the key	Cadangkan kunci
+Back up the key to	Cadangkan kunci ke
+Back up this key and never share it. Without it you can't update your app, and users would lose their saves reinstalling.	Cadangkan kunci ini dan jangan pernah membagikannya. Tanpanya kamu tidak bisa memperbarui aplikasimu, dan pengguna akan kehilangan simpanan saat menginstal ulang.
+Back up your signing key now. Without it, your app can't be updated.	Cadangkan kunci penandatanganan sekarang. Tanpanya, aplikasimu tidak bisa diperbarui.
+Backing up your saves	Mencadangkan simpananmu
+Backing up your signing key	Mencadangkan kunci penandatanganan
+Because {0}.	Karena {0}.
+Best at 60 FPS or more. 3x and 4x need an RTX 50 card.	Terbaik pada 60 FPS atau lebih. 3x dan 4x butuh kartu RTX 50.
+Beta	Beta
+Beta: a new translation that may have mistakes. Found one? Open the issue page and name the text.	Beta: terjemahan baru yang mungkin ada kesalahan. Menemukan kesalahan? Buka halaman issue dan sebutkan teksnya.
+Boot log	Log boot
+Boot logs folder	Folder log boot
+Bring the game pack from your computer and choose it here.	Bawa paket game dari komputermu dan pilih di sini.
+Bug capture	Tangkapan bug
+Bug captures	Tangkapan bug
+Bug captures ({0})	Tangkapan bug ({0})
+Bugs {0}	Bug {0}
+Build again	Build lagi
+Build again so it matches this computer's processor.	Build lagi agar sesuai dengan prosesor komputer ini.
+Build again to check for DLSS.	Build lagi untuk memeriksa DLSS.
+Build anyway	Tetap build
+Build folder	Folder build
+Build folder changed: {0}	Folder build diganti: {0}
+Build for iPhone / iPad	Build untuk iPhone / iPad
+Build here	Build di sini
+Build here?	Build di sini?
+Build information	Informasi build
+Build log	Log build
+Build on this phone	Build di ponsel ini
+Build the app	Build aplikasi
+Build the app here, or use a ready-made APK.	Build aplikasi di sini, atau pakai APK siap pakai.
+Build the app or use a ready-made APK.	Build aplikasi atau pakai APK siap pakai.
+Build the game	Build game
+Build the game again to add DLSS.	Build game lagi untuk menambahkan DLSS.
+Build the game in Setup first, then come back.	Build game di Penyiapan dulu, lalu kembali.
+Build the release APK	Build APK rilis
+Build tools	Alat build
+Build with Vulkan	Build dengan Vulkan
+Building	Membangun
+Building for iPhone / iPad	Membangun untuk iPhone / iPad
+Building the Android app	Membangun aplikasi Android
+The pack for {0} is being built now. This one can start after it.	Paket untuk {0} sedang dibuat. Paket ini bisa dimulai setelahnya.
+Building the game pack	Membangun paket game
+Building the game piece by piece. This is the long part.	Membangun game bagian demi bagian. Ini bagian yang paling lama.
+Building the release APK	Membangun APK rilis
+Building...	Membangun...
+Builds much faster, but the game runs a bit slower.	Build jauh lebih cepat, tetapi game berjalan sedikit lebih lambat.
+Builds the Android app.	Membangun aplikasi Android.
+Builds the app from your disc and signs it with your Apple ID.	Membangun aplikasi dari discmu dan menandatanganinya dengan Apple ID-mu.
+Built from this version ({0}). Press Play.	Dibangun dari versi ini ({0}). Tekan Main.
+Built from your disc with Xcode. Don't share it.	Dibuat dari cakrammu dengan Xcode. Jangan dibagikan.
+Built from your own disc	Dibuat dari cakrammu sendiri
+Built here: {0}	Dibangun di sini: {0}
+Built just now	Baru saja dibangun
+Built yesterday	Dibangun kemarin
+Built {0} day ago	Dibangun {0} hari lalu
+Built {0} days ago	Dibangun {0} hari lalu
+Built {0} hour ago	Dibangun {0} jam lalu
+Built {0} hours ago	Dibangun {0} jam lalu
+Built {0} minute ago	Dibangun {0} menit lalu
+Built {0} minutes ago	Dibangun {0} menit lalu
+Built, up to date	Dibangun, terbaru
+Built. It contains your game code, so don't share it.	Selesai dibangun. Berisi kode gamemu, jadi jangan dibagikan.
+Bundled with this release	Termasuk dalam rilis ini
+CAPTURE	TANGKAPAN
+CHECKS	PEMERIKSAAN
+CHOSEN	DIPILIH
+CLEO scripts	Skrip CLEO
+CMake 4.4.5 (Linux ARM64)	CMake 4.4.5 (Linux ARM64)
+CMake 4.4.5 (Linux x86-64)	CMake 4.4.5 (Linux x86-64)
+CMake 4.4.5 (Windows)	CMake 4.4.5 (Windows)
+CMake 4.4.5 (macOS)	CMake 4.4.5 (macOS)
+CMake wasn't found and couldn't be downloaded	CMake tidak ditemukan dan tidak bisa diunduh
+CONNECT YOUR PHONE	SAMBUNGKAN PONSELMU
+CUT OFF	TERPOTONG
+Can't build there	Tidak bisa build di sana
+Can't copy: {0}	Tidak bisa menyalin: {0}
+Can't reach RetroAchievements. Check your connection.	RetroAchievements tidak bisa dihubungi. Periksa koneksimu.
+Cancel	Batal
+Cars	Mobil
+Cars, characters, weapons, menus, sounds and map fixes.	Mobil, karakter, senjata, menu, suara, dan perbaikan peta.
+Category	Kategori
+Change build folder	Ganti folder build
+Change folder	Ganti folder
+Changing the build folder	Mengganti folder build
+Changing the data folder	Mengganti folder data
+Check	Periksa
+Check again	Periksa lagi
+Check all	Periksa semua
+Check for updates	Periksa pembaruan
+Check now	Periksa sekarang
+Check the cable and choose File transfer on the phone.	Periksa kabelnya dan pilih File transfer di ponsel.
+Check the file	Periksa file
+Check the free space	Periksa ruang kosong
+Check your computer's clock and time zone, then build again.	Periksa jam dan zona waktu komputermu, lalu build lagi.
+Check your internet connection and try again.	Periksa koneksi internetmu dan coba lagi.
+Checked.	Diperiksa.
+Checking	Memeriksa
+Checking Xcode, signing and the device	Memeriksa Xcode, penandatanganan, dan perangkat
+Checking Xcode, signing and your device...	Memeriksa Xcode, penandatanganan, dan perangkatmu...
+Checking the Android tools and the phone...	Memeriksa alat Android dan ponsel...
+Checking the build tools	Memeriksa alat build
+Checking the download	Memeriksa unduhan
+Checking the folder	Memeriksa folder
+Checking this computer for Android	Memeriksa komputer ini untuk Android
+Checking this computer...	Memeriksa komputer ini...
+Checking this copy	Memeriksa salinan ini
+Checking this copy...	Memeriksa salinan ini...
+Checking your disc.	Memeriksa discmu.
+Checking your setup failed	Pemeriksaan penyiapanmu gagal
+Checking...	Memeriksa...
+Checks GitHub once a day. Nothing about you is sent.	Memeriksa GitHub sekali sehari. Tidak ada data tentangmu yang dikirim.
+Choose Build for iPhone / iPad first.	Pilih Build untuk iPhone / iPad dulu.
+Choose DLSS as the upscaler to use it.	Pilih DLSS sebagai upscaler untuk memakainya.
+Choose File transfer on the phone, then try again.	Pilih File transfer di ponsel, lalu coba lagi.
+Choose Lossless.dll...	Pilih Lossless.dll...
+Choose Vulkan as the renderer: DLSS runs on Vulkan only.	Pilih Vulkan sebagai renderer: DLSS hanya berjalan di Vulkan.
+Choose a connected iPhone or iPad instead.	Pilih iPhone atau iPad yang tersambung.
+Choose a disc image	Pilih image disc
+Choose a file...	Pilih file...
+Choose a folder...	Pilih folder...
+Choose a game pack	Pilih paket game
+Choose a real iPhone or iPad for the app.	Pilih iPhone atau iPad sungguhan untuk aplikasinya.
+Choose a save, a .psu file, a zip or a memory card image	Pilih simpanan, file .psu, zip, atau image kartu memori
+Choose a text file...	Pilih file teks...
+Choose another	Pilih yang lain
+Choose another Lossless.dll...	Pilih Lossless.dll lain...
+Choose another folder for the build.	Pilih folder lain untuk build.
+With 5 or more, host on a computer with a fast line: your game sends everything to everybody.	Dengan 5 orang atau lebih, jadilah host di komputer dengan koneksi cepat: game-mu mengirim semuanya ke semua orang.
+Choose one of the four slots.	Pilih salah satu dari empat slot.
+Choose the {0} file the launcher made on your computer.	Pilih file {0} yang dibuat launcher di komputermu.
+Choose the APK file	Pilih file APK
+Choose the Android app (APK)	Pilih aplikasi Android (APK)
+Choose the data folder	Pilih folder data
+Choose the downloaded .zip	Pilih file .zip yang diunduh
+Choose the file	Pilih file
+Choose the game pack	Pilih paket game
+Choose the game pack first.	Pilih paket game dulu.
+Choose the pack	Pilih paket
+Choose the phone to use below.	Pilih ponsel yang dipakai di bawah.
+Choose the save folder (or the memory card folder)	Pilih folder simpanan (atau folder kartu memori)
+Choose the unpacked pack's folder	Pilih folder paket yang sudah diekstrak
+Choose the whole disc image (.iso), not just {0}.	Pilih seluruh image disc (.iso), bukan hanya {0}.
+Choose where to build the game	Pilih tempat membangun game
+Choose where to send the report.	Pilih ke mana laporan dikirim.
+Choose your .iso	Pilih .iso-mu
+Choose your {0} disc (PS2, USA, {1})	Pilih disc {0}-mu (PS2, USA, {1})
+Choose your Lossless.dll	Pilih Lossless.dll-mu
+Choose your disc	Pilih discmu
+Choose your disc again on the Disc step.	Pilih discmu lagi di langkah Disc.
+Choose your disc first.	Pilih discmu dulu.
+Choose your disc image first	Pilih image discmu dulu
+Choose your disc, then build again.	Pilih discmu, lalu build lagi.
+Choose your own PS2 disc image of {0} (USA, {1}).	Pilih image disc PS2 {0} milikmu sendiri (USA, {1}).
+Choose your team in Xcode > Settings > Accounts, then check again.	Pilih timmu di Xcode > Settings > Accounts, lalu periksa lagi.
+Choosing Vulkan needs a new build (a few minutes).	Memilih Vulkan butuh build baru (beberapa menit).
+Chosen and checked	Dipilih dan diperiksa
+Cleaning up	Membersihkan
+Clear	Hapus
+Clear filters	Hapus filter
+Close	Tutup
+Close (Esc)	Tutup (Esc)
+Close a panel or dialog	Tutup panel atau dialog
+Close other programs and build again.	Tutup program lain dan build lagi.
+Close the game first.	Tutup game dulu.
+Close the launcher	Tutup launcher
+Close the launcher and run start.sh (start-windows.bat on Windows).	Tutup launcher dan jalankan start.sh (start-windows.bat di Windows).
+Collecting and scrubbing the files...	Mengumpulkan dan membersihkan file...
+Commit	Commit
+Compile	Kompilasi
+Compiler	Kompiler
+Computer	Komputer
+Computer model, system and graphics card. No serial numbers.	Model komputer, sistem, dan kartu grafis. Tanpa nomor seri.
+Computer ready	Komputer siap
+Configure log	Log konfigurasi
+Conflicts	Konflik
+Connect and choose your iPhone or iPad first.	Sambungkan dan pilih iPhone atau iPad-mu dulu.
+Connect and unlock it. On Android allow USB debugging; on iPhone tap Trust and turn on Developer Mode.	Sambungkan dan buka kuncinya. Di Android izinkan USB debugging; di iPhone ketuk Trust dan aktifkan Developer Mode.
+Connect and unlock the phone, then follow these steps.	Sambungkan dan buka kunci ponsel, lalu ikuti langkah berikut.
+Connect and unlock your iPhone or iPad, tap Trust and turn on Developer Mode.	Sambungkan dan buka kunci iPhone atau iPad-mu, ketuk Trust dan aktifkan Developer Mode.
+Connected and allowed: {0}, Android {1}	Tersambung dan diizinkan: {0}, Android {1}
+Contents	Isi
+Continue	Lanjutkan
+Continue setup	Lanjutkan penyiapan
+Convert this {0} image to .iso on a computer first (for example with AnyBurn or ImgBurn).	Ubah image {0} ini menjadi .iso di komputer dulu (misalnya dengan AnyBurn atau ImgBurn).
+Copied	Disalin
+Copied to {0}	Disalin ke {0}
+Copied to {0}.	Disalin ke {0}.
+Copied.	Disalin.
+Copied. Paste it into your bug report.	Disalin. Tempel ke laporan bug-mu.
+Copied: version, system, GPU and the last error. No names.	Disalin: versi, sistem, GPU, dan kesalahan terakhir. Tanpa nama.
+Copies the disc ({0}) into the data folder ({1} free). The original stays.	Menyalin disc ({0}) ke folder data ({1} kosong). Aslinya tetap ada.
+Copies your disc ({0}) to the device. It needs that much free space.	Menyalin discmu ({0}) ke perangkat. Butuh ruang kosong sebesar itu.
+Copies {0} of your data to {1} ({2} free). Nothing is deleted.	Menyalin {0} datamu ke {1} ({2} kosong). Tidak ada yang dihapus.
+Copy	Salin
+Copy a short summary	Salin ringkasan singkat
+Copy address	Salin alamat
+Copy disc to device	Salin disc ke perangkat
+Copy folder path	Salin path folder
+Copy from a DVD drive	Salin dari drive DVD
+Copy invite	Salin undangan
+Copy log	Salin log
+Copy now	Salin sekarang
+Copy path	Salin path
+Copy summary	Salin ringkasan
+Copy the APK to	Salin APK ke
+Copy the APK to a folder	Salin APK ke folder
+Copy the app and the pack to	Salin aplikasi dan paket ke
+Copy the disc	Salin disc
+Copy the disc now	Salin disc sekarang
+Copy the disc to the data folder	Salin disc ke folder data
+Copy the disc to the device over the cable (advanced)	Salin disc ke perangkat lewat kabel (lanjutan)
+Copy the name to search for	Salin nama untuk dicari
+Copy the path	Salin path
+Copy to .iso...	Salin ke .iso...
+Copy to a folder	Salin ke folder
+Copying the app and the pack	Menyalin aplikasi dan paket
+Copying the disc	Menyalin disc
+Copying the disc to the iPhone / iPad	Menyalin disc ke iPhone / iPad
+Copying your data	Menyalin datamu
+Couldn't check	Tidak bisa memeriksa
+Couldn't check Xcode.	Tidak bisa memeriksa Xcode.
+Couldn't check for updates	Tidak bisa memeriksa pembaruan
+Couldn't copy the game's source into {0}. Is the drive full?	Tidak bisa menyalin sumber game ke {0}. Apakah drive penuh?
+Couldn't copy: no clipboard.	Tidak bisa menyalin: tidak ada clipboard.
+Couldn't delete it: {0}	Tidak bisa menghapusnya: {0}
+Couldn't do that: {0}	Gagal: {0}
+Couldn't export: {0}	Tidak bisa mengekspor: {0}
+Couldn't go back: {0}	Tidak bisa kembali: {0}
+Couldn't make the report.	Tidak bisa membuat laporan.
+Couldn't make the report. See the task log.	Tidak bisa membuat laporan. Lihat log tugas.
+Couldn't make the report: {0}	Tidak bisa membuat laporan: {0}
+Couldn't open the share menu. Copy the invite instead.	Menu berbagi tidak bisa dibuka. Salin undangannya saja.
+Couldn't open the share sheet. The report is still in its folder.	Tidak bisa membuka lembar berbagi. Laporan masih ada di foldernya.
+Couldn't reach the clipboard.	Tidak bisa mengakses clipboard.
+Couldn't read the pack	Tidak bisa membaca paket
+Couldn't save the choice. Is {0} read-only?	Tidak bisa menyimpan pilihan. Apakah {0} hanya-baca?
+Couldn't start the report.	Tidak bisa memulai laporan.
+Couldn't store the pack	Tidak bisa menyimpan paket
+Couldn't write the file to the languages folder.	Tidak bisa menulis file ke folder bahasa.
+Couldn't write {0}. Is the folder read-only?	Tidak bisa menulis {0}. Apakah folder hanya-baca?
+Crash or freeze report	Laporan crash atau hang
+Crash reports	Laporan crash
+Create my signing key	Buat kunci penandatanganan
+Create the key	Buat kunci
+Create the key first.	Buat kunci dulu.
+Create the provisioning profile on the Mobile page first.	Buat provisioning profile di halaman Seluler dulu.
+Create the provisioning profile...	Buat provisioning profile...
+Create your signing key first.	Buat kunci penandatanganan dulu.
+Creating the app's provisioning profile	Membuat provisioning profile aplikasi
+Creating your signing key	Membuat kunci penandatanganan
+DEBUG	DEBUG
+DEFAULT	BAWAAN
+DEVELOPER MODE	DEVELOPER MODE
+DEVICE	PERANGKAT
+DIDN'T WORK	GAGAL
+DLSS	DLSS
+DLSS files downloaded: the build adds DLSS	File DLSS sudah diunduh: build menambahkan DLSS
+DLSS files missing	File DLSS tidak ada
+DONE	SELESAI
+DOWNLOADS	UNDUHAN
+DOWNLOADS BLOCKED	UNDUHAN DIBLOKIR
+Dark	Gelap
+Data	Data
+Data folder	Folder data
+Debug overlay	Overlay debug
+Decompress this {0} file to .iso on a computer first with maxcso: maxcso --decompress game{0} -o game.iso	Dekompres file {0} ini menjadi .iso di komputer dulu dengan maxcso: maxcso --decompress game{0} -o game.iso
+Delete	Hapus
+Delete the old copy	Hapus salinan lama
+Delete the profile {0}? The mods are not changed.	Hapus profil {0}? Mod tidak berubah.
+Delete the selected profile	Hapus profil yang dipilih
+Delete this capture and everything in its folder? This can't be undone.	Hapus tangkapan ini dan semua isi foldernya? Ini tidak bisa dibatalkan.
+Delete this file	Hapus file ini
+Delete this file, then copy the whole disc image again.	Hapus file ini, lalu salin seluruh image disc lagi.
+Delete this photo? This can't be undone.	Hapus foto ini? Ini tidak bisa dibatalkan.
+Delete this screenshot? This can't be undone.	Hapus tangkapan layar ini? Ini tidak bisa dibatalkan.
+Delete this video? This can't be undone.	Hapus video ini? Ini tidak bisa dibatalkan.
+Deleted {0}	{0} dihapus
+Deleted.	Dihapus.
+Describe the problem and drag the zip into the issue. You need a GitHub account.	Jelaskan masalahnya dan seret zip ke issue. Kamu butuh akun GitHub.
+Details	Detail
+Developer Mode is off on the device	Developer Mode mati di perangkat
+Device	Perangkat
+Device and system	Perangkat dan sistem
+Device check	Pemeriksaan perangkat
+Direct3D 11 (recommended)	Direct3D 11 (disarankan)
+Direct3D 11: works on every PC.	Direct3D 11: jalan di semua PC.
+Disable all	Nonaktifkan semua
+Disc	Disc
+Disc image (*.iso)	Image disc (*.iso)
+Disc verified: {0}	Disc terverifikasi: {0}
+Dismiss	Tutup
+Display name	Nama tampilan
+Do it by hand	Lakukan sendiri
+Does not work	Tidak berfungsi
+Doesn't match	Tidak cocok
+Done	Selesai
+Done here. Continue on the phone.	Selesai di sini. Lanjutkan di ponsel.
+Done in {0}.	Selesai dalam {0}.
+Done in {0}. The game is ready.	Selesai dalam {0}. Game siap.
+Done. It applies at the next start.	Selesai. Berlaku saat mulai berikutnya.
+Download and build	Unduh dan build
+Download it	Unduh
+Download the newest APK to update the app.	Unduh APK terbaru untuk memperbarui aplikasi.
+Download the newest release and install it as you did before. Your saves, mods and settings stay.	Unduh rilis terbaru dan instal seperti sebelumnya. Simpanan, mod, dan pengaturanmu tetap ada.
+Download: {0}	Unduhan: {0}
+Downloading the new source	Mengunduh sumber baru
+Downloading the programs that build the game.	Mengunduh program untuk membangun game.
+Downloads	Unduhan
+Downloads NVIDIA Streamline {0} ({1} MB) from {2} and copies its DLLs next to the game.	Mengunduh NVIDIA Streamline {0} ({1} MB) dari {2} dan menyalin DLL-nya ke samping game.
+Downloads blocked? Install manually	Unduhan diblokir? Instal manual
+Downloads blocked? Save these files in a browser and put them in the folders shown.	Unduhan diblokir? Simpan file ini lewat browser dan taruh di folder yang ditunjukkan.
+Downloads the missing Android build tools into this app's folder. You accept Google's licence first.	Mengunduh alat build Android yang kurang ke folder aplikasi ini. Kamu harus menyetujui lisensi Google dulu.
+Drop .zip, .7z, .rar files, folders or mod files here	Taruh file .zip, .7z, .rar, folder, atau file mod di sini
+Drop to install	Lepas untuk menginstal
+Drop to use it	Lepas untuk memakainya
+ELF ONLY	HANYA ELF
+Each press shows the next page: performance, target, info, boxes	Tiap tekan menampilkan halaman berikutnya: performa, target, info, kotak
+Each setting is in the game: F2 > Graphics.	Semua pengaturannya ada di dalam game: F2 > Graphics.
+Edit name, category and note	Ubah nama, kategori, dan catatan
+Edit {0}	Ubah {0}
+Empty: the mod's own name	Kosong: nama mod itu sendiri
+Enable all	Aktifkan semua
+Everything else	Selebihnya
+Everything is ready	Semua sudah siap
+Experimental. PC plugins (.asi, .dll) don't run.	Eksperimental. Plugin PC (.asi, .dll) tidak bisa dijalankan.
+Export	Ekspor
+Export / share	Ekspor / bagikan
+Export as a memory card image (.ps2)	Ekspor sebagai image kartu memori (.ps2)
+Export as one file	Ekspor sebagai satu file
+Export mod names and profiles	Ekspor nama mod dan profil
+Export my saves (zip)	Ekspor simpananku (zip)
+Export the boot log	Ekspor log boot
+Export the report to	Ekspor laporan ke
+Export the save to	Ekspor simpanan ke
+Export the saves to	Ekspor simpanan ke
+Export to Desktop	Ekspor ke Desktop
+Export to...	Ekspor ke...
+Export...	Ekspor...
+Exported to {0}	Diekspor ke {0}
+Exported to {0} (names and profiles, no mod files)	Diekspor ke {0} (nama dan profil, tanpa file mod)
+Exported {0}	{0} diekspor
+Exporting a save	Mengekspor simpanan
+Exporting your saves	Mengekspor simpananmu
+Exporting your saves as a memory card image	Mengekspor simpananmu sebagai image kartu memori
+Extract the .iso from this archive first (7-Zip on Windows, the Archive Utility on a Mac, unzip or 7z on Linux).	Ekstrak .iso dari arsip ini dulu (7-Zip di Windows, Archive Utility di Mac, unzip atau 7z di Linux).
+FFmpeg 7.1 (prebuilt, Windows)	FFmpeg 7.1 (siap pakai, Windows)
+FFmpeg 7.1.2 (source, macOS)	FFmpeg 7.1.2 (sumber, macOS)
+FRAME GENERATION (LOSSLESS SCALING)	PEMBUATAN FRAME (LOSSLESS SCALING)
+Fastest	Tercepat
+File found, not checked yet	File ditemukan, belum diperiksa
+File not found	File tidak ditemukan
+File not found: {0}	File tidak ditemukan: {0}
+File: {0}	File: {0}
+Files	File
+Files are missing from {0} ({1}). Update the folder or build the launcher again.	File di {0} ada yang hilang ({1}). Perbarui folder atau build launcher lagi.
+Filters	Filter
+Fingerprint {0}	Sidik jari {0}
+Finish	Selesaikan
+Finish the setup first	Selesaikan penyiapan dulu
+First it downloads the build tools: about {0} MB from {1} (Termux, a free software project). Mobile data may cost money.	Pertama, alat build diunduh: sekitar {0} MB dari {1} (Termux, proyek perangkat lunak bebas). Data seluler mungkin berbayar.
+Folder	Folder
+Folder above	Folder di atasnya
+Folder: {0}. Only the name shown here changes.	Folder: {0}. Hanya nama yang ditampilkan di sini yang berubah.
+Follows your system (now dark).	Mengikuti sistemmu (sekarang gelap).
+Follows your system (now light).	Mengikuti sistemmu (sekarang terang).
+For testers: the newest code, which may be unfinished.	Untuk penguji: kode terbaru, mungkin belum selesai.
+Frame generation	Pembuatan frame
+Free	Kosong
+Free some space (a build needs about 3 GB), then build again.	Kosongkan ruang (build butuh sekitar 3 GB), lalu build lagi.
+Free some space and try again.	Kosongkan ruang dan coba lagi.
+Free some space on the computer or phone, then try again.	Kosongkan ruang di komputer atau ponsel, lalu coba lagi.
+Free space	Ruang kosong
+Free tools that build the game from your disc.	Alat gratis yang membuat game dari cakrammu.
+From your languages folder	Dari folder bahasamu
+GPU driver	Driver GPU
+GPU not checked	GPU belum diperiksa
+GRAPHICS	GRAFIS
+{0}: problem report	{0}: laporan masalah
+{0}: your saves	{0}: simpananmu
+Gallery	Galeri
+Game	Game
+Game keys	Tombol game
+Game language	Bahasa game
+Game language saved.	Bahasa game disimpan.
+Game logs	Log game
+Game pack	Paket game
+Game pack (*{0})	Paket game (*{0})
+Game pack build stopped	Build paket berhenti
+Game pack built. Open the app.	Paket game jadi. Buka aplikasinya.
+Game pack imported	Paket game diimpor
+Game status and a problem report	Status game dan laporan masalah
+Get DLSS files...	Dapatkan file DLSS...
+Get the newest release by hand if GitHub is blocked.	Ambil rilis terbaru secara manual jika GitHub diblokir.
+Get the update	Dapatkan pembaruan
+Getting the DLSS files	Mengambil file DLSS
+Getting the DLSS files...	Mengambil file DLSS...
+Getting the compiler ready.	Menyiapkan kompiler.
+Go back to the previous version	Kembali ke versi sebelumnya
+Google's installer for the Android SDK, version 21.0: newer ones no longer accept the licences. On a Mac or Linux, put mac or linux in place of win in the address.	Penginstal Google untuk Android SDK, versi 21.0: yang lebih baru tidak lagi menerima lisensi. Di Mac atau Linux, ganti win dengan mac atau linux di alamatnya.
+Google's licences	Lisensi Google
+Google's licences aren't accepted yet	Lisensi Google belum disetujui
+Google's licences to accept: {0}. They cover the Android SDK and NDK.	Lisensi Google yang perlu disetujui: {0}. Lisensi ini mencakup Android SDK dan NDK.
+Got it	Mengerti
+Gradle 8.14.3	Gradle 8.14.3
+Gradle and the Android tools run on Java 17.	Gradle dan alat Android berjalan di Java 17.
+Graphics, sound and controls are in the game's pause menu.	Grafis, suara, dan kontrol ada di menu jeda game.
+Graphics, sound and controls are in the game: press {0}.	Grafis, suara, dan kontrol ada di dalam game: tekan {0}.
+HD textures for the whole map.	Tekstur HD untuk seluruh peta.
+Have the file? Install manually	Sudah punya filenya? Instal manual
+Heads up	Perhatian
+Help	Bantuan
+Hide	Sembunyikan
+Hide details	Sembunyikan detail
+Hide the readme	Sembunyikan readme
+Home folder	Folder pribadi
+How a smaller picture is scaled up.	Cara gambar yang lebih kecil diperbesar.
+How a smaller picture is scaled up. MetalFX temporal is sharpest.	Cara gambar yang lebih kecil diperbesar. MetalFX temporal paling tajam.
+How it works	Cara kerjanya
+I accept: install	Saya setuju: instal
+IMPORT AND EXPORT	IMPOR DAN EKSPOR
+IN PROGRESS	BERJALAN
+INTERFACE SIZE	UKURAN ANTARMUKA
+IPHONE AND IPAD	IPHONE DAN IPAD
+If downloads are blocked, you can save the files by hand.	Jika unduhan diblokir, kamu bisa menyimpan file secara manual.
+If frame rate drops, set Render resolution to 67 % in the game (F2 > Display).	Jika frame rate turun, atur Render resolution ke 67 % di game (F2 > Display).
+If something fails, make a report from the Logs page.	Jika ada yang gagal, buat laporan dari halaman Log.
+If you stop halfway, the game can't read the disc until you copy it again.	Jika berhenti di tengah, game tidak bisa membaca cakram sampai kamu menyalinnya lagi.
+Import a PS2 or PC save	Impor simpanan PS2 atau PC
+Import a save folder	Impor folder simpanan
+Import from the imports folder	Impor dari folder impor
+Import mod names and profiles	Impor nama mod dan profil
+Import...	Impor...
+Imported {0}	{0} diimpor
+Imported: {0} mods, {1} new and {2} replaced profiles	Diimpor: {0} mod, {1} profil baru dan {2} profil diganti
+Importing a save	Mengimpor simpanan
+In Android Studio's SDK Manager, install NDK 28.2.13676358, CMake 3.31.5, Platform-Tools, Platform 35 and Build-Tools 36.0.0. Then set ANDROID_HOME to the SDK folder.	Di SDK Manager Android Studio, instal NDK 28.2.13676358, CMake 3.31.5, Platform-Tools, Platform 35, dan Build-Tools 36.0.0. Lalu atur ANDROID_HOME ke folder SDK.
+In it:	Isinya:
+In the Visual Studio Installer, add "Desktop development with C++" and "C++ Clang tools for Windows".	Di Visual Studio Installer, tambahkan "Desktop development with C++" dan "C++ Clang tools for Windows".
+In the game: bug capture	Di dalam game: tangkapan bug
+In the game: performance overlay	Di dalam game: overlay performa
+In the game: record video	Di dalam game: rekam video
+In the game: report page	Di dalam game: halaman laporan
+In the game: screenshot	Di dalam game: tangkapan layar
+In the game: settings	Di dalam game: pengaturan
+In the game: trainer	Di dalam game: trainer
+Inbox	Inbox
+Inbox folder	Folder inbox
+Include my saves	Sertakan simpananku
+Include pre-releases	Sertakan pra-rilis
+Include {0}	Sertakan {0}
+Insert the disc. It's copied to a 4.5 GB .iso.	Masukkan disc. Disc disalin menjadi .iso 4,5 GB.
+Install	Instal
+Install Apple's Command Line Tools or Xcode, then check again.	Instal Command Line Tools Apple atau Xcode, lalu periksa lagi.
+Install CMake (brew install cmake ninja), then build again.	Instal CMake (brew install cmake ninja), lalu build lagi.
+Install CMake and Ninja: brew install cmake ninja	Instal CMake dan Ninja: brew install cmake ninja
+Install Visual Studio with the C++ and Clang tools, then check again.	Instal Visual Studio dengan alat C++ dan Clang, lalu periksa lagi.
+Install Xcode and its command line tools on this Mac.	Instal Xcode dan command line tools-nya di Mac ini.
+Install Xcode from the App Store and open it once.	Instal Xcode dari App Store dan buka sekali.
+Install a folder...	Instal folder...
+Install a mod: choose a .zip or a mod file	Instal mod: pilih .zip atau file mod
+Install a mod: choose its folder	Instal mod: pilih foldernya
+Install again	Instal lagi
+Install all	Instal semua
+Install and open	Instal dan buka
+Install build tools	Instal alat build
+Install files...	Instal file...
+Install glslang (brew install glslang, or your Linux package), then try again.	Instal glslang (brew install glslang, atau paket Linux-mu), lalu coba lagi.
+Install iOS in Xcode > Settings > Components.	Instal iOS di Xcode > Settings > Components.
+Install in a terminal	Instal di terminal
+Install manually	Instal manual
+Install on phone	Instal di ponsel
+Install on the phone	Instal di ponsel
+Install on {0}	Instal di {0}
+Install packages	Instal paket
+Install the Android tools on the Mobile page.	Instal alat Android di halaman Seluler.
+Install the Command Line Tools	Instal Command Line Tools
+Install the app and pack on {0}? Your saves stay.	Instal aplikasi dan paket di {0}? Simpananmu tetap ada.
+Install the app first and open it once, then copy the pack.	Instal aplikasi dulu dan buka sekali, lalu salin paketnya.
+Install without a checksum	Instal tanpa checksum
+Installed	Terinstal
+Installed on the device	Terinstal di perangkat
+Installed on the phone. Open the app there.	Terinstal di ponsel. Buka aplikasinya di sana.
+Installed, switched off	Terinstal, dimatikan
+Installed, {0} of {1} on	Terinstal, {0} dari {1} menyala
+Installed. Do these once on the device.	Terinstal. Lakukan ini sekali di perangkat.
+Installed. Open the app on your phone.	Terinstal. Buka aplikasinya di ponselmu.
+Installed. Opening it on the device...	Terinstal. Membukanya di perangkat...
+Installing	Menginstal
+Installing Apple's Command Line Tools	Menginstal Command Line Tools Apple
+Installing on the iPhone / iPad	Menginstal di iPhone / iPad
+Installing on the phone	Menginstal di ponsel
+Installing the Android build tools	Menginstal alat build Android
+Installing the inbox	Menginstal inbox
+Installing the packages the build needs	Menginstal paket yang dibutuhkan build
+Installing {0}	Menginstal {0}
+Installing {0} mods	Menginstal {0} mod
+Installs the app and copies the game pack. Saves on the phone stay.	Menginstal aplikasi dan menyalin paket game. Simpanan di ponsel tetap ada.
+Interface	Antarmuka
+Invite copied. Send it to your friends.	Undangan disalin. Kirim ke temanmu.
+It can't be read. Download it again, or choose the unpacked folder.	Tidak bisa dibaca. Unduh lagi, atau pilih folder hasil ekstraknya.
+It didn't end the usual way.	Tidak berakhir seperti biasa.
+It does not look like this pack. It will be installed like any other mod.	Ini tidak terlihat seperti paket ini. Akan diinstal seperti mod lain.
+It has logs and settings, no game files or saves. You send it yourself.	Isinya log dan pengaturan, tanpa file game atau simpanan. Kamu sendiri yang mengirimnya.
+It is bigger than one install may be.	Ukurannya melebihi batas satu kali instalasi.
+It needs a 64-bit phone with Android 10 and Vulkan 1.3.	Butuh ponsel 64-bit dengan Android 10 dan Vulkan 1.3.
+It returns when the game ends	Kembali saat game berakhir
+It runs	Bisa jalan
+It was moved or deleted. Back up again.	Dipindahkan atau dihapus. Cadangkan lagi.
+It was not installed.	Tidak terinstal.
+It will be about {0}.	Ukurannya sekitar {0}.
+Its mods move to the mods-removed folder. Delete that folder to free the space.	Mod-modnya pindah ke folder mods-removed. Hapus folder itu untuk mengosongkan ruang.
+Its name, e.g. Português (empty: the slot's name)	Namanya, mis. Português (kosong: nama slot)
+Java 17 (Eclipse Temurin JDK)	Java 17 (Eclipse Temurin JDK)
+Java, the Android SDK and NDK are installed	Java, Android SDK, dan NDK sudah terinstal
+Joining the pieces into your game pack.	Menggabungkan bagian-bagian menjadi paket gamemu.
+KEYS	TOMBOL
+Keep	Pertahankan
+Keep a backup of your key on another drive.	Simpan cadangan kuncimu di drive lain.
+Keep going	Lanjutkan
+Keep it running	Biarkan tetap berjalan
+Keep the device unlocked and plugged in.	Biarkan perangkat tidak terkunci dan tercolok.
+Keep the launcher open	Biarkan launcher tetap terbuka
+LIBRARIES THE BUILD COMPILES	PUSTAKA YANG DIKOMPILASI BUILD
+LOGS	LOG
+LOOK	TAMPILAN
+Language	Bahasa
+Language added. Choose it above.	Bahasa ditambahkan. Pilih di atas.
+Languages folder (you can also copy FRENCH.GXT, GERMAN.GXT and so on here):	Folder bahasa (kamu juga bisa menyalin FRENCH.GXT, GERMAN.GXT, dan seterusnya ke sini):
+Last check	Pemeriksaan terakhir
+Last problem	Masalah terakhir
+Last report	Laporan terakhir
+Last updated {0}.	Terakhir diperbarui {0}.
+Latest main	Main terbaru
+Latest main needs the main branch checked out.	Main terbaru butuh branch main yang di-checkout.
+Less input delay on an NVIDIA RTX card. Frame generation turns it on by itself.	Jeda input lebih kecil di kartu NVIDIA RTX. Frame generation menyalakannya sendiri.
+Libraries	Pustaka
+Light	Terang
+Listing backups	Memuat daftar cadangan
+Loaded {0}. Your old settings are backed up.	{0} dimuat. Pengaturan lamamu sudah dicadangkan.
+Loading...	Memuat...
+Location	Lokasi
+Locked	Terkunci
+Log copied, without your name or device ids.	Log disalin, tanpa namamu atau ID perangkat.
+Logs	Log
+Logs, screenshots and notes in one zip	Log, tangkapan layar, dan catatan dalam satu zip
+Look again	Cari lagi
+Look for the phone	Cari ponsel
+Look in Downloads	Cari di Unduhan
+Looking for discs	Mencari disc
+Looking for iPhones and iPads	Mencari iPhone dan iPad
+Looking for the phone	Mencari ponsel
+Looking for your signing key	Mencari kunci penandatanganan
+Looking up the phone you chose	Mencari ponsel yang kamu pilih
+Loses to {0}	Kalah dari {0}
+Loses to {0} mods	Kalah dari {0} mod
+Lossless.dll	Lossless.dll
+Lossless.dll chosen. Turn frame generation on below.	Lossless.dll dipilih. Nyalakan pembuatan frame di bawah.
+Lossless.dll removed. Your original file is untouched.	Lossless.dll dihapus. File aslimu tidak disentuh.
+Lossless.dll: {0}, {1}, SHA-1 {2}{3}	Lossless.dll: {0}, {1}, SHA-1 {2}{3}
+MEMORY CARD	KARTU MEMORI
+MENUS	MENU
+Made	Dibuat
+Made for another version	Dibuat untuk versi lain
+Made for another version of the app. Prepare it again.	Dibuat untuk versi aplikasi yang lain. Siapkan lagi.
+Made for newer phones	Untuk ponsel lebih baru
+Made from another disc	Dibuat dari disc lain
+Made from your own disc. Nothing is uploaded.	Dibuat dari discmu sendiri. Tidak ada yang diunggah.
+Made once from your disc. It takes a while. Never share it.	Dibuat sekali dari discmu. Butuh waktu. Jangan pernah dibagikan.
+Make a report	Buat laporan
+Make it again	Buat lagi
+Make it the default	Jadikan bawaan
+Make the app and the game pack first, using the main button.	Buat aplikasi dan paket game dulu, dengan tombol utama.
+Make the pack	Buat paket
+Make the pack on a computer (Mobile > Prepare game pack), copy the {0} file here and choose it.	Buat paket di komputer (Seluler > Siapkan paket game), salin file {0} ke sini dan pilih.
+Make the report	Buat laporan
+Making a report	Membuat laporan
+Making a report zip	Membuat zip laporan
+Making the report...	Membuat laporan...
+Manual setup	Penyiapan manual
+Manual setup...	Penyiapan manual...
+Maps	Peta
+Maps / World	Peta / Dunia
+Measuring...	Mengukur...
+Media	Media
+Memory	Memori
+MetalFX temporal	MetalFX temporal
+Minimize the launcher	Kecilkan launcher
+Misc	Lainnya
+Missing	Hilang
+Missing tools? Run xcode-select --install.	Alat kurang? Jalankan xcode-select --install.
+Missing: {0}	Hilang: {0}
+Mobile	Seluler
+Mod names and profiles (*.json)	Nama mod dan profil (*.json)
+Mod pack (*.zip, *.7z, *.rar)	Paket mod (*.zip, *.7z, *.rar)
+Mod storage	Penyimpanan mod
+Mod {0} of {1}	Mod {0} dari {1}
+Models	Model
+Mods	Mod
+Mods (*.zip, *.7z, *.rar, *.dff, *.txd, *.ide, *.dat, *.cfg, *.ifp, *.col, *.lua)	Mod (*.zip, *.7z, *.rar, *.dff, *.txd, *.ide, *.dat, *.cfg, *.ifp, *.col, *.lua)
+Mods folder	Folder mod
+Mods guide	Panduan mod
+Mods list	Daftar mod
+Mods stay on your computer and are not sent. Looks are fine. For scripts, maps and cars everybody should have the same ones.	Mod tetap di komputermu dan tidak dikirim. Mod tampilan tidak masalah. Untuk skrip, peta, dan mobil, semua orang sebaiknya punya yang sama.
+More than one .gxt file in that folder: choose the file itself.	Ada lebih dari satu file .gxt di folder itu: pilih filenya langsung.
+More than one device is connected	Lebih dari satu perangkat tersambung
+Motion blur, heat haze, glow and rain grain, as on the PS2.	Blur gerakan, efek udara panas, pendar, dan bintik hujan, seperti di PS2.
+Move my data to the data folder	Pindahkan dataku ke folder data
+Move the folder to a short path like C:\\Games\\SA.	Pindahkan folder ke path pendek seperti C:\\Games\\SA.
+Moves the mod to mods-removed. Nothing is deleted.	Memindahkan mod ke mods-removed. Tidak ada yang dihapus.
+Moving {0}	Memindahkan {0}
+Multiplayer	Multipemain
+My own	Buatanku
+My saves (memory card)	Simpananku (kartu memori)
+NEEDS AN UPDATE	BUTUH PEMBARUAN
+SCRIPT ACCESS OFF	AKSES SKRIP MATI
+NEW	BARU
+NOT BUILT YET	BELUM DIBANGUN
+NOT FOUND	TIDAK DITEMUKAN
+NOT SUPPORTED	TIDAK DIDUKUNG
+NOT USABLE	TAK BISA DIPAKAI
+NVIDIA DLSS (OPTIONAL, RTX GPUS)	NVIDIA DLSS (OPSIONAL, GPU RTX)
+NVIDIA RTX found	NVIDIA RTX ditemukan
+NVIDIA Reflex	NVIDIA Reflex
+NVIDIA Streamline SDK 2.14.16 (DLSS, optional, Windows)	NVIDIA Streamline SDK 2.14.16 (DLSS, opsional, Windows)
+Needed on Linux	Dibutuhkan di Linux
+Needed on Windows	Dibutuhkan di Windows
+Needed on macOS	Dibutuhkan di macOS
+Needed to build the game	Dibutuhkan untuk membangun game
+Needs Lossless.dll from your own copy of Lossless Scaling.	Butuh Lossless.dll dari salinan Lossless Scaling milikmu sendiri.
+Needs a new build (a few minutes)	Butuh build baru (beberapa menit)
+Needs about 1 to 3 GB.	Butuh sekitar 1 sampai 3 GB.
+Needs an NVIDIA RTX GPU	Butuh GPU NVIDIA RTX
+Needs an update	Butuh pembaruan
+Needs installing	Perlu diinstal
+Needs the Vulkan renderer	Butuh renderer Vulkan
+Needs {0} of memory.	Butuh memori {0}.
+New code	Kode baru
+New in {0}	Baru di {0}
+New profile	Profil baru
+Newest first. Everything stays on this computer.	Terbaru dulu. Semuanya tetap di komputer ini.
+Next	Berikutnya
+Ninja 1.13.2 (Linux ARM64)	Ninja 1.13.2 (Linux ARM64)
+Ninja 1.13.2 (Linux x86-64)	Ninja 1.13.2 (Linux x86-64)
+Ninja 1.13.2 (Windows)	Ninja 1.13.2 (Windows)
+Ninja 1.13.2 (macOS)	Ninja 1.13.2 (macOS)
+No .gxt text file in that folder.	Tidak ada file teks .gxt di folder itu.
+No .json files in {0}	Tidak ada file .json di {0}
+No DVD drive found on this computer.	Drive DVD tidak ditemukan di komputer ini.
+No Lossless.dll chosen yet.	Belum ada Lossless.dll yang dipilih.
+No Bully .iso found yet.	Belum ada .iso Bully yang ditemukan.
+No San Andreas .iso found yet.	Belum ada .iso San Andreas yang ditemukan.
+No USB? Copy both files to the phone and import the pack in the app.	Tanpa USB? Salin kedua file ke ponsel dan impor paketnya di aplikasi.
+No Vulkan driver was found on this PC. The game starts with Direct3D 11.	Driver Vulkan tidak ditemukan di PC ini. Game dimulai dengan Direct3D 11.
+No account?	Belum punya akun?
+No achievements to show.	Tidak ada pencapaian untuk ditampilkan.
+No address yet. It looks like 192.168.1.20, with the code after it.	Belum ada alamat. Bentuknya seperti 192.168.1.20, diikuti kodenya.
+No backups yet	Belum ada cadangan
+No blur, haze, glow or grain. Sharper textures and a longer view.	Tanpa blur, efek panas, pendar, atau bintik. Tekstur lebih tajam dan jarak pandang lebih jauh.
+No boot logs yet. Each game start writes one.	Belum ada log boot. Setiap game dimulai menulis satu.
+No conflicts. None of your mods replace the same file.	Tidak ada konflik. Tidak ada modmu yang mengganti file yang sama.
+No crash, freeze or bug capture is saved.	Tidak ada crash, hang, atau tangkapan bug yang tersimpan.
+No default profile	Tidak ada profil bawaan
+No disc image yet	Belum ada image disc
+No end recorded	Akhir tidak tercatat
+No file with its name in Downloads.	Tidak ada file dengan namanya di Unduhan.
+No folders in here.	Tidak ada folder di sini.
+No game pack yet	Belum ada paket game
+No game run is saved on this device yet.	Belum ada log permainan yang tersimpan di perangkat ini.
+No graphics card was found.	Kartu grafis tidak ditemukan.
+No internet. Check it, then press Continue: what arrived is kept.	Tidak ada internet. Periksa, lalu tekan Lanjutkan: yang sudah terunduh disimpan.
+No memory card yet	Belum ada kartu memori
+No mod matches your search.	Tidak ada mod yang cocok.
+No network found. Connect to one and the invite appears here.	Tidak ada jaringan. Sambungkan dulu, lalu undangan muncul di sini.
+No password prompt could be shown	Permintaan kata sandi tidak bisa ditampilkan
+No phone found. Connect it by USB with USB debugging on.	Ponsel tidak ditemukan. Sambungkan lewat USB dengan USB debugging aktif.
+No phone found. Connect it with a cable.	Ponsel tidak ditemukan. Sambungkan dengan kabel.
+No phone is connected yet.	Belum ada ponsel yang tersambung.
+No phone or tablet found	Ponsel atau tablet tidak ditemukan
+No pictures yet	Belum ada gambar
+No profile yet.	Belum ada profil.
+No provisioning profile for this app	Tidak ada provisioning profile untuk aplikasi ini
+No recording	Tidak ada rekaman
+No recordings yet. In the game, {0} records the screen and the sound.	Belum ada rekaman. Di dalam game, {0} merekam layar dan suara.
+No release has been published yet	Belum ada rilis yang dipublikasikan
+No screenshots yet. In the game, {0} takes one.	Belum ada tangkapan layar. Di dalam game, {0} mengambilnya.
+No script mods.	Tidak ada mod skrip.
+No signing key yet	Belum ada kunci penandatanganan
+No text file yet: add one below	Belum ada file teks: tambahkan di bawah
+None chosen.	Belum dipilih.
+None found. Connect it with a cable.	Tidak ditemukan. Sambungkan dengan kabel.
+None yet	Belum ada
+None yet.	Belum ada.
+None yet: save the mods that are on now as a profile.	Belum ada: simpan mod yang aktif sekarang sebagai profil.
+Not a game pack	Bukan paket game
+Not available in this mode.	Tidak tersedia di mode ini.
+Not built yet	Belum dibuat
+Not checked yet	Belum diperiksa
+Not checked yet.	Belum diperiksa.
+Not chosen yet	Belum dipilih
+Not chosen yet.	Belum dipilih.
+Not enough free space	Ruang kosong tidak cukup
+Not enough space: free {0} GB, then press Continue.	Ruang tidak cukup: kosongkan {0} GB, lalu tekan Lanjutkan.
+Not in it:	Tidak termasuk:
+Not installed from here yet	Belum diinstal dari sini
+Not installed: {0}	Tidak terinstal: {0}
+Not known yet	Belum diketahui
+Not made yet.	Belum dibuat.
+Not made yet. This takes a while, once.	Belum dibuat. Ini butuh waktu, cukup sekali.
+Not now	Bukan sekarang
+Not signed in.	Belum masuk.
+Not the right disc	Disc yang salah
+Not tried on this kind of computer yet.	Belum dicoba di jenis komputer ini.
+Not tried yet	Belum dicoba
+Not written yet: {0}	Belum ditulis: {0}
+Not yet, see above	Belum, lihat di atas
+Note	Catatan
+Nothing has run in the launcher yet.	Belum ada yang dijalankan di launcher.
+Nothing has run yet.	Belum ada yang dijalankan.
+Nothing here is required on this system	Tidak ada yang diperlukan di sistem ini
+Nothing in it is a mod this game can use.	Tidak ada mod di dalamnya yang bisa dipakai game ini.
+Nothing leaves this device unless you send it	Tidak ada yang keluar dari perangkat ini kecuali kamu mengirimnya
+Nothing locked: everything is unlocked.	Tidak ada yang terkunci: semuanya sudah terbuka.
+Nothing of this kind yet.	Belum ada yang semacam ini.
+Nothing the game loads	Tidak ada yang dimuat game
+Nothing to build	Tidak ada yang dibangun
+Nothing to choose in this folder.	Tidak ada yang bisa dipilih di folder ini.
+Nothing to open yet: install the app first.	Belum ada yang bisa dibuka: instal aplikasinya dulu.
+Nothing to share: the file is gone.	Tidak ada yang dibagikan: filenya sudah hilang.
+Nothing unlocked yet.	Belum ada yang terbuka.
+Nothing was changed. If it keeps happening, tell us on GitHub.	Tidak ada yang diubah. Jika terus terjadi, beri tahu kami di GitHub.
+Nothing was changed. The log says why.	Tidak ada yang diubah. Log menjelaskan alasannya.
+Nothing yet. In the game, {0} takes a screenshot and {1} records a video.	Belum ada. Di dalam game, {0} mengambil tangkapan layar dan {1} merekam video.
+Nothing yet. Save in the game and it shows up here.	Belum ada. Simpan di dalam game dan akan muncul di sini.
+Nothing yet: {0}	Belum ada: {0}
+Now on version {0}. Use "Update the build" on Home.	Sekarang di versi {0}. Pakai "Perbarui build" di Beranda.
+OFF	MATI
+OK	OK
+OLD PACK	PAKET LAMA
+ON THE CARD	DI KARTU
+Off	Mati
+Off: nothing is sent.	Mati: tidak ada yang dikirim.
+Offline. Showing the list from {0}.	Offline. Menampilkan daftar dari {0}.
+Offline. The list is not on this device yet.	Offline. Daftarnya belum ada di perangkat ini.
+On	Aktif
+On + Boost	Aktif + Boost
+On a computer it takes minutes: make the pack there and choose the file.	Di komputer hanya beberapa menit: buat paketnya di sana, lalu pilih filenya.
+On the device, trust your Apple ID in Settings > General > VPN & Device Management.	Di perangkat, percayai Apple ID-mu di Settings > General > VPN & Device Management.
+On the disk: {0}	Di disk: {0}
+On the phone, tap Allow for USB debugging, then try again.	Di ponsel, ketuk Allow untuk USB debugging, lalu coba lagi.
+One low-end phone ran it at about 5 frames per second. You can still go on.	Satu ponsel kelas bawah menjalankannya sekitar 5 frame per detik. Kamu tetap bisa melanjutkan.
+One zip with logs, settings and any crash report. No disc or mod files, no user name. You send it yourself.	Satu zip berisi log, pengaturan, dan laporan crash jika ada. Tanpa file disc atau mod, tanpa nama pengguna. Kamu yang mengirimnya sendiri.
+Only {0} PS2 USA {1} works.	Hanya {0} PS2 USA {1} yang bisa.
+Only for DLSS in the Windows game. NVIDIA's licences are inside the download.	Hanya untuk DLSS di game Windows. Lisensi NVIDIA ada di dalam unduhan.
+Only for DLSS on Windows	Hanya untuk DLSS di Windows
+Only for building the Android app	Hanya untuk membangun aplikasi Android
+Only for building the Android app (optional)	Hanya untuk membangun aplikasi Android (opsional)
+Only for save problems. It holds your progress.	Hanya untuk masalah simpanan. Berisi progresmu.
+Only for save problems: the card holds your progress.	Hanya untuk masalah simpanan: kartu berisi progresmu.
+Only for the Vulkan renderer on Windows	Hanya untuk renderer Vulkan di Windows
+Only for the iPhone / iPad app	Hanya untuk aplikasi iPhone / iPad
+Only if you choose Vulkan as the renderer (Settings > Graphics). Direct3D 11 does not need it.	Hanya jika kamu memilih Vulkan sebagai renderer (Pengaturan > Grafis). Direct3D 11 tidak membutuhkannya.
+Only needed if this computer doesn't have it.	Hanya perlu jika komputer ini belum punya.
+Only {0} GB is free here and the build needs about 2.5 GB, so it will probably stop. Free some space first.	Di sini hanya {0} GB yang kosong, sedangkan build butuh sekitar 2,5 GB, jadi mungkin akan berhenti. Kosongkan ruang dulu.
+Only {0} MB free: saving may fail.	Hanya {0} MB kosong: penyimpanan bisa gagal.
+Only {0} MB of memory is free, so the build will run one compile at a time and take much longer. Closing other apps helps.	Memori kosong hanya {0} MB, jadi build akan mengompilasi satu per satu dan jauh lebih lama. Menutup aplikasi lain akan membantu.
+Only {0} MB of memory is free. The biggest compile of the build needed 640 MB on a phone, so Android will probably stop it. Close other apps first.	Memori kosong hanya {0} MB. Kompilasi terbesar dalam build ini butuh 640 MB di ponsel, jadi Android mungkin akan menghentikannya. Tutup aplikasi lain dulu.
+Only {0} is free.	Hanya {0} yang kosong.
+Only {0} of {1} frame generation files are there. Download the DLSS files again.	Hanya {0} dari {1} file pembuatan frame yang ada. Unduh file DLSS lagi.
+Open	Buka
+Open Achievements	Buka Pencapaian
+Open NVIDIA's licence	Buka lisensi NVIDIA
+Open Setup	Buka Penyiapan
+Open Xcode and accept its licence, then try again.	Buka Xcode dan setujui lisensinya, lalu coba lagi.
+Open folder	Buka folder
+Open in Explorer	Buka di Explorer
+Open page	Buka halaman
+Open the Logs page	Buka halaman Log
+Open the Media page	Buka halaman Media
+Open the app on the device	Buka aplikasi di perangkat
+Open the app on the phone	Buka aplikasi di ponsel
+Open the author's page	Buka halaman pembuat
+Open the backups folder	Buka folder cadangan
+Open the folder	Buka folder
+Open the guide	Buka panduan
+Open the issue page	Buka halaman issue
+Open the log	Buka log
+Open the log to see what the phone said, then try again.	Buka log untuk melihat apa kata ponsel, lalu coba lagi.
+Open the log to see why, or make a report to get help.	Buka log untuk melihat alasannya, atau buat laporan untuk mendapat bantuan.
+Open the log to see why. Nothing was changed on an existing key.	Buka log untuk melihat alasannya. Kunci yang sudah ada tidak diubah.
+Open the mod's page	Buka halaman mod
+Open the page on the phone, install the newest .apk and choose Update. Your data stays.	Buka halaman di ponsel, instal .apk terbaru, dan pilih Update. Datamu tetap ada.
+Open the release page	Buka halaman rilis
+Open these logs	Buka log ini
+Opening the app on the phone	Membuka aplikasi di ponsel
+Opening the game on the device	Membuka game di perangkat
+Optimised (recommended)	Dioptimalkan (disarankan)
+Optional, for custom GPU drivers on Adreno phones.	Opsional, untuk driver GPU kustom di ponsel Adreno.
+Optional. Also in Settings > Graphics.	Opsional. Ada juga di Pengaturan > Grafis.
+Optional: get the DLSS files before the build	Opsional: ambil file DLSS sebelum build
+Or a new category	Atau kategori baru
+Or click to choose it, or copy it from a DVD.	Atau klik untuk memilihnya, atau salin dari DVD.
+Or click to choose it.	Atau klik untuk memilihnya.
+Or drop it on this window.	Atau jatuhkan ke jendela ini.
+Other	Lainnya
+Over the internet: the same VPN for all, such as Tailscale.	Lewat internet: VPN yang sama untuk semua, seperti Tailscale.
+Overview	Ringkasan
+PC memory	Memori PC
+PC plug-ins (.asi)	Plug-in PC (.asi)
+PC programs cannot run here	program PC tidak bisa jalan di sini
+PC-like	Mirip PC
+PHOTO	FOTO
+PROFILES	PROFIL
+Pack	Paket
+Pack for another game	Paket untuk game lain
+Pack has no description	Paket tidak punya deskripsi
+Packages the build needs are missing	Paket yang dibutuhkan build tidak ada
+Parts that are off	Bagian yang mati
+Parts to look at	Bagian yang perlu dilihat
+Password	Kata sandi
+Path copied	Path disalin
+Paused: the phone is hot. It goes on by itself once it cools.	Dijeda: ponsel panas. Akan lanjut sendiri setelah dingin.
+Peds / Skins	Ped / Skin
+Peds / skins	Ped / skin
+Phone	Ponsel
+Phone (can't run the game)	Ponsel (tidak bisa menjalankan game)
+Phone (not allowed)	Ponsel (tidak diizinkan)
+Phone log	Log ponsel
+Photos (camera)	Foto (kamera)
+Photos ({0})	Foto ({0})
+Photos {0}	Foto {0}
+Pick another drive if space is tight.	Pilih drive lain jika ruangnya sempit.
+Picture shape, resolution and frame rate stay the same.	Bentuk gambar, resolusi, dan frame rate tetap sama.
+Play	Main
+Play with up to seven friends	Main bersama hingga tujuh teman
+Player, vehicles, teleport, mods and more (also Insert; can be turned off in F2)	Pemain, kendaraan, teleport, mod, dan lainnya (juga Insert; bisa dimatikan di F2)
+Playing  ·  {0}	Bermain  ·  {0}
+Plays the game's movies and radio.	Memutar film dan radio game.
+Prepare game pack	Siapkan paket game
+Prepare the game pack	Siapkan paket game
+Prepare the game pack again	Siapkan paket game lagi
+Prepare the game pack on the Mobile page.	Siapkan paket game di halaman Seluler.
+Prepare the pack again, or use the app from the same release.	Siapkan paket lagi, atau pakai aplikasi dari rilis yang sama.
+Prepare the pack again: versions differ.	Siapkan paket lagi: versinya berbeda.
+Prepared with {0}	Disiapkan dengan {0}
+Preparing the Android pack	Menyiapkan paket Android
+Preparing the Android pack failed	Menyiapkan paket Android gagal
+Preparing the game and the phone pack	Menyiapkan game dan paket ponsel
+Preparing the pack...	Menyiapkan paket...
+Press again to stop	Tekan lagi untuk berhenti
+Press again: go back (the launcher restarts)	Tekan lagi: kembali (launcher dimulai ulang)
+Privacy	Privasi
+Processor	Prosesor
+Processor too old	Prosesor terlalu tua
+Profile	Profil
+Profile switched ({0} change).	Beralih profil ({0} perubahan).
+Profile switched ({0} changes).	Beralih profil ({0} perubahan).
+Profile {0} deleted	Profil {0} dihapus
+Profile {0} saved	Profil {0} disimpan
+Profile {0} saved: the mods that are on now	Profil {0} disimpan: mod yang aktif sekarang
+Put it in the report	Masukkan ke laporan
+Put it in: {0}	Taruh di: {0}
+Put the file here without unpacking it, run python tools/deps.py streamline, then build with DLSS (docs/UPSCALING.md).	Taruh file di sini tanpa mengekstraknya, jalankan python tools/deps.py streamline, lalu build dengan DLSS (docs/UPSCALING.md).
+Put the file in this folder without unpacking it.	Taruh file di folder ini tanpa mengekstraknya.
+Put the mods in place	Tempatkan mod
+Put your .iso on the device (AirDrop, iCloud Drive or Files). The app asks for it.	Taruh .iso-mu di perangkat (AirDrop, iCloud Drive, atau Files). Aplikasi akan memintanya.
+Python 3 wasn't found. Install Apple's Command Line Tools (xcode-select --install).	Python 3 tidak ditemukan. Instal Command Line Tools Apple (xcode-select --install).
+Python is missing. Unpack the whole download again, or run start-windows.bat: it can install Python for you.	Python tidak ada. Ekstrak ulang seluruh unduhan, atau jalankan start-windows.bat: Python bisa dipasangkan untukmu.
+Python 3 wasn't found. Install your distribution's python3 package (Python 3.8 or newer).	Python 3 tidak ditemukan. Instal paket python3 dari distribusimu (Python 3.8 atau lebih baru).
+Python stopped with an error. Open the log.	Python berhenti karena kesalahan. Buka log.
+Quick	Cepat
+Quick build	Build cepat
+Quit the game first: it keeps the memory card open.	Keluar dari game dulu: game menjaga kartu memori tetap terbuka.
+Quit the game to change it.	Keluar dari game untuk mengubahnya.
+Quit the game to restore a backup.	Keluar dari game untuk memulihkan cadangan.
+RECORDINGS	REKAMAN
+RENDERER	RENDERER
+REPORT A PROBLEM	LAPORKAN MASALAH
+Read NVIDIA's DLSS licence	Baca lisensi DLSS NVIDIA
+Read Streamline's licence	Baca lisensi Streamline
+Read the licence	Baca lisensi
+Reading the mods	Membaca mod
+Reading the mods...	Membaca mod...
+Reading...	Membaca...
+Ready	Siap
+Ready ({0}, DLSS files present)	Siap ({0}, file DLSS ada)
+Ready to build	Siap di-build
+Ready-made APK: {0}	APK siap pakai: {0}
+Ready: {0}	Siap: {0}
+Ready: {0} MB	Siap: {0} MB
+Really delete it? This can't be undone.	Yakin hapus? Ini tidak bisa dibatalkan.
+Really remove it?	Yakin hapus?
+Recognised: {0}	Dikenali: {0}
+Recompiler log	Log recompiler
+Recompiling the game failed	Mengompilasi ulang game gagal
+Record video	Rekam video
+Recordings	Rekaman
+Reduce motion	Kurangi gerakan
+Refresh	Segarkan
+Release page	Halaman rilis
+Releases	Rilis
+Remembering the device	Mengingat perangkat
+Remembering the phone	Mengingat ponsel
+Remove	Hapus
+Remove the copy	Hapus salinan
+Remove the pack	Hapus paket
+Remove {0}	Hapus {0}
+Removing {0}	Menghapus {0}
+Rename	Ganti nama
+Renamed to {0}	Namanya jadi {0}
+Renderer	Renderer
+Replace this file with a complete copy, or choose another disc.	Ganti file ini dengan salinan lengkap, atau pilih disc lain.
+Replaced: {0} older parts, now in the mods-removed folder.	Diganti: {0} bagian lama, sekarang di folder mods-removed.
+Replacing the source (your data stays)	Mengganti sumber (datamu tetap ada)
+Report	Laporan
+Report a problem	Laporkan masalah
+Report a problem...	Laporkan masalah...
+Report made: {0}	Laporan dibuat: {0}
+Report page	Halaman laporan
+Report this problem	Laporkan masalah ini
+Report zip made: {0}	Zip laporan dibuat: {0}
+Reset	Reset
+Restart it normally, then try again.	Nyalakan ulang seperti biasa, lalu coba lagi.
+Restart the phone normally, then look again.	Nyalakan ulang ponsel seperti biasa, lalu cari lagi.
+Restarting to rebuild the launcher	Memulai ulang untuk membangun launcher
+Restore	Pulihkan
+Restore the latest settings backup	Pulihkan cadangan pengaturan terbaru
+Restore this backup?	Pulihkan cadangan ini?
+Restored {0}	{0} dipulihkan
+Restoring your saves	Memulihkan simpananmu
+RetroAchievements	RetroAchievements
+RetroAchievements did not accept this account.	RetroAchievements tidak menerima akun ini.
+RetroAchievements is having trouble right now. Try again later.	RetroAchievements sedang bermasalah. Coba lagi nanti.
+Revoke script access	Cabut akses skrip
+Revoking script access for {0}	Mencabut akses skrip untuk {0}
+Rewriting the game's PS2 code so this phone can build it.	Menulis ulang kode PS2 game agar ponsel ini bisa membangunnya.
+Run logs	Log permainan
+Run xcode-select --install to get Apple's Command Line Tools, then restart the launcher.	Jalankan xcode-select --install untuk mendapatkan Command Line Tools Apple, lalu mulai ulang launcher.
+SCREENSHOT	TANGKAPAN LAYAR
+SCREENSHOTS	TANGKAPAN LAYAR
+SDL release-3.4.18 (Android source)	SDL release-3.4.18 (sumber Android)
+SDL release-3.4.18 (iPhone / iPad build)	SDL release-3.4.18 (build iPhone / iPad)
+SDL source for the iPhone and iPad app.	Sumber SDL untuk aplikasi iPhone dan iPad.
+SDL3 release-3.4.18	SDL3 release-3.4.18
+SEND IT	KIRIM
+STEP BY STEP	LANGKAH DEMI LANGKAH
+STEP {0} OF {1}	LANGKAH {0} DARI {1}
+STOPPED	BERHENTI
+Same as the system	Sama dengan sistem
+Save	Simpan
+Save as: {0}  ({1})	Simpan sebagai: {0}  ({1})
+Save current settings as {0}	Simpan pengaturan saat ini sebagai {0}
+Save here	Simpan di sini
+Save profile	Simpan profil
+Save the disc image as	Simpan image disc sebagai
+Save the mods that are on	Simpan mod yang aktif
+Saved {0}	{0} disimpan
+Saved. It applies the next time the game starts.	Disimpan. Berlaku saat game dimulai berikutnya.
+Saves	Simpanan
+Saves and mods	Simpanan dan mod
+Saves backed up: {0}	Simpanan dicadangkan: {0}
+Saves restored. The card from before was backed up too.	Simpanan dipulihkan. Kartu sebelumnya juga dicadangkan.
+Saves restored. Your previous saves are in a backup too.	Simpanan dipulihkan. Simpanan sebelumnya juga ada di cadangan.
+Screenshot	Tangkapan layar
+Screenshots	Tangkapan layar
+Screenshots ({0})	Tangkapan layar ({0})
+Scripts	Skrip
+Scripts / CLEO	Skrip / CLEO
+Search again	Cari lagi
+Search mods	Cari mod
+See Settings > Device.	Lihat Pengaturan > Perangkat.
+Set up the Android tools	Siapkan alat Android
+Set up the Android tools (about {0} MB)	Siapkan alat Android (sekitar {0} MB)
+Set up the Android tools and accept the licences.	Siapkan alat Android dan setujui lisensinya.
+Set up the Android tools first.	Siapkan alat Android dulu.
+Set up the Android tools on the Mobile page.	Siapkan alat Android di halaman Seluler.
+Setting up the Android tools	Menyiapkan alat Android
+Setting up the build failed	Menyiapkan build gagal
+Settings	Pengaturan
+Setup	Penyiapan
+Several devices are connected. Choose one.	Beberapa perangkat tersambung. Pilih satu.
+Shader compiler	Kompiler shader
+Share	Bagikan
+Share it by itself, next to the report	Bagikan terpisah, di samping laporan
+Share your APK	Bagikan APK-mu
+Share...	Bagikan...
+Shots {0}	Tangkapan {0}
+Show	Tampilkan
+Show details	Tampilkan detail
+Show in Explorer	Tampilkan di Explorer
+Show in Finder	Tampilkan di Finder
+Show in folder	Tampilkan di folder
+Show in {0}	Tampilkan di {0}
+Show log	Tampilkan log
+Show the APK file	Tampilkan file APK
+Show the check	Tampilkan pemeriksaan
+Show the file	Tampilkan file
+Show the log file	Tampilkan file log
+Show the log files	Tampilkan file log
+Show the pack	Tampilkan paket
+Show the readme	Tampilkan readme
+Show the report	Tampilkan laporan
+Shows extra frames between game frames. Lower detail costs less GPU.	Menampilkan frame tambahan di antara frame game. Detail lebih rendah memakai lebih sedikit GPU.
+Sign in	Masuk
+Sign in with your RetroAchievements account.	Masuk dengan akun RetroAchievements-mu.
+Sign out	Keluar
+Signed in as {0}.	Masuk sebagai {0}.
+Signed in, but this device could not keep the sign-in safely. Nothing was saved.	Berhasil masuk, tetapi perangkat ini tidak bisa menyimpan sesinya dengan aman. Tidak ada yang disimpan.
+Signing	Tanda tangan
+Signing in...	Sedang masuk...
+Signing is set up	Penandatanganan sudah disiapkan
+Signing is set up (team {0})	Penandatanganan sudah disiapkan (tim {0})
+Signing isn't set up yet	Penandatanganan belum disiapkan
+Signing key	Kunci penandatanganan
+Size	Ukuran
+Skip the intro movies	Lewati film intro
+Slower to build, best for playing.	Build lebih lambat, terbaik untuk bermain.
+Some files are dated in the future	Beberapa file bertanggal di masa depan
+Some of the Android tools are missing	Beberapa alat Android tidak ada
+Something went wrong	Terjadi kesalahan
+Source folder	Folder sumber
+Source libraries	Pustaka sumber
+Standard	Standar
+Start again	Mulai lagi
+Start and host	Mulai sebagai host
+Start and join	Mulai dan gabung
+Start building	Mulai membangun
+Start the game	Mulai game
+Start without mods	Mulai tanpa mod
+Free roam	Jelajah bebas
+My story save	Save-ku
+You play in your own save. Missions wait until you leave the others.	Kamu bermain di save-mu sendiri. Misi menunggu sampai kamu meninggalkan yang lain.
+Straight into San Andreas with the whole map open. No save needed, no missions. It has its own saves.	Langsung ke San Andreas dengan seluruh peta terbuka. Tanpa save, tanpa misi. Punya save sendiri.
+Started. If it doesn't open, trust your Apple ID in Settings > General > VPN & Device Management.	Dimulai. Jika tidak terbuka, percayai Apple ID-mu di Settings > General > VPN & Device Management.
+Starting	Memulai
+Starting...	Memulai...
+Step by step	Langkah demi langkah
+Stop	Berhenti
+Stop and close	Hentikan dan tutup
+Stop and close?	Hentikan dan tutup?
+Stop game	Hentikan game
+Stop now?	Hentikan sekarang?
+Stopped by you. Continue picks up where it was.	Dihentikan olehmu. Lanjutkan akan meneruskan dari titik terakhir.
+Stopped. Nothing was installed.	Dihentikan. Tidak ada yang diinstal.
+Stopped. Start again to pick up where you left off.	Dihentikan. Mulai lagi untuk melanjutkan dari titik terakhir.
+Stopped. What was half installed is removed; your other mods are as they were.	Dihentikan. Yang baru setengah terinstal sudah dihapus; mod lainmu tetap seperti semula.
+Stopping...	Menghentikan...
+Story, no HD	Cerita, tanpa HD
+Summary copied: version, system, last run. No names.	Ringkasan disalin: versi, sistem, permainan terakhir. Tanpa nama.
+Switch the pack off	Matikan paket
+Switch the pack on	Nyalakan paket
+Switch to it	Beralih ke sana
+Switch to the profile? {0} mod changes.	Beralih ke profil ini? {0} mod berubah.
+Switch to the profile? {0} mods change.	Beralih ke profil ini? {0} mod berubah.
+Switch to {0}	Beralih ke {0}
+Switched off: {0}	Dimatikan: {0}
+Switched to {0}	Sudah beralih ke {0}
+System	Sistem
+TASK LOGS	LOG TUGAS
+THE APP	APLIKASI
+THE GAME PACK	PAKET GAME
+THE GAME'S SETTINGS	PENGATURAN GAME
+THE PHONE	PONSEL
+THE REPORT	LAPORAN
+Tags	Tag
+Tags (a comma between them)	Tag (pisahkan dengan koma)
+Taken care of	Sudah beres
+Takes {0} and {1} to spare. Only {2} is free.	Butuh {0} dan cadangan {1}. Hanya {2} yang kosong.
+Takes {0}. Free: {1}.	Memakai {0}. Kosong: {1}.
+Tap a mod to see what it changes.	Ketuk mod untuk melihat apa yang diubahnya.
+Tap the ones that show the problem.	Ketuk yang menunjukkan masalahnya.
+Task logs	Log tugas
+Text (*.log)	Teks (*.log)
+Text files (*.gxt)	File teks (*.gxt)
+Textures / HD	Tekstur / HD
+That backup is gone	Cadangan itu sudah hilang
+That did not work.	Itu tidak berhasil.
+That did not work: {0}	Itu tidak berhasil: {0}
+That file can't be read or is too big to be Lossless.dll.	File itu tidak bisa dibaca atau terlalu besar untuk jadi Lossless.dll.
+That isn't a .json export of mod names and profiles.	Itu bukan ekspor .json berisi nama mod dan profil.
+That isn't a GXT text file.	Itu bukan file teks GXT.
+That mod is no longer in the mods folder.	Mod itu sudah tidak ada di folder mod.
+That profile is gone. Press Refresh.	Profil itu sudah hilang. Tekan Segarkan.
+That's a simulator, not a device	Itu simulator, bukan perangkat
+The 4 NVIDIA DLLs are not next to the game.	Keempat DLL NVIDIA tidak ada di samping game.
+The APK couldn't be copied there.	APK tidak bisa disalin ke sana.
+The Android NDK or its CMake is missing	Android NDK atau CMake-nya tidak ada
+The Android SDK isn't installed	Android SDK belum diinstal
+The Android app (APK)	Aplikasi Android (APK)
+The Android app is built. It has no game code, so you can share it.	Aplikasi Android selesai dibangun. Tidak berisi kode game, jadi boleh dibagikan.
+The Android build tools are installed.	Alat build Android sudah terinstal.
+The Android compiler and build tools, about 800 MB.	Kompiler dan alat build Android, sekitar 800 MB.
+The Android tools are missing. Set them up first.	Alat Android tidak ada. Siapkan dulu.
+The C++ Clang tools are missing	Alat Clang C++ tidak ada
+The C++ compiler for the Windows game.	Kompiler C++ untuk game Windows.
+The Command Line Tools didn't install	Command Line Tools gagal diinstal
+The USA disc only has English. You can add another language below.	Disc USA cuma ada bahasa Inggris. Bahasa lain bisa kamu tambahkan di bawah.
+The address is copied.	Alamat disalin.
+The app	Aplikasi
+The app and the pack are from the same version.	Aplikasi dan paket berasal dari versi yang sama.
+The app and the pack are on the phone	Aplikasi dan paket ada di ponsel
+The app and the pack don't fit together	Aplikasi dan paket tidak cocok
+In the app, choose Disc > Import game library. The file is in the phone's Downloads.	Di aplikasi, pilih Disc > Import game library. Filenya ada di folder Downloads ponsel.
+The app asks for your disc, so put the .iso in the phone's Downloads first.	Aplikasi meminta discmu, jadi taruh .iso di folder Downloads ponsel dulu.
+The app has no folder on the phone yet	Aplikasi belum punya folder di ponsel
+The app is built	Aplikasi sudah dibangun
+The app is starting on the phone.	Aplikasi sedang dimulai di ponsel.
+The app isn't built yet	Aplikasi belum dibangun
+The build did not finish. Continue tries again from this step.	Build tidak selesai. Lanjutkan mencoba lagi dari langkah ini.
+The build failed	Build gagal
+The build folder already there will be reused.	Folder build yang sudah ada akan dipakai lagi.
+The build tools are installed.	Alat build sudah terinstal.
+The build tools did not arrive in one piece. Press Continue to try again.	Alat build tidak terunduh utuh. Tekan Lanjutkan untuk mencoba lagi.
+The built game, settings, saves, mods and logs.	Game yang sudah dibangun, pengaturan, simpanan, mod, dan log.
+The check didn't finish. Try again.	Pemeriksaan tidak selesai. Coba lagi.
+The checks gave no answer.	Pemeriksaan tidak memberi jawaban.
+The compiler is being updated on the server. Press Continue later.	Kompiler sedang diperbarui di server. Tekan Lanjutkan nanti.
+The computer ran out of memory	Komputer kehabisan memori
+The copy stopped. Check the cable and retry.	Penyalinan berhenti. Periksa kabel dan coba lagi.
+The current build stays in {0} until you delete it.	Build saat ini tetap di {0} sampai kamu menghapusnya.
+The data folder is {0}	Folder data adalah {0}
+The device doesn't trust your certificate yet	Perangkat belum memercayai sertifikatmu
+The device is locked	Perangkat terkunci
+The disc image can't be opened. Choose it again.	Image disc tidak bisa dibuka. Pilih lagi.
+The disc image is gone	Image disc sudah hilang
+The disc is copied to the data folder.	Disc disalin ke folder data.
+The disc is on the device.	Disc ada di perangkat.
+The download doesn't match its checksum	Unduhan tidak cocok dengan checksum-nya
+The download failed	Unduhan gagal
+The download is checked against the release's checksum.	Unduhan diperiksa terhadap checksum rilis.
+The download isn't safe to use. Nothing was changed.	Unduhan tidak aman dipakai. Tidak ada yang diubah.
+The download was refused	Unduhan ditolak
+The drive is full	Drive penuh
+The file holds a path that could write outside the mods folder, so nothing was installed. Get the file again from the author.	File ini berisi path yang bisa menulis di luar folder mod, jadi tidak ada yang diinstal. Ambil lagi filenya dari pembuatnya.
+The file is damaged or cut off (maybe the download did not finish). Download it again and choose it again.	Filenya rusak atau terpotong (mungkin unduhannya belum selesai). Unduh lagi, lalu pilih lagi.
+The file is gone.	File sudah hilang.
+The first build adds Vulkan: a few more downloads and a few more minutes.	Build pertama menambahkan Vulkan: beberapa unduhan dan beberapa menit lebih lama.
+The first build downloads some libraries. Check your connection and try again.	Build pertama mengunduh beberapa pustaka. Periksa koneksimu dan coba lagi.
+The first build takes longest. A stopped build resumes.	Build pertama paling lama. Build yang dihentikan akan dilanjutkan.
+The folder is open and the file's path is copied.	Folder terbuka dan path file disalin.
+The folder is open.	Folder terbuka.
+The folder's path is copied.	Path folder disalin.
+The frames around the press and the game's state	Frame di sekitar saat tombol ditekan dan keadaan game
+The game can become slow or close by itself.	Game bisa melambat atau menutup sendiri.
+The game can't run on this phone	Game tidak bisa berjalan di ponsel ini
+The game couldn't read the disc image. Was it moved, or is its drive gone?	Game tidak bisa membaca image disc. Apakah dipindahkan, atau drive-nya hilang?
+The game couldn't start graphics or sound.	Game tidak bisa memulai grafis atau suara.
+The game crashed (report {0})	Game crash (laporan {0})
+The game crashed ({0}). Make a report from the Logs page.	Game crash ({0}). Buat laporan dari halaman Log.
+The game didn't close normally. It may have hung or been killed.	Game tidak ditutup dengan normal. Mungkin hang atau dihentikan paksa.
+The game didn't start.	Game tidak bisa dimulai.
+The game found no disc image. Choose your disc again.	Game tidak menemukan image disc. Pilih discmu lagi.
+The game froze (report {0})	Game hang (laporan {0})
+The game hasn't saved anything yet. Play and save first.	Game belum menyimpan apa pun. Main dan simpan dulu.
+The game is built again there. Settings and disc come along.	Game dibangun lagi di sana. Pengaturan dan disc ikut dipindah.
+The game is running	Game sedang berjalan
+The game is running. Change these after you quit it.	Game sedang berjalan. Ubah ini setelah kamu keluar darinya.
+The game is running. Change this in the game: F2 > Graphics.	Game sedang berjalan. Ubah ini di dalam game: F2 > Graphics.
+The game is running. Changes apply the next time it starts.	Game sedang berjalan. Perubahan berlaku saat game dimulai berikutnya.
+The game may be very slow on this phone	Game mungkin sangat lambat di ponsel ini
+The game needs a newer processor (SSE4.2 or Apple Silicon).	Game butuh prosesor yang lebih baru (SSE4.2 atau Apple Silicon).
+The game pack	Paket game
+The game pack is ready. Press Play.	Paket game siap. Tekan Main.
+The game starts with DLSS.	Game dimulai dengan DLSS.
+The game stopped on an instruction this phone's processor doesn't have. Update the app and try again. If it stops the same way, make a report from the Logs page.	Game berhenti pada instruksi yang tidak dimiliki prosesor ponsel ini. Perbarui aplikasi dan coba lagi. Jika berhenti dengan cara yang sama, buat laporan dari halaman Log.
+The game stopped unexpectedly	Game berhenti tiba-tiba
+The game stopped with an error (code {0}). The log has the details.	Game berhenti karena kesalahan (kode {0}). Detailnya ada di log.
+The game was stopped from outside (signal {0}).	Game dihentikan dari luar (sinyal {0}).
+The game will be built in the new folder. You can then delete {0}	Game akan dibangun di folder baru. Setelah itu kamu bisa menghapus {0}
+The game's code is out of date	Kode game sudah usang
+The game's code isn't ready yet	Kode game belum siap
+The game's last run	Permainan terakhir
+The game's options: display, controls, sound	Opsi game: tampilan, kontrol, suara
+The highlighted button (Play, Build...)	Tombol yang disorot (Main, Build...)
+The iPhone / iPad app is built and signed with Xcode, on a Mac.	Aplikasi iPhone / iPad dibangun dan ditandatangani dengan Xcode, di Mac.
+The iPhone / iPad step failed	Langkah iPhone / iPad gagal
+The iPhone / iPad's log	Log iPhone / iPad
+The image is incomplete ({0} of {1}). Copy the whole file again.	Image tidak lengkap ({0} dari {1}). Salin seluruh file lagi.
+The inbox is empty.	Inbox kosong.
+The install stopped.	Instalasi berhenti.
+The key was copied. Keep that copy safe and private: {0}	Kunci disalin. Simpan salinan itu dengan aman dan rahasia: {0}
+The language of the game's text	Bahasa teks game
+The launcher and recompiled code. Move the whole folder to move it.	Launcher dan kode hasil rekompilasi. Pindahkan seluruh folder untuk memindahkannya.
+The launcher can't open that page.	Launcher tidak membuka halaman itu.
+The launcher couldn't restart itself	Launcher tidak bisa memulai ulang dirinya
+The licences couldn't be accepted	Lisensi tidak bisa disetujui
+The link is under DOWNLOAD, far down the page.	Tautannya ada di bagian DOWNLOAD, jauh di bawah halaman.
+Version 1.4, September 2026. The older version from MixMods installs too.	Versi 1.4, September 2026. Versi lama dari MixMods juga bisa dipasang.
+The list comes from RetroAchievements when you open this page.	Daftar ini diambil dari RetroAchievements saat kamu membuka halaman ini.
+The list of packs is missing.	Daftar paket tidak ada.
+The log of the running task	Log tugas yang sedang berjalan
+The macOS version of the game is for Apple Silicon Macs (M1 and newer).	Game versi macOS untuk Mac Apple Silicon (M1 dan yang lebih baru).
+The names of your mods only, never their files.	Hanya nama modmu, tidak pernah file-nya.
+The new name	Nama baru
+The new version didn't build, so the previous one is back.	Versi baru gagal dibangun, jadi versi sebelumnya dipulihkan.
+The newest 20 are kept.	20 yang terbaru disimpan.
+The newest commit has no checksum to check against.	Commit terbaru tidak punya checksum untuk diperiksa.
+The newest commit may be unfinished. It's meant for testers.	Commit terbaru mungkin belum selesai. Ini untuk penguji.
+The newest game run	Permainan terbaru
+The newest launcher task	Tugas launcher terbaru
+The newest task logs are on the Logs page.	Log tugas terbaru ada di halaman Log.
+The newest {0} are shown. Older ones are in the folders above.	{0} terbaru ditampilkan. Yang lebih lama ada di folder di atas.
+The newest {0} game runs	{0} permainan terbaru
+The newest {0} launcher tasks	{0} tugas launcher terbaru
+The newest: {0}	Terbaru: {0}
+The old version is still in place. Close anything using the folder and try again.	Versi lama masih di tempatnya. Tutup apa pun yang memakai folder itu dan coba lagi.
+The pack can't be used	Paket tidak bisa dipakai
+The pack didn't arrive whole	Paket tidak datang utuh
+The pack is damaged	Paket rusak
+The pack is damaged. Copy it here again.	Paket rusak. Salin lagi ke sini.
+The pack is made from your disc. Keep it to yourself.	Paket dibuat dari discmu. Simpan untuk dirimu sendiri.
+The pack is ready. Copy it to your phone and import it in the app. Don't share it.	Paket siap. Salin ke ponselmu dan impor di aplikasi. Jangan dibagikan.
+The package manager didn't finish	Package manager tidak selesai
+The password prompt was cancelled	Permintaan kata sandi dibatalkan
+The path is copied.	Path disalin.
+The phone closed the build. Continue picks up where it was.	Ponsel menutup build. Lanjutkan akan meneruskan dari titik terakhir.
+The phone didn't accept that	Ponsel tidak menerimanya
+The phone hasn't allowed this computer	Ponsel belum mengizinkan komputer ini
+The phone is still connecting	Ponsel masih menyambung
+The phone is waiting for you	Ponsel menunggumu
+The phone isn't answering	Ponsel tidak menjawab
+The phone isn't in normal mode	Ponsel tidak dalam mode normal
+The phone tool (adb) isn't installed	Alat ponsel (adb) belum diinstal
+The phone tool (adb) isn't installed.	Alat ponsel (adb) belum diinstal.
+The phone's log	Log ponsel
+The previous version ({0}) is kept beside this one.	Versi sebelumnya ({0}) disimpan di samping versi ini.
+The readme is long. Only the start is shown.	Readme-nya panjang. Hanya bagian awal yang ditampilkan.
+The recording is a separate file.	Rekaman adalah file terpisah.
+The report is gone. Make it again.	Laporan sudah hilang. Buat lagi.
+The report is ready.	Laporan siap.
+The signing key step failed	Langkah kunci penandatanganan gagal
+The source changed since the last build	Sumber berubah sejak build terakhir
+The source couldn't be replaced	Sumber tidak bisa diganti
+The task	Tugas
+The window as you see it, in Media	Jendela seperti yang kamu lihat, di Media
+There is already a profile with that name.	Sudah ada profil dengan nama itu.
+There is no game pack yet	Belum ada paket game
+There is no game pack yet.	Belum ada paket game.
+There is no invite in what you copied. Copy your friend's whole message and try again.	Tidak ada undangan di teks yang kamu salin. Salin seluruh pesan temanmu dan coba lagi.
+There is no release APK yet: build it first.	Belum ada APK rilis: build dulu.
+There is nothing to put here on this device.	Perangkat ini tidak perlu apa pun di sini.
+There's no Desktop folder.	Tidak ada folder Desktop.
+These are NVIDIA's files, under NVIDIA's licences. Download only if you accept them.	Ini file NVIDIA, di bawah lisensi NVIDIA. Unduh hanya jika kamu menyetujuinya.
+They only run in the PC game.	Hanya berjalan di game PC.
+They turn off for the session when you use cheats, the trainer, the tuning garage, a CLEO script, or a data or Lua mod that changes the game.	Pencapaian mati selama sesi itu jika kamu memakai cheat, trainer, garasi tuning, skrip CLEO, atau mod data atau Lua yang mengubah game.
+This Mac has an Intel processor	Mac ini memakai prosesor Intel
+This PC has: {0}. FSR 1 works on every card.	PC ini punya: {0}. FSR 1 jalan di semua kartu.
+This app includes its source. Install the new release instead.	Aplikasi ini sudah menyertakan sumbernya. Instal rilis baru saja.
+This build doesn't include DLSS	Build ini tidak menyertakan DLSS
+This computer can't build yet	Komputer ini belum bisa build
+This computer can't build yet: {0}	Komputer ini belum bisa build: {0}
+Can't open it: {0}	Tidak bisa dibuka: {0}
+This computer has {0}.	Komputer ini punya {0}.
+To install it, have about {0} free: the app copies the file first.	Untuk memasangnya, siapkan sekitar {0} ruang kosong: aplikasi menyalin filenya dulu.
+This device has {0}.	Perangkat ini punya {0}.
+This computer may not use the phone	Komputer ini mungkin tidak bisa memakai ponsel
+This copy came from a download: the first update installs the newest main.	Salinan ini berasal dari unduhan: pembaruan pertama menginstal main terbaru.
+This copy can't be updated from here	Salinan ini tidak bisa diperbarui dari sini
+This device can't start the game from here yet.	Perangkat ini belum bisa memulai game dari sini.
+This disc is {0} ({1}). You need the PS2 USA version, {2}.	Disc ini {0} ({1}). Kamu butuh versi PS2 USA, {2}.
+This file can't be deleted from here.	File ini tidak bisa dihapus dari sini.
+This file isn't in the app's folder, so delete it yourself.	File ini tidak ada di folder aplikasi, jadi hapus sendiri.
+This folder can't be opened.	Folder ini tidak bisa dibuka.
+This folder is read-only.	Folder ini hanya-baca.
+This git folder is updated with git.	Folder git ini diperbarui dengan git.
+This installs Google's Android tools into this app's folder. It means accepting Google's licences.	Ini menginstal alat Android Google ke folder aplikasi ini. Artinya menyetujui lisensi Google.
+This is a git checkout, but git isn't installed.	Ini checkout git, tetapi git belum diinstal.
+This is large ({0}). Share the recording on its own.	Ini besar ({0}). Bagikan rekaman secara terpisah.
+This is the default, next to the source.	Ini bawaannya, di samping sumber.
+This isn't a PS2 game disc (no SYSTEM.CNF).	Ini bukan disc game PS2 (tanpa SYSTEM.CNF).
+This isn't a disc image (.iso) or a PS2 executable.	Ini bukan image disc (.iso) atau executable PS2.
+This isn't the right disc	Ini bukan disc yang tepat
+This one is an emulator, not a real phone.	Ini emulator, bukan ponsel sungguhan.
+This pack is from another version. Prepare it again with a matching launcher.	Paket ini dari versi lain. Siapkan lagi dengan launcher yang cocok.
+This pack was made for phones with a newer processor than this one, and would crash it. Make it again with this version of the app, then choose it.	Paket ini dibuat untuk ponsel dengan prosesor lebih baru dari yang ini, dan akan membuatnya crash. Buat lagi dengan aplikasi versi ini, lalu pilih.
+This pack works with this version of the app: press Play. A newer pack has the latest changes to the game's recompiled code. Making it takes hours on a phone, so do it when it suits you; nothing asks again.	Paket ini cocok dengan versi aplikasi ini: tekan Main. Paket yang lebih baru berisi perubahan terakhir pada kode game hasil rekompilasi. Membuatnya di ponsel butuh berjam-jam, jadi lakukan saat kamu sempat; kamu tidak akan ditanya lagi.
+This phone can't run the game as it is	Ponsel ini tidak bisa menjalankan game apa adanya
+This phone can't run the game. See Settings > Device.	Ponsel ini tidak bisa menjalankan game. Lihat Pengaturan > Perangkat.
+This processor is too old for the game	Prosesor ini terlalu tua untuk game
+This release has no notes.	Rilis ini tidak punya catatan.
+This release lists no checksum	Rilis ini tidak mencantumkan checksum
+This release lists no checksum, so the download can't be checked.	Rilis ini tidak mencantumkan checksum, jadi unduhan tidak bisa diperiksa.
+This takes a while	Ini butuh waktu
+This version of the app needs a newer pack. Make it again with this version, then choose it.	Versi aplikasi ini butuh paket yang lebih baru. Buat lagi dengan versi ini, lalu pilih paketnya.
+This version of the game isn't supported by RetroAchievements.	Versi game ini tidak didukung RetroAchievements.
+This window comes back when the game ends.	Jendela ini kembali saat game berakhir.
+Played {0}	Dimainkan {0}
+Time played	Waktu bermain
+Back to the game	Kembali ke game
+This {0} file is a plain disc image. Rename it, or a copy, to end in .iso and choose that.	File {0} ini adalah image disc biasa. Ganti namanya, atau salinannya, agar berakhiran .iso dan pilih itu.
+This {0} file is not a plain disc image. Convert it to .iso on a computer (for example with bchunk, AnyBurn or ImgBurn), or make an .iso from your disc again.	File {0} ini bukan image disc biasa. Ubah menjadi .iso di komputer (misalnya dengan bchunk, AnyBurn, atau ImgBurn), atau buat .iso dari discmu lagi.
+This {0} image has raw 2352-byte sectors, so renaming it does not work. Convert it to .iso on a computer (for example with bchunk, AnyBurn or ImgBurn), or make an .iso from your disc again.	Image {0} ini punya sektor mentah 2352-byte, jadi mengganti nama tidak berhasil. Ubah menjadi .iso di komputer (misalnya dengan bchunk, AnyBurn, atau ImgBurn), atau buat .iso dari discmu lagi.
+Tick "Install without a checksum" to go on anyway.	Centang "Instal tanpa checksum" untuk tetap melanjutkan.
+Time so far: {0}	Waktu sejauh ini: {0}
+To install: {0}	Yang akan diinstal: {0}
+To share your build, sign it with your own key. Back the key up and never share it.	Untuk membagikan build-mu, tandatangani dengan kuncimu sendiri. Cadangkan kunci dan jangan pernah membagikannya.
+To update the app, open the address in the phone's browser.	Untuk memperbarui aplikasi, buka alamat itu di browser ponsel.
+Too many tries. Wait a few minutes and try again.	Terlalu banyak percobaan. Tunggu beberapa menit, lalu coba lagi.
+Trainer	Trainer
+Translate the game	Terjemahkan game
+Trophies	Trofi
+Try "Install packages" again and enter your password.	Coba "Instal paket" lagi dan masukkan kata sandimu.
+Try again	Coba lagi
+Try again. Check your internet connection and free space.	Coba lagi. Periksa koneksi internet dan ruang kosongmu.
+Turn on Developer Mode in Settings > Privacy & Security, then install again.	Aktifkan Developer Mode di Settings > Privacy & Security, lalu instal lagi.
+Turn on Developer Mode on the device later: Settings > Privacy & Security.	Aktifkan Developer Mode di perangkat nanti: Settings > Privacy & Security.
+Turning every mod off	Mematikan semua mod
+Turning every mod on	Mengaktifkan semua mod
+Turning off {0}	Mematikan {0}
+Turning on {0}	Mengaktifkan {0}
+Turns off animations.	Mematikan animasi.
+Type {0}	Ketik {0}
+UI / Textures	UI / Tekstur
+UP TO DATE	TERBARU
+UPDATES	PEMBARUAN
+USA {0}, verified	USA {0}, terverifikasi
+Undo: {0}	Urungkan: {0}
+Unlock achievements in the game and keep them on your RetroAchievements account.	Buka pencapaian di dalam game dan simpan di akun RetroAchievements-mu.
+Unlock it and keep it unlocked while installing, then try again.	Buka kuncinya dan biarkan terbuka selama instalasi, lalu coba lagi.
+Unlock it and tap Trust on its screen.	Buka kuncinya dan ketuk Trust di layarnya.
+Unlocked	Terbuka
+Unofficial, GPL-3.0. {0} belongs to Rockstar Games / Take-Two. No game code or data is included.	Tidak resmi, GPL-3.0. {0} milik Rockstar Games / Take-Two. Tidak menyertakan kode atau data game.
+Unpack and sort	Ekstrak dan urutkan
+Unpack it and move the contents of its inner folder here.	Ekstrak dan pindahkan isi folder dalamnya ke sini.
+Unpacking	Mengekstrak
+Unpacking those programs.	Mengekstrak program-program itu.
+Unplug the phone, plug it in again and retry.	Cabut ponsel, colokkan lagi, dan coba lagi.
+Unplug the phone, unlock it and plug it in again.	Cabut ponsel, buka kuncinya, dan colokkan lagi.
+Unzip it here and keep the folder it makes.	Ekstrak di sini dan simpan folder yang dihasilkan.
+Unzip it here. Then download https://github.com/bylaws/linkernsbypass/archive/aa3975893d83ef1bc84c321ec60c65fbf1287887.zip and put its contents in lib/linkernsbypass inside the new folder.	Ekstrak di sini. Lalu unduh https://github.com/bylaws/linkernsbypass/archive/aa3975893d83ef1bc84c321ec60c65fbf1287887.zip dan taruh isinya di lib/linkernsbypass di dalam folder baru.
+Update	Perbarui
+Update Visual Studio	Perbarui Visual Studio
+Update available: {0}	Pembaruan tersedia: {0}
+Update it (Visual Studio, or Xcode's Command Line Tools).	Perbarui (Visual Studio, atau Command Line Tools Xcode).
+Update it the same way you installed it. Nothing was changed.	Perbarui dengan cara yang sama seperti kamu menginstalnya. Tidak ada yang diubah.
+Update the app to the newest version and try again: older versions were built for newer phones only. If it stops the same way, make a report from the Logs page.	Perbarui aplikasi ke versi terbaru dan coba lagi: versi lama hanya dibuat untuk ponsel yang lebih baru. Jika berhenti dengan cara yang sama, buat laporan dari halaman Log.
+Update the build	Perbarui build
+Update the pack	Perbarui paket
+Update the selected profile with current settings	Perbarui profil yang dipilih dengan pengaturan saat ini
+Update this git folder yourself.	Perbarui folder git ini sendiri.
+Update...	Perbarui...
+Updated. The launcher restarts to rebuild itself.	Diperbarui. Launcher dimulai ulang untuk membangun dirinya.
+Updated. The launcher restarts, then rebuild the game from Home.	Diperbarui. Launcher dimulai ulang, lalu build ulang game dari Beranda.
+Updates from	Pembaruan dari
+Updating	Memperbarui
+Updating needs the build tools. Install them in Setup first.	Pembaruan butuh alat build. Instal dulu di Penyiapan.
+Updating takes a few minutes: only what changed is rebuilt.	Pembaruan butuh beberapa menit: hanya yang berubah yang dibangun ulang.
+Updating with git	Memperbarui dengan git
+Updating...	Memperbarui...
+Upscaler	Upscaler
+Use "Install packages" or "Install in a terminal" in Setup.	Pakai "Instal paket" atau "Instal di terminal" di Penyiapan.
+Use "Install the Command Line Tools" in Setup, then check again.	Pakai "Instal Command Line Tools" di Penyiapan, lalu periksa lagi.
+Use Vulkan	Pakai Vulkan
+Use a ready-made APK	Pakai APK siap pakai
+Use the default	Pakai bawaan
+Use the selected profile	Pakai profil yang dipilih
+Use this folder	Pakai folder ini
+Use {0}	Pakai {0}
+User name	Nama pengguna
+Using {0}	Memakai {0}
+V-sync is off while it runs: use a G-Sync or FreeSync display.	V-sync mati selama ini berjalan: pakai layar G-Sync atau FreeSync.
+VERIFIED	TERVERIFIKASI
+VIDEO	VIDEO
+Vehicles	Kendaraan
+Version	Versi
+Versions differ. Prepare the pack or rebuild the app.	Versinya berbeda. Siapkan paket atau build ulang aplikasi.
+Videos	Video
+Videos ({0})	Video ({0})
+Videos {0}	Video {0}
+View on GitHub	Lihat di GitHub
+Visual Studio has no C++ tools	Visual Studio tidak punya alat C++
+Visual Studio's C++ tools aren't installed	Alat C++ Visual Studio belum diinstal
+Vulkan: for DLSS and frame generation, or when Direct3D 11 gives you trouble.	Vulkan: untuk DLSS dan frame generation, atau saat Direct3D 11 bermasalah.
+VulkanHeaders vulkan-sdk-1.4.350.1	VulkanHeaders vulkan-sdk-1.4.350.1
+VulkanMemoryAllocator v3.3.0	VulkanMemoryAllocator v3.3.0
+WHAT HAPPENED?	APA YANG TERJADI?
+WHAT TO INCLUDE	YANG DISERTAKAN
+WHAT'S NEW	YANG BARU
+WHEN THE GAME STARTS	SAAT GAME DIMULAI
+WHICH PHONE?	PONSEL YANG MANA?
+Wait a moment and try again.	Tunggu sebentar dan coba lagi.
+Wait for "{0}" to finish, then drop the mods again.	Tunggu "{0}" selesai, lalu taruh modnya lagi.
+Weapons	Senjata
+What did you do, and what happened?	Apa yang kamu lakukan, dan apa yang terjadi?
+What is sent, and only to retroachievements.org: your user name and password once, to sign in; then a sign-in key (not your password), the game's version, and your unlocks. Nothing is sent while this is off.	Yang dikirim, dan hanya ke retroachievements.org: nama pengguna dan kata sandi satu kali untuk masuk; lalu kunci masuk (bukan kata sandi), versi game, dan pencapaian yang terbuka. Selama ini mati, tidak ada yang dikirim.
+THE GAME	GAME
+THE LAUNCHER	LAUNCHER
+Chat and find people to play with (opens your browser)	Ngobrol dan cari teman bermain (membuka browser kamu)
+What your save uses (Menu > Language)	Sesuai save kamu (Menu > Bahasa)
+Where the game goes	Tempat game disimpan
+Wins over {0}	Menang atas {0}
+Works	Berfungsi
+Works in part	Sebagian berfungsi
+Works; a newer pack is available	Berfungsi; ada paket yang lebih baru
+Worth fixing	Layak diperbaiki
+Written from what the mod changes	Ditulis dari apa yang diubah mod
+Wrong game version (sha1 {0}). Only an unmodified {1} works.	Versi game salah (sha1 {0}). Hanya {1} asli tanpa modifikasi yang bisa.
+Wrong program file (sha1 {0}). Only USA {1} works.	File program salah (sha1 {0}). Hanya USA {1} yang bisa.
+Wrong game version (sha1 {0}). Only an unmodified v1.03 works.	Versi game salah (sha1 {0}). Hanya v1.03 asli tanpa modifikasi yang bisa.
+Wrong program file (sha1 {0}). Only USA v1.03 works.	File program salah (sha1 {0}). Hanya USA v1.03 yang bisa.
+Wrong user name or password.	Nama pengguna atau kata sandi salah.
+Xcode	Xcode
+Xcode couldn't create the profile	Xcode tidak bisa membuat profil
+Xcode creates the permission to install the app on your device.	Xcode membuat izin untuk menginstal aplikasi di perangkatmu.
+Xcode has no iOS platform	Xcode tidak punya platform iOS
+Xcode is installed	Xcode sudah terinstal
+Xcode isn't installed	Xcode belum terinstal
+Xcode needs a look first.	Xcode perlu diperiksa dulu.
+Xcode still has to make the permission to install on your device.	Xcode masih harus membuat izin untuk menginstal di perangkatmu.
+YOUR DATA	DATAMU
+Yes (team {0})	Ya (tim {0})
+Yes, create the profile	Ya, buat profilnya
+Yes, install on {0}	Ya, instal di {0}
+You can change most of these in the game (F2 > Controls).	Sebagian besar bisa diubah di dalam game (F2 > Controls).
+You can go back to the previous version.	Kamu bisa kembali ke versi sebelumnya.
+You can't use that folder	Folder itu tidak bisa dipakai
+You choose it in the app, on the device	Kamu memilihnya di aplikasi, di perangkat
+You have changes in this git folder. Commit them or update with git yourself.	Ada perubahan di folder git ini. Commit atau perbarui sendiri dengan git.
+You have {0}. Updating rebuilds the launcher. Your disc, saves, mods and settings stay.	Kamu punya {0}. Pembaruan membangun ulang launcher. Disc, simpanan, mod, dan pengaturanmu tetap ada.
+You haven't accepted Xcode's licence yet	Kamu belum menyetujui lisensi Xcode
+You may need to trust your certificate on the device. The last step shows how.	Kamu mungkin perlu memercayai sertifikatmu di perangkat. Langkah terakhir menunjukkan caranya.
+You need a Mac with Xcode to build for iOS	Kamu butuh Mac dengan Xcode untuk build iOS
+You need the .iso	Kamu butuh .iso
+You're up to date	Kamu sudah memakai yang terbaru
+Your Apple ID	Apple ID-mu
+Your Mac	Macmu
+Your category	Kategorimu
+Your compiler is too old	Kompilermu terlalu tua
+Your computer	Komputermu
+Your data is copied. The old folders are untouched.	Datamu disalin. Folder lama tidak disentuh.
+Your data was copied to {0}. Nothing was deleted.	Datamu disalin ke {0}. Tidak ada yang dihapus.
+Your default profile was applied to this install.	Profil bawaanmu diterapkan ke instalasi ini.
+Your disc	Discmu
+Your disc has it: never replaced	Discmu sudah punya: tidak pernah diganti
+Your disc has this language itself: it is never replaced.	Discmu sudah punya bahasa ini: tidak pernah diganti.
+Your disc stays on the phone. About 15 minutes on the fastest phones, an hour or more on older ones: keep the charger in.	Disk tetap di ponsel. Sekitar 15 menit di ponsel tercepat, satu jam atau lebih di ponsel lama: biarkan tetap diisi daya.
+Your disc's code is compiled into {0}.	Kode discmu dikompilasi ke dalam {0}.
+Your friend has version {0}, you have {1}. You both need the same one.	Temanmu punya versi {0}, kamu {1}. Kalian perlu versi yang sama.
+Your game and settings are inside the source folder. Copy them to the data folder? Nothing is deleted.	Game dan pengaturanmu ada di dalam folder sumber. Salin ke folder data? Tidak ada yang dihapus.
+Your game code is out of date. Prepare the game pack again.	Kode gamemu sudah usang. Siapkan paket game lagi.
+Your game pack has to be made again after this update. That takes hours.	Paket gamemu harus dibuat ulang setelah pembaruan ini. Itu butuh berjam-jam.
+Your game pack still works with this update.	Paket gamemu masih cocok dengan pembaruan ini.
+Your iPhone / iPad	iPhone / iPad-mu
+Your name, folders and device ids are removed from the text. Check screenshots yourself. Your disc and mod files are never included.	Namamu, folder, dan ID perangkat dihapus dari teks. Periksa sendiri tangkapan layarnya. Disc dan file modmu tidak pernah disertakan.
+Your own graphics settings. Trying a look keeps them.	Pengaturan grafismu sendiri. Tetap tersimpan saat kamu mencoba tampilan lain.
+Your phone	Ponselmu
+Your report is ready	Laporanmu siap
+Your saves on the phone stay.	Simpananmu di ponsel tetap ada.
+Your sign-in has run out.	Sesi masukmu sudah habis.
+Your sign-in has run out. Enter your password to sign in again.	Sesi masukmu sudah habis. Ketik kata sandimu untuk masuk lagi.
+Your sign-in has run out. Sign in again.	Sesi masukmu sudah habis. Masuk lagi.
+Your unlocks count as casual. There is no hardcore mode.	Pencapaianmu dihitung sebagai casual. Tidak ada mode hardcore.
+a European (PAL) release	rilis Eropa (PAL)
+aborted	dibatalkan
+about	sekitar
+about 6 GB	sekitar 6 GB
+about {0} left	sisa sekitar {0}
+about {0} left in this step	sisa sekitar {0} di langkah ini
+adb is missing. It comes with the Android SDK's platform-tools.	adb tidak ada. Alat ini termasuk dalam platform-tools Android SDK.
+all off	semua mati
+all on	semua aktif
+an earlier version	versi yang lebih lama
+and {0} more (MANIFEST.txt lists them all)	dan {0} lagi (MANIFEST.txt mencantumkan semuanya)
+another game	game lain
+arithmetic error	kesalahan aritmetika
+bundled	disertakan
+bus error	bus error
+by {0}	oleh {0}
+elfio Release_3.12	elfio Release_3.12
+fmt 12.1.0	fmt 12.1.0
+found automatically	ditemukan otomatis
+freetype VER-2-13-3 (Android source)	freetype VER-2-13-3 (sumber Android)
+git couldn't update this copy	git tidak bisa memperbarui salinan ini
+glen-park, night	glen-park, malam
+glslang is built at the first Android build	glslang dibangun pada build Android pertama
+glslang vulkan-sdk-1.4.350.1	glslang vulkan-sdk-1.4.350.1
+glslang, built by this project	glslang, dibangun oleh proyek ini
+glslang: {0}	glslang: {0}
+glslangValidator isn't installed	glslangValidator belum diinstal
+holds too many files for the game	berisi terlalu banyak file untuk game
+iOS builds need a Mac	Build iOS butuh Mac
+iPhone / iPad	iPhone / iPad
+iPhone / iPad builds need a Mac	Build iPhone / iPad butuh Mac
+illegal instruction: built for a newer processor?	instruksi ilegal: dibangun untuk prosesor yang lebih baru?
+imgui v1.92.7-docking	imgui v1.92.7-docking
+imgui v1.92.7-docking (Android source)	imgui v1.92.7-docking (sumber Android)
+installed	terinstal
+just now	baru saja
+killed: out of memory?	dihentikan: memori habis?
+less than a minute left in this step	sisa kurang dari semenit di langkah ini
+libadrenotools (Android, optional)	libadrenotools (Android, opsional)
+libdwarf v2.2.0	libdwarf v2.2.0
+llvm-mingw 20261020 (the Windows compiler)	llvm-mingw 20261020 (kompiler Windows)
+missing	hilang
+mods_meta.json is newer. Update the launcher.	mods_meta.json lebih baru. Perbarui launcher.
+mods_meta.json was damaged. A copy is kept as .corrupt.	mods_meta.json rusak. Salinannya disimpan sebagai .corrupt.
+nlohmann/json v3.11.3	nlohmann/json v3.11.3
+not chosen yet	belum dipilih
+one long step: optimising the whole game	satu langkah panjang: mengoptimalkan seluruh game
+rabbitizer 1.14.3	rabbitizer 1.14.3
+rcheevos v12.5.0 (Android source)	rcheevos v12.5.0 (kode sumber Android)
+rcheevos v12.5.0 (RetroAchievements client)	rcheevos v12.5.0 (klien RetroAchievements)
+ready	siap
+ready to install	siap diinstal
+{0} and launcher.ini, without the disc's path.	{0} dan launcher.ini, tanpa path disc.
+segmentation fault	segmentation fault
+signal {0}	sinyal {0}
+size not listed	ukuran tidak tercantum
+spirv_cross vulkan-sdk-1.4.350.1	spirv_cross vulkan-sdk-1.4.350.1
+sse2neon v1.9.1	sse2neon v1.9.1
+sse2neon v1.9.1 (Android source)	sse2neon v1.9.1 (sumber Android)
+taking longer than last time	lebih lama dari sebelumnya
+the PC game's own files	file milik game PC
+the PC mod loader's own files	file milik mod loader PC
+the build tools are missing	alat build tidak ada
+toml11 v4.4.0	toml11 v4.4.0
+under a minute	< 1 menit
+unknown	tidak diketahui
+volk vulkan-sdk-1.4.350.1	volk vulkan-sdk-1.4.350.1
+waiting	menunggu
+with your memory card	beserta kartu memorimu
+with {0}: {1}	dengan {0}: {1}
+your choice	pilihanmu
+zlib v1.3.1	zlib v1.3.1
+zlib v1.3.1 (Android source)	zlib v1.3.1 (sumber Android)
+{0}  ·  iOS {1}	{0}  ·  iOS {1}
+{0} ({1})	{0} ({1})
+{0} GB	{0} GB
+{0} MB	{0} MB
+{0} can't find the game's source. Keep it in the project folder, or use the packaged app. Started from {1}.	{0} tidak menemukan sumber game. Simpan di folder proyek, atau pakai aplikasi yang dikemas. Dimulai dari {1}.
+{0} change applies at the next start	{0} perubahan berlaku saat mulai berikutnya
+{0} changes apply at the next start	{0} perubahan berlaku saat mulai berikutnya
+{0} chosen ({1})	{0} dipilih ({1})
+{0} days ago	{0} hari lalu
+{0} failed	{0} gagal
+{0} file	{0} file
+{0} files	{0} file
+{0} file the game cannot use	{0} file yang tidak bisa dipakai game
+{0} files the game cannot use	{0} file yang tidak bisa dipakai game
+{0} frames	{0} frame
+{0} free	{0} kosong
+{0} free on that drive  (a build needs about {1})	{0} kosong di drive itu  (build butuh sekitar {1})
+{0} free on that drive.	{0} kosong di drive itu.
+{0} h ago	{0} jam lalu
+{0} h {1} min	{0} j {1} mnt
+{0} in all	{0} semuanya
+{0} in the game takes a screenshot	{0} di dalam game mengambil tangkapan layar
+{0} is missing. The copy may be damaged.	{0} tidak ada. Salinannya mungkin rusak.
+{0} is ready	{0} siap
+{0} is still running. Closing stops it, and it can resume later.	{0} masih berjalan. Menutup akan menghentikannya, dan bisa dilanjutkan nanti.
+{0} is the default profile	{0} adalah profil bawaan
+{0} isn't there. Build the game first.	{0} tidak ada. Build game dulu.
+{0} min	{0} mnt
+{0} min ago	{0} mnt lalu
+{0} mod	{0} mod
+{0} mod installed	{0} mod terinstal
+{0} mods	{0} mod
+{0} mods installed	{0} mod terinstal
+{0} more on the disk.	{0} lagi di disk.
+{0} not installed	{0} belum diinstal
+{0} of 4 NVIDIA DLLs are missing.	{0} dari 4 DLL NVIDIA tidak ada.
+{0} of {1}	{0} dari {1}
+{0} of {1} functions built	{0} dari {1} fungsi selesai
+{0}%	{0}%
+{0} of {1} MB	{0} dari {1} MB
+{0} of {1} needed files are in place	{0} dari {1} file yang dibutuhkan sudah ada
+{0} of {1} on	{0} dari {1} aktif
+{0} of {1} ready	{0} dari {1} siap
+{0} of {1} steps	{0} dari {1} langkah
+{0} of {1} unlocked, {2} of {3} points, casual	{0} dari {1} terbuka, {2} dari {3} poin, kasual
+{0} on one large file (that's normal)	{0} pada satu file besar (itu normal)
+{0} on, {1} off	{0} aktif, {1} mati
+{0} part needs a look	{0} bagian perlu diperiksa
+{0} parts need a look	{0} bagian perlu diperiksa
+{0} pts	{0} poin
+{0} shown	{0} ditampilkan
+{0} so far	{0} sejauh ini
+{0} stopped (exit code {1})	{0} berhenti (kode keluar {1})
+{0} thing left out	{0} item dilewati
+{0} thing to check	{0} hal untuk diperiksa
+{0} things left out	{0} item dilewati
+{0} things to check	{0} hal untuk diperiksa
+{0} unlock is waiting to be sent.	{0} pencapaian menunggu dikirim.
+{0} unlocks are waiting to be sent.	{0} pencapaian menunggu dikirim.
+{0} waiting in the inbox	{0} menunggu di inbox
+{0} will replace your memory card. Your current card is backed up first.	{0} akan menggantikan kartu memorimu. Kartumu saat ini dicadangkan dulu.
+{0} will stop now. It can resume later.	{0} akan berhenti sekarang. Bisa dilanjutkan nanti.
+{0} · {1} files	{0} · {1} file
+{0}, {1} points	{0}, {1} poin
+{0}. Attach the zip to your bug report.	{0}. Lampirkan zip ke laporan bug-mu.
+{0}. Install them below; you'll be asked for your password. Command: {1}	{0}. Instal di bawah; kamu akan diminta kata sandi. Perintah: {1}
+{0}. Open Apple's installer below, then check again.	{0}. Buka penginstal Apple di bawah, lalu periksa lagi.
+{0}. Run Microsoft's installer below. Windows asks permission first.	{0}. Jalankan penginstal Microsoft di bawah. Windows meminta izin dulu.
+{0}. {1}	{0}. {1}
+{0}: done.	{0}: selesai.
+{0}: not there yet.	{0}: belum ada.
+{0}: the file doesn't match.	{0}: file tidak cocok.
+{0}: the launcher can't tell; follow the steps.	{0}: launcher tidak bisa memastikan; ikuti langkahnya.
+{0}: updating rebuilds the game.	{0}: pembaruan membangun ulang game.
+{0}h {1}m	{0}j {1}m
+{0}m {1}s	{0}m {1}d
+{0}s	{0}d
+NOT TRIED YET	BELUM DICOBA
+WORKS	BERFUNGSI
+PARTLY	SEBAGIAN
+REPLACED	DIGANTIKAN
+NO GAME FILES	TIDAK ADA FILE GAME
+The game uses everything that matters in it.	Game memakai semua isi pentingnya.
+It works. Files left out: {0}, for example {1}.	Berfungsi. File yang dilewati: {0}, misalnya {1}.
+It works. Its PC plug-in is left out: {1}.	Berfungsi. Plug-in PC-nya dilewati: {1}.
+It works. Files that another mod replaces: {0} ({1}).	Berfungsi. File yang digantikan mod lain: {0} ({1}).
+It works. It is only a settings page.	Berfungsi. Isinya hanya halaman pengaturan.
+It works in part. Files the game can't use: {0}, for example {1}.	Berfungsi sebagian. File yang tidak bisa dipakai game: {0}, misalnya {1}.
+It works in part. Its archive of the whole game's files is left out: {1}.	Berfungsi sebagian. Arsip berisi file seluruh game dilewati: {1}.
+It works in part. Scripts that stopped: {0}, for example {1}.	Berfungsi sebagian. Skrip yang berhenti: {0}, misalnya {1}.
+Its script ran for a while and then stopped: {1}.	Skripnya berjalan sebentar lalu berhenti: {1}.
+A script of it has a mistake and does not run: {1}	Salah satu skripnya punya kesalahan dan tidak berjalan: {1}
+It needs another mod that is missing or off: {1}.	Butuh mod lain yang tidak ada atau mati: {1}.
+There are only PC plug-ins in it. They can't run here.	Isinya hanya plug-in PC. Itu tidak bisa berjalan di sini.
+Its script needs the PC game and can't run here: {1}.	Skripnya butuh game PC dan tidak bisa berjalan di sini: {1}.
+None of its files fit this game. It is for a PC plug-in or another game.	Tidak ada filenya yang cocok dengan game ini. Mod ini untuk plug-in PC atau game lain.
+The game can't read this kind of file: {1}.	Game tidak bisa membaca jenis file ini: {1}.
+It is still packed: {1}. Unpack it and install what is inside.	Masih dalam arsip: {1}. Ekstrak lalu pasang isinya.
+You took its script access away, so its script stopped: {1}.	Akses skripnya kamu cabut, jadi skripnya berhenti: {1}.
+Another mod replaces all its files: {1}. To use this one, let it load later.	Mod lain menggantikan semua filenya: {1}. Untuk memakai mod ini, muat lebih akhir.
+There is only a readme or pictures in it.	Isinya hanya readme atau gambar.
+The game has not loaded this mod yet. Start the game to see if it works.	Game belum memuat mod ini. Jalankan game untuk melihat apakah berfungsi.
+Something changed since the last start. Start the game to see if it works.	Ada yang berubah sejak terakhir dijalankan. Jalankan game untuk melihat apakah berfungsi.
+Its scripts start when you play. Load a game to see if they work.	Skripnya mulai saat kamu bermain. Muat game tersimpan untuk melihat apakah berfungsi.
+Its scripts start when you pick them in the CLEO tab.	Skripnya mulai saat kamu memilihnya di tab CLEO.
+This mod is switched off.	Mod ini dimatikan.
+Status	Status
+Save a copy	Simpan salinan
+Saving the copy...	Menyimpan salinan...
+Saved in Downloads: {0}	Tersimpan di Download: {0}
+Couldn't save the copy. Free some space and try again.	Salinan tidak bisa disimpan. Kosongkan ruang lalu coba lagi.
+Keep a copy for a new phone or a reinstall. It's made from your disc: don't share it online.	Simpan salinan untuk ponsel baru atau pemasangan ulang. Dibuat dari disk milikmu: jangan bagikan di internet.
+Pause	Jeda
+Paused by you. Nothing is lost.	Dijeda olehmu. Tidak ada yang hilang.
+Stop frees the memory too and keeps what is done.	Berhenti juga membebaskan memori dan menyimpan yang sudah selesai.
+Keep going when warm	Lanjut saat hangat
+Faster, but the phone gets hotter. Android still slows it down by itself. Out of its case it stays cooler.	Lebih cepat, tetapi ponsel lebih panas. Android tetap memperlambatnya sendiri. Tanpa casing lebih dingin.
+You can leave the app or turn the screen off. Stop keeps what is done.	Kamu bisa meninggalkan aplikasi atau mematikan layar. Berhenti menyimpan yang sudah selesai.
+About 300 objects are missing.	Sekitar 300 objek tidak ada.
+Streets and buildings show in HD.	Jalan dan bangunan tampil dalam HD.
+No extra lights at night.	Tanpa lampu tambahan di malam hari.
+The Interaction Menu works (backslash key or D-pad down). RadarZoom, Reload Mod, Amazing Screenshot and the tram scripts do not.	Interaction Menu berfungsi (tombol garis miring terbalik atau D-pad bawah). RadarZoom, Reload Mod, Amazing Screenshot dan skrip trem tidak.
+Streets and buildings only (2021 version).	Hanya jalan dan bangunan (versi 2021).
+About 25 to 40% fewer fps.	Sekitar 25 sampai 40% lebih sedikit fps.
+RoSA Project Evolved is by Jéssica Natália (Firefly).	RoSA Project Evolved dibuat oleh Jéssica Natália (Firefly).
+Windows' firewall blocks the game, so friends cannot reach you. Find the game in the list there and tick it for private and public networks.	Firewall Windows memblokir game, jadi teman tidak bisa menjangkaumu. Cari game di daftar itu dan centang untuk jaringan privat dan publik.
+Open Windows' firewall page	Buka halaman firewall Windows
+If your device asks whether to allow the game in your network, say yes. Friends cannot join without it.	Jika perangkatmu bertanya apakah game boleh memakai jaringanmu, jawab ya. Tanpa itu teman tidak bisa bergabung.
+Asking...	Bertanya...
+Check connection	Periksa koneksi
+Open the settings	Buka pengaturan
+Reached, {0} ms. You can join.	Terjangkau, {0} ms. Kamu bisa bergabung.
+Reached, but the game asks for a join code. Ask your friend for the whole invite.	Terjangkau, tapi game meminta kode. Minta undangan lengkap dari temanmu.
+Reached, but the game is full.	Terjangkau, tapi game sudah penuh.
+Reached, but your friend has another version. You both need the same one.	Terjangkau, tapi temanmu punya versi lain. Kalian berdua perlu versi yang sama.
+Your friend's device answers, but no game is open to others there.	Perangkat temanmu menjawab, tapi di sana tidak ada game yang terbuka untuk orang lain.
+Something on this device stops the game from sending, such as a firewall or a security app.	Ada yang menghalangi game mengirim data di perangkat ini, misalnya firewall atau aplikasi keamanan.
+This device does not let the game use the local network.	Perangkat ini tidak mengizinkan game memakai jaringan lokal.
+This device has no network.	Perangkat ini tidak punya jaringan.
+This device only has mobile data. Join your friend's Wi-Fi, or use the same VPN.	Perangkat ini hanya punya data seluler. Masuk ke Wi-Fi temanmu, atau pakai VPN yang sama.
+Your friend's address is in a VPN such as Tailscale, and none is on here.	Alamat temanmu ada di VPN seperti Tailscale, dan di sini tidak ada VPN yang aktif.
+No device has your friend's address in this network now.	Saat ini tidak ada perangkat dengan alamat temanmu di jaringan ini.
+You seem to be in another network than your friend.	Sepertinya kamu ada di jaringan yang berbeda dari temanmu.
+No answer from your friend's game.	Tidak ada jawaban dari game temanmu.
+Is your friend in the game now, past the loading screen? On a phone it has to stay in front.	Apakah temanmu sudah di dalam game, lewat layar pemuatan? Di ponsel, game harus tetap di depan.
+Your friend's Windows, Mac or iPhone asks once whether to allow the game. It needs a yes.	Windows, Mac, atau iPhone temanmu bertanya sekali apakah game diizinkan. Jawabannya harus ya.
+Are you both in the same Wi-Fi? Guest Wi-Fi often keeps devices apart.	Apakah kalian di Wi-Fi yang sama? Wi-Fi tamu sering memisahkan perangkat.
+Tailscale or another VPN has to be on for both.	Tailscale atau VPN lain harus aktif di kedua sisi.
+The VPN on this device can be in the way. Switch it off and try again.	VPN di perangkat ini bisa menghalangi. Matikan lalu coba lagi.
+Addresses change. Ask your friend for a new invite.	Alamat bisa berubah. Minta undangan baru dari temanmu.
+Settings > Privacy & Security > Local Network: switch this app on.	Pengaturan > Privasi & Keamanan > Jaringan Lokal: aktifkan aplikasi ini.
+Games in your network	Game di jaringanmu
+{0} of {1} players	{0} dari {1} pemain
+Another version than yours	Versinya beda dengan punyamu
+full	penuh
+It does not answer any more	Tidak menjawab lagi
+with a code	dengan kode
+Join code	Kode gabung
+Ask your friend for the join code. It is in the invite too.	Minta kode gabung dari temanmu. Kodenya juga ada di undangan.
+Looking for games in your network...	Mencari game di jaringanmu...
+None yet. The host's game has to be running, in the same Wi-Fi. Guest Wi-Fi and firewalls can hide it.	Belum ada. Game host harus berjalan, di Wi-Fi yang sama. Wi-Fi tamu dan firewall bisa menyembunyikannya.
+Windows asks whether friends may reach the game. Say yes.	Windows menanyakan apakah teman boleh menjangkau game ini. Pilih Ya.
+Windows, Mac and iPhone ask the host once whether to allow the game. It needs a yes.	Windows, Mac, dan iPhone bertanya sekali kepada host apakah game diizinkan. Jawabannya harus ya.
+Build now	Build sekarang
+Build the game once more?	Build game sekali lagi?
+Has to be made once more	Perlu dibuat sekali lagi
+Make it now	Buat sekarang
+Make the game pack once more?	Buat paket game sekali lagi?
+Only what changed is built. Until then you can play the old one.	Hanya yang berubah yang di-build. Sampai saat itu kamu bisa main versi lama.
+Play anyway	Tetap main
+The game has to be built once more: {0}.	Game perlu di-build sekali lagi: {0}.
+The game pack has to be made once more: {0}.	Paket game perlu dibuat sekali lagi: {0}.
+Until then you can play with the old one.	Sampai saat itu kamu bisa main dengan yang lama.
+this version fixes a fault in the game's code	versi ini memperbaiki kesalahan di kode game
+this version fixes a freeze at the casino doors	versi ini memperbaiki macet di pintu kasino
+this version fixes a freeze when memory runs low	versi ini memperbaiki macet saat memori hampir habis
+Delete this save?	Hapus simpanan ini?
+This can't be undone.	Ini tidak bisa dibatalkan.
+QUICK SAVES AND AUTOSAVES	SIMPANAN CEPAT DAN OTOMATIS
+Autosave	Simpan otomatis
+Before a mission	Sebelum misi
+Quick save	Simpan cepat
+Copy the code	Salin kode
+Code copied. Send it to your friends.	Kode disalin. Kirim ke temanmu.
+Not complete yet. Twelve letters, or an address like 192.168.1.20 with the code after it.	Belum lengkap. Dua belas huruf, atau alamat seperti 192.168.1.20 diikuti kode.
+Some networks do not allow a direct connection. The game says so then, and Tailscale helps.	Beberapa jaringan tidak mengizinkan sambungan langsung. Game akan memberi tahu, dan Tailscale membantu.
+There is no code or invite in what you copied. Copy your friend's whole message and try again.	Tidak ada kode atau undangan di teks yang kamu salin. Salin seluruh pesan temanmu dan coba lagi.
+Paste	Tempel
+{0} players	{0} pemain
+without mods	tanpa mod
+More options	Opsi lainnya
+How many can play	Berapa yang bisa bermain
+Your world	Duniamu
+Your address, to type by hand: {0}	Alamatmu, untuk diketik sendiri: {0}
+The code is complete.	Kodenya sudah lengkap.
+What do you want to do?	Kamu mau apa?
+Host a game	Buat game
+You start it, and your friends come to you.	Kamu yang memulai, teman-temanmu datang kepadamu.
+Join a game	Gabung ke game
+A friend has started it, and you go there.	Temanmu sudah memulainya, dan kamu datang ke sana.
+Up to 8 players, each on their own device with their own copy. Everybody needs the same version of the game.	Sampai 8 pemain, masing-masing di perangkat sendiri dengan salinan sendiri. Semua orang perlu versi game yang sama.
+Where are your friends?	Di mana teman-temanmu?
+In the same place	Di tempat yang sama
+Somewhere else	Di tempat lain
+In another home, over the internet. They join with a code.	Di rumah lain, lewat internet. Mereka bergabung dengan kode.
+Before you play over the internet	Sebelum bermain lewat internet
+A small server helps the games find each other. You do not play through it.	Server kecil membantu kedua game saling menemukan. Kalian tidak bermain lewat server itu.
+Change	Ubah
+Friends somewhere else	Teman di tempat lain
+Friends in the same place	Teman di tempat yang sama
+Over the internet	Lewat internet
+Send this to your friends	Kirim ini ke teman-temanmu
+No code needed	Tidak perlu kode
+They press Multiplayer, then Join a game, and type the code. It works while your game is running.	Mereka menekan Multipemain, lalu Gabung ke game, dan mengetik kodenya. Kode berlaku selama game-mu berjalan.
+They press Multiplayer, then Join a game. Your game is in the list there.	Mereka menekan Multipemain, lalu Gabung ke game. Game-mu ada di daftar itu.
+They press Multiplayer, then Join a game. Your game is in the list there and asks for this code.	Mereka menekan Multipemain, lalu Gabung ke game. Game-mu ada di daftar itu dan meminta kode ini.
+Friends in another home? Switch on the same VPN for all of you, such as Tailscale, and send them the invite.	Teman di rumah lain? Nyalakan VPN yang sama untuk semua, seperti Tailscale, lalu kirim undangannya.
+That is a code for the internet.	Itu kode untuk internet.
+Your friend from last time.	Temanmu yang terakhir kali.
+That is an invite, with address and code.	Itu undangan, dengan alamat dan kode.
+That is a code for a game in your network. Choose the game in the list above. Is it not there? Ask your friend for the whole invite.	Itu kode untuk game di jaringanmu. Pilih game-nya di daftar di atas. Tidak ada? Minta undangan lengkap dari temanmu.
+The twelve letters your friend sent you. A whole invite or an address works too.	Dua belas huruf yang dikirim temanmu. Undangan lengkap atau alamat juga bisa.
+Friend in the same place	Teman di tempat yang sama
+Friend somewhere else	Teman di tempat lain
+What did your friend send you?	Apa yang dikirim temanmu?
+It does not connect?	Tidak tersambung?
+What to check	Yang perlu diperiksa
+Asks your friend's game once whether you can reach it. It does not start anything.	Bertanya sekali ke game temanmu apakah bisa dijangkau. Tidak memulai apa pun.
+Everybody needs the same version of the game. You have {0}.	Semua orang perlu versi game yang sama. Punyamu {0}.
+All have to be in the same Wi-Fi. Guest Wi-Fi often keeps devices apart.	Semua harus di Wi-Fi yang sama. Wi-Fi tamu sering memisahkan perangkat.
+A VPN such as Tailscale counts as the same network, when it is on for everybody. Use the invite then.	VPN seperti Tailscale dianggap jaringan yang sama, kalau semua menyalakannya. Pakai undangan kalau begitu.
+You are asked this only once.	Ini hanya ditanyakan sekali.
+The game starts. Load your save, then your friends can join.	Game dimulai. Muat save-mu, lalu teman-temanmu bisa bergabung.
+Type the game's code first.	Ketik dulu kode game-nya.
+First choose a game, or type your friend's code.	Pilih dulu sebuah game, atau ketik kode temanmu.
+First choose a game, or paste the invite.	Pilih dulu sebuah game, atau tempel undangannya.
+This only works when you both have the same version.	Ini hanya bisa kalau versi kalian berdua sama.
+The game starts. Load your save, and you join by yourself.	Game dimulai. Muat save-mu, lalu kamu bergabung secara otomatis.
+The game starts and you join your friend.	Game dimulai dan kamu bergabung dengan temanmu.
+In your Wi-Fi or hotspot. The same VPN, such as Tailscale, counts too.	Di Wi-Fi atau hotspot-mu. VPN yang sama, seperti Tailscale, juga termasuk.
+In your Wi-Fi, hotspot or VPN	Di Wi-Fi, hotspot, atau VPN-mu
+This short code only works in the same network: choose the game in the list above. Is your friend in another home? Then it takes the code with twelve letters.	Kode pendek ini hanya berlaku di jaringan yang sama: pilih game di daftar di atas. Temanmu di rumah lain? Berarti perlu kode dua belas huruf.
+Paste the whole message, or type the address and the code. Friend in another home? Switch on the same VPN first, such as Tailscale.	Tempel seluruh pesannya, atau ketik alamat dan kodenya. Temanmu di rumah lain? Nyalakan dulu VPN yang sama, seperti Tailscale.
+Code for the internet	Kode untuk internet
+Code for your network	Kode untuk jaringanmu
+Share this only with friends you trust	Bagikan ini hanya ke teman yang kamu percaya
+Everybody who joins can see your internet address, and you see theirs.	Semua yang bergabung bisa melihat alamat internetmu, dan kamu melihat alamat mereka.
+Only join people you trust	Bergabunglah hanya dengan orang yang kamu percaya
+The other players can see your internet address, and you see theirs.	Pemain lain bisa melihat alamat internetmu, dan kamu melihat alamat mereka.
+Play only with friends you trust	Bermainlah hanya dengan teman yang kamu percaya
+The address can show your town, but not your name or street.	Alamat itu bisa menunjukkan kotamu, tetapi bukan nama atau jalanmu.
+The game starts and waits for your friends.	Game dimulai dan menunggu teman-temanmu.
+When you close your game, it ends for everybody.	Kalau kamu menutup game-mu, game berakhir untuk semua.
+Online play is ready	Main online siap
+The server does not answer. Same network and Tailscale still work.	Server tidak menjawab. Jaringan yang sama dan Tailscale tetap bisa.
+The server does not answer	Server tidak menjawab
+The code is a new one now. Send it to your friends.	Kodenya sekarang baru. Kirim ke teman-temanmu.
+A new code is made each hour.	Kode baru dibuat setiap jam.
+Catalogue	Katalog
+Remove the mod	Hapus mod
+Update the mod	Perbarui mod
+It does not look like this mod. It will be installed like any other mod.	Ini tidak terlihat seperti mod ini. Akan dipasang seperti mod lain.
+No mod with that name here yet.	Belum ada mod dengan nama itu di sini.
+Batman total conversion: the suit, the Tumbler and the Batpod. The cars and the script load. Missions have not been played here.	Konversi total Batman: kostum, Tumbler, dan Batpod. Mobil dan skripnya termuat. Misi belum dimainkan di sini.
+The cars, models and scripts are by the people named in the mod's read me.	Mobil, model, dan skrip dibuat oleh orang-orang yang disebut di berkas baca-saya mod.
+cleo.asi, gta_sa.exe and the DLL files	cleo.asi, gta_sa.exe, dan berkas DLL
+Search	Cari
+Recognised from the catalogue: {0}.	Dikenali dari katalog: {0}.
+Known problems	Masalah yang diketahui
+Movies do not change.	Film tidak berubah.
+In the Batcave the feet sink a little into the floor.	Di Batcave kaki sedikit tenggelam ke lantai.
+Missions, weapons and suits are not tried.	Misi, senjata, dan kostum belum dicoba.
+From the mod catalogue. The game has not run with it yet.	Dari katalog mod. Gim belum dijalankan dengannya.
+The mod's own lettering is left out: it broke the game's text.	Huruf bawaan mod tidak dipasang: merusak teks gim.
+Refresh catalogue	Segarkan katalog
+Catalogue updated: {0} new	Katalog diperbarui: {0} baru
+Catalogue updated	Katalog diperbarui
+The catalogue is up to date	Katalog sudah terbaru
+Couldn't refresh the catalogue	Tidak bisa menyegarkan katalog
+Get	Ambil
+Needs launcher {0}	Perlu peluncur {0}
+Update the launcher to use it.	Perbarui peluncur untuk memakainya.
+My mods	Mod saya
+Add mod	Tambah mod
+More	Lainnya
+No mods yet. Press Add mod and choose a .zip.	Belum ada mod. Tekan Tambah mod dan pilih .zip.
+No mods yet. Drop a .zip / .7z / .rar here or press Add mod.	Belum ada mod. Seret .zip / .7z / .rar ke sini atau tekan Tambah mod.
+Keys	Tombol
+Thousands of extra props on the map: trees, signs, rubbish, street furniture and small scenes.	Ribuan objek tambahan di peta: pohon, papan tanda, sampah, perabot jalan, dan adegan kecil.
+More life in the streets: people who sit, talk, work and queue at hundreds of places, and 16,000 extra props.	Jalanan lebih hidup: orang duduk, mengobrol, bekerja, dan mengantre di ratusan tempat, plus 16.000 objek tambahan.
+Junior_Djjr also thanks Ezekiel, Mixamo, GTA IV, Keri and Crazed.	Junior_Djjr juga berterima kasih kepada Ezekiel, Mixamo, GTA IV, Keri, dan Crazed.
+Things people hold, such as phones, cigarettes and umbrellas, do not show.	Benda yang dipegang orang, seperti ponsel, rokok, dan payung, tidak terlihat.
+A few scenes do not appear: gas stations and broken-down cars.	Beberapa adegan tidak muncul: pom bensin dan mobil mogok.
+For fewer or more people, copy Urbanize.ini from a folder in (settings) into CLEO/Urbanize of the installed mod.	Untuk orang lebih sedikit atau lebih banyak, salin Urbanize.ini dari folder di (settings) ke CLEO/Urbanize pada mod yang terpasang.
+Not tried with the rest of this pack yet, so it is switched off.	Belum dicoba dengan bagian lain paket ini, jadi dimatikan.
+The file is under Releases, on the right of the page or below the files.	Berkasnya ada di Releases, di sisi kanan halaman atau di bawah daftar berkas.
+Only for use with another mod, so it is switched off at first.	Hanya untuk dipakai bersama mod lain, jadi awalnya dimatikan.
+Made with the mod's community; the mappers are named in the files of the mod.	Dibuat bersama komunitas mod ini; para pembuat petanya disebut di berkas mod.
+Aim	Bidik
+Also: {0}	Juga: {0}
+Back / brake	Mundur / rem
+Back to {0}	Kembali ke {0}
+Camera mode	Mode kamera
+Choose a key	Pilih tombol
+Choose buttons	Pilih tombol
+Controller buttons	Tombol pengontrol
+Crouch	Jongkok
+Cycle weapon left / look left	Senjata sebelumnya / lihat kiri
+Cycle weapon right / look right	Senjata berikutnya / lihat kanan
+Enter / exit vehicle	Naik / turun kendaraan
+Fire / attack	Tembak / serang
+Fire when targeting (L1)	Tembak saat membidik (L1)
+Forward / accelerate	Maju / gas
+Handbrake	Rem tangan
+Horn	Klakson
+Jump	Lompat
+Key {0}	Tombol {0}
+Left / steer left	Kiri / belok kiri
+Look behind	Lihat ke belakang
+Map	Peta
+Move	Pindahkan
+Next weapon (vehicle)	Senjata berikutnya (kendaraan)
+Performance log (CSV)	Log performa (CSV)
+Press a key	Tekan sebuah tombol
+Previous weapon (vehicle)	Senjata sebelumnya (kendaraan)
+Quick load	Muat cepat
+Reset all	Reset semua
+Right / steer right	Kanan / belok kanan
+Settings menu	Menu pengaturan
+Sprint	Lari
+The other mod	Mod lainnya
+This mod	Mod ini
+Trainer menu	Menu trainer
+Untested	Belum diuji
+Untested add-ons	Tambahan belum diuji
+Use these buttons	Pakai tombol ini
+Vehicle mission	Misi kendaraan
+Which one wins?	Mana yang menang?
+{0} is taken: {1}	{0} sudah dipakai: {1}
+{0} now also wins over {1}	{0} kini juga menang atas {1}
+A mission editor inside the game: make your own missions, save them and play missions made by others. It takes the place of the story script.	Editor misi di dalam game: buat misimu sendiri, simpan, dan mainkan misi buatan orang lain. Mod ini menggantikan skrip cerita.
+Made by PatrickW and Dutchy3010.	Dibuat oleh PatrickW dan Dutchy3010.
+The story is replaced while the mod is on. Your story saves are kept apart.	Cerita diganti selama mod aktif. Simpanan ceritamu disimpan terpisah.
+Saved missions (DYOM files) install as a mod of their own.	Misi tersimpan (berkas DYOM) dipasang sebagai mod tersendiri.
+Objects that only the PC game has are left out of a mission.	Objek yang hanya ada di game PC dihilangkan dari misi.
+A set of eight missions for DYOM, with their own voices and characters. Install DYOM too.	Kumpulan delapan misi untuk DYOM, dengan suara dan karakternya sendiri. Pasang juga DYOM.
+Made by Dmitry Lisov.	Dibuat oleh Dmitry Lisov.
+Some objects of the PC game are missing from the missions.	Beberapa objek game PC tidak ada di misi.
+The missions are in Russian, shown in Latin letters.	Misinya berbahasa Rusia, ditampilkan dengan huruf Latin.
+Missions 4, 5 and 7 are not tried. Sound is not listened to.	Misi 4, 5 dan 7 belum dicoba. Suara belum didengarkan.
+Thousands of repairs to the map and its models: gaps, wrong textures, floating objects.	Ribuan perbaikan pada peta dan modelnya: celah, tekstur yang salah, objek melayang.
+Built by MixMods and its community. The authors are named on the mod's page.	Dibuat oleh MixMods dan komunitasnya. Para pembuatnya disebut di halaman mod.
+The mod's optional extras, switched off at first.	Tambahan opsional dari mod, awalnya dimatikan.
+Some cutscene movements stay as in the original game.	Beberapa gerakan adegan tetap seperti di game aslinya.
+ProperFixes.asi	ProperFixes.asi
+Christmas in Los Santos: trees and lights, parties on Grove Street and at OG Loc's, Santa's island and a gift truck mission.	Natal di Los Santos: pohon dan lampu, pesta di Grove Street dan di rumah OG Loc, pulau Santa, dan misi truk hadiah.
+A collection by frank06n. The authors of each part are named in the mod's read me.	Kumpulan oleh frank06n. Pembuat tiap bagian disebut di berkas readme mod.
+No snow: that is a separate mod.	Tanpa salju: itu mod terpisah.
+The Santa hat may not show.	Topi Santa mungkin tidak muncul.
+Lights with moving pictures stand still.	Lampu dengan gambar bergerak tetap diam.
+The gift truck mission has not been played here.	Misi truk hadiah belum dimainkan di sini.
+Winter for the whole map: snow on roads, roofs and trees, and people in warm clothes.	Musim dingin di seluruh peta: salju di jalan, atap, dan pohon, serta orang berbaju hangat.
+Put together by MixMods. The authors of each part are named in the mod's files.	Disusun oleh MixMods. Pembuat tiap bagian disebut di berkas mod.
+Does not run here, so it is switched off at first.	Tidak berjalan di sini, jadi awalnya dimatikan.
+Snow falls only while the part "SA Snow Conversion - Effects" is switched on.	Salju hanya turun selama bagian "SA Snow Conversion - Effects" dinyalakan.
+No breath steam and no icy water (Cold Steam, Cold Water).	Tidak ada uap napas dan tidak ada air beku (Cold Steam, Cold Water).
+On a computer the launcher asks for the password. A phone cannot open a copy with one.	Di komputer, launcher menanyakan kata sandi. Ponsel tidak bisa membuka salinan dengan kata sandi.
+{0} has a password. Type it to install it.	{0} punya kata sandi. Ketik untuk menginstalnya.
+The password does not fit {0}. Try again.	Kata sandi tidak cocok untuk {0}. Coba lagi.
+The archive's comment names one; it is filled in. Check it.	Komentar arsip menyebut satu kata sandi; sudah diisikan. Periksa dulu.
+GAME ORIENTATION	ORIENTASI GAME
+Portrait	Tegak
+Landscape	Mendatar
+Auto turns with the phone.	Auto mengikuti posisi ponsel.
+Auto	Otomatis
+Building {0}	Membangun {0}
+Couldn't start {0}: {1}	Tidak bisa menjalankan {0}: {1}
+Saved in {0}. A dot marks a setting changed from the game's default. Hover a name for its whole description.	Disimpan di {0}. Titik menandai pengaturan yang diubah. Arahkan kursor ke nama untuk penjelasan lengkapnya.
+Set by {0} in the launcher's environment.	Ditentukan oleh {0} di lingkungan peluncur.
+The game doesn't take {0} for {1}	Game tidak menerima {0} untuk {1}
+{0} doesn't list its settings. Build the game again.	{0} tidak menampilkan pengaturannya. Bangun game lagi.
+{0}: back to the game's defaults.	{0}: kembali ke bawaan game.
+Ask the game again	Tanya game lagi
+Asking the game for its settings...	Menanyakan pengaturan ke game...
+Build {0} first. The settings come from the game itself.	Bangun {0} dulu. Pengaturannya berasal dari game itu sendiri.
+Changes apply the next time the game starts. While playing, press {0} to change them live. Key bindings and presets are there too.	Perubahan berlaku saat game dimulai lagi. Saat bermain, tekan {0} untuk mengubahnya langsung. Tombol dan preset juga ada di sana.
+Chat and ask for help (opens your browser)	Mengobrol dan minta bantuan (membuka browser)
+Controls	Kontrol
+Display	Tampilan
+World	Dunia
+Game settings	Pengaturan game
+Installing the build tools	Memasang alat build
+MEMORY CARD: {0}	KARTU MEMORI: {0}
+No Liberty City Stories .iso found yet.	Belum ada .iso Liberty City Stories.
+No Vice City Stories .iso found yet.	Belum ada .iso Vice City Stories.
+Nothing here for this game.	Tidak ada apa-apa di sini untuk game ini.
+Open {0}	Buka {0}
+Reset {0} to defaults	Atur ulang {0}
+Reset {0}: sure?	Atur ulang {0}: yakin?
+Slot {0}	Slot {0}
+Start the game and load this save	Mulai game dan muat simpanan ini
+The game has no setting {0}	Game tidak punya pengaturan {0}
+The game is running: change its settings there with {0}. Quit it to change them here.	Game sedang berjalan: ubah pengaturannya di sana dengan {0}. Keluar dulu untuk mengubahnya di sini.
+This is the {0} disc, so {0} is open now.	Ini disk {0}, jadi sekarang {0} yang terbuka.
+This is the {0} disc. {1}	Ini disk {0}. {1}
+Wait for "{0}" to finish.	Tunggu "{0}" selesai.
+{0} ended with code {1} when asked for its settings. Build the game again.	{0} berhenti dengan kode {1} saat ditanya pengaturannya. Bangun game lagi.
+{0} gave no answer about its settings	{0} tidak menjawab soal pengaturannya
+{0}: {1}. It applies when the game starts next.	{0}: {1}. Berlaku saat game dimulai lagi.
+Two mods change this: it wins over {0}	Dua mod mengubah ini: yang ini menang atas {0}
+Two mods change this: it loses to {0}	Dua mod mengubah ini: {0} yang menang
+DRIVES	MENGEMUDI
+FIRES	TEMBAKAN
+LOOKS	TAMPILAN
+FILE	FILE
+DATA	DATA
+Left out: another mod has this slot	Dilewati: mod lain memakai slot ini
+Not used until you pick a slot	Tidak dipakai sampai kamu memilih slot
+Left out until its file is found	Dilewati sampai filenya ditemukan
+Was in the game at the last start	Ada di game saat terakhir dimulai
+The game left it out at the last start: {0}	Game melewatinya saat terakhir dimulai: {0}
+In the game from the next start	Ada di game mulai lain kali
+Add a mod: choose its folder	Tambah mod: pilih foldernya
+Add a mod: choose its file	Tambah mod: pilih filenya
+Looking at the mod's files	Memeriksa file mod
+PICK THE VEHICLE	PILIH KENDARAAN
+PICK THE WEAPON	PILIH SENJATA
+The one you pick gets {0}. The others stay as they are.	Yang kamu pilih mendapat {0}. Yang lain tetap.
+Changing the slot	Mengganti slot
+{0} is added. It is in the game from the next start.	{0} ditambahkan. Ada di game mulai lain kali.
+{0} is removed.	{0} dihapus.
+Couldn't make them: {0}	Tidak bisa membuatnya: {0}
+Keep a copy	Simpan salinan
+Read it where it is	Baca di tempatnya
+Don't move or delete the file: the mod is left out when it is gone.	Jangan pindahkan atau hapus filenya: tanpa file itu mod dilewati.
+You can delete the file you added afterwards.	File yang kamu tambahkan boleh dihapus setelahnya.
+Add a file	Tambah file
+Add a folder	Tambah folder
+YOUR MUSIC	MUSIKMU
+Put .mp3, .ogg, .flac or .wav files in the music folder to hear them on a radio station. {0} > Audio > User tracks picks the station.	Taruh file .mp3, .ogg, .flac, atau .wav di folder musik untuk mendengarnya di stasiun radio. Pilih stasiunnya di {0} > Audio > User tracks.
+Open the music folder	Buka folder musik
+SWIMMING	BERENANG
+Toni can swim with Vic's animations from your Vice City Stories disc. They are made before you play, or here.	Toni bisa berenang dengan animasi Vic dari disk Vice City Stories milikmu. Dibuat sebelum bermain, atau di sini.
+Make them again	Buat lagi
+Make the animations	Buat animasinya
+Choose your Vice City Stories disc first, on its tab.	Pilih dulu disk Vice City Stories di tabnya.
+this car	mobil ini
+Change slot	Ganti slot
+New values (the game's own): {0}	Nilai baru (asli dari game): {0}
+What the game said at its last start:	Kata game saat terakhir dimulai:
+Not used: {0}	Tidak dipakai: {0}
+Turning a mod on	Menyalakan mod
+Turning a mod off	Mematikan mod
+Read from {0}	Dibaca dari {0}
+From {0}	Dari {0}
+Its file is gone: {0}. The game leaves the mod out until you find it.	Filenya hilang: {0}. Game melewati mod ini sampai kamu menemukannya.
+Its file is not the one you added: {0}.	Filenya bukan yang kamu tambahkan: {0}.
+Find it	Cari
+Find it and keep a copy	Cari dan simpan salinan
+Hide values	Sembunyikan nilai
+Show values	Tampilkan nilai
+Remove: sure?	Hapus: yakin?
+Removing a mod	Menghapus mod
+WHAT IS CHANGED	YANG DIUBAH
+When two mods change the same thing, the one added later wins. You can pick the other one here.	Jika dua mod mengubah hal yang sama, yang ditambahkan belakangan menang. Kamu bisa memilih yang lain di sini.
+{0} is used. Take this one instead:	{0} dipakai. Ganti dengan yang ini:
+PC mods for GTA III, Vice City and San Andreas: a car, a weapon, or how one drives and fires. Changes are in the game from the next start; your saves stay as they are.	Mod PC untuk GTA III, Vice City, dan San Andreas: mobil, senjata, atau cara mengemudi dan menembaknya. Perubahan berlaku mulai lain kali; simpananmu tetap sama.
+Mods on	Mod aktif
+Off: the game starts without any mod.	Mati: game dimulai tanpa mod.
+YOUR MODS	MOD KAMU
+AT THE LAST START	SAAT TERAKHIR DIMULAI
+Verified	Terverifikasi
+Made from your Vice City Stories disc	Dibuat dari disk Vice City Stories milikmu
+{0} couldn't be made	{0} tidak bisa dibuat
+{0} ready	{0} siap
+Vic's swimming, Vice City's cars	Renang Vic, mobil Vice City
+Getting the packs ready	Menyiapkan paket
+They are made from your own discs, once. The game starts right after.	Dibuat sekali dari diskmu sendiri. Game dimulai setelahnya.
+BOTH CITIES  ·  EXPERIMENTAL	KEDUA KOTA  ·  EKSPERIMENTAL
+You start in Liberty City, and Vice City lies across the sea, east of Portland. Take the bridge or a boat. Missions in Vice City go on from your own Vice City save; without one you can still roam it freely.	Kamu mulai di Liberty City, dan Vice City ada di seberang laut, di timur Portland. Lewat jembatan atau naik perahu. Misi di Vice City berlanjut dari simpanan Vice City milikmu; tanpa itu kamu tetap bisa menjelajah bebas.
+Each city's own	Milik tiap kota
+Toni in Liberty City, Vic in Vice City.	Toni di Liberty City, Vic di Vice City.
+You play as him in both cities. Cutscenes keep each city's own hero.	Kamu memainkannya di kedua kota. Adegan tetap memakai tokoh tiap kota.
+Leaving fails the mission	Pergi berarti gagal
+Border closed in missions	Batas ditutup saat misi
+Save Vice City to its own card	Simpan Vice City ke kartunya sendiri
+Your Vice City card is backed up first.	Kartu Vice City dicadangkan dulu.
+Your Vice City saves stay as they are.	Simpanan Vice City tetap sama.
+One window for both (experimental)	Satu jendela untuk keduanya (eksperimental)
+No change of window at the border.	Tidak ganti jendela di batas kota.
+Vice City shows up on the horizon after about a minute.	Vice City muncul di cakrawala setelah sekitar satu menit.
+Starting the next build	Memulai build berikutnya
+Checking both cities	Memeriksa kedua kota
+This PC's processor is too old	Prosesor PC ini terlalu lama
+The game needs a processor with AVX2.	Game butuh prosesor dengan AVX2.
+Choose the {0} disc	Pilih disk {0}
+You need both discs. You can also drop an .iso on this window.	Kamu butuh kedua disk. Bisa juga menjatuhkan .iso ke jendela ini.
+Two games run at once, so a strong computer helps.	Dua game berjalan sekaligus, jadi komputer kuat akan membantu.
+Build and play	Bangun dan main
+Build only	Bangun saja
+Made from your discs, one city after the other. This happens once and takes a while.	Dibuat dari diskmu, satu kota demi satu kota. Hanya sekali dan agak lama.
+A newer build is ready. You can also play what you have.	Ada build yang lebih baru. Kamu juga bisa main dengan yang ada.
+Packs from your discs	Paket dari diskmu
+Looked at before each Play	Diperiksa setiap sebelum main
+BUILD TYPE	JENIS BUILD
+Normal	Normal
+The right one for almost everyone.	Cocok untuk hampir semua orang.
+Quick to build	Cepat dibangun
+Builds faster, but the game runs a little slower.	Lebih cepat dibangun, tapi game sedikit lebih lambat.
+Fastest game	Game tercepat
+Takes about 30 minutes more: Vice City Stories is played once in the background to tune it.	Sekitar 30 menit lebih lama: Vice City Stories dimainkan sekali di latar belakang untuk menyetelnya.
+The next build uses it.	Dipakai pada build berikutnya.
+The packs couldn't be checked, so the game plays without them: {0}	Paket tidak bisa diperiksa, jadi game berjalan tanpanya: {0}
+The game plays without {0}: {1}	Game berjalan tanpa {0}: {1}
+Made from your disc: {0}	Dibuat dari diskmu: {0}
+Making the swim animations	Membuat animasi renang
+Choose the {0} disc first	Pilih dulu disk {0}
+Build {0} first	Bangun {0} dulu
+No connection	Tidak ada koneksi
+Check your internet connection, then try again.	Periksa koneksi internetmu, lalu coba lagi.
+A program is missing a library	Sebuah program kekurangan pustaka
+Build again. If it comes back, make a report to get help.	Bangun lagi. Jika muncul lagi, buat laporan untuk minta bantuan.
+Visual Studio couldn't be used	Visual Studio tidak bisa dipakai
+Open the Visual Studio Installer and choose More > Repair.	Buka Visual Studio Installer dan pilih More > Repair.
+Your own app	Aplikasimu sendiri
+With a sideload tool and your Apple ID	Dengan alat sideload dan Apple ID kamu
+Choose the iPhone app first	Pilih aplikasi iPhone dulu
+It is the .ipa on the release page.	Itu file .ipa di halaman rilis.
+The iPhone app and your game don't fit together	Aplikasi iPhone dan gamemu tidak cocok
+Take the .ipa and this program from the same release, then try again.	Ambil .ipa dan program ini dari rilis yang sama, lalu coba lagi.
+Making your iPhone app	Membuat aplikasi iPhone kamu
+Choose the iPhone app (.ipa)	Pilih aplikasi iPhone (.ipa)
+iPhone app (*.ipa)	Aplikasi iPhone (*.ipa)
+Use Xcode instead	Pakai Xcode saja
+Download the iPhone app (.ipa) from the release page, then choose it here. It has no game in it yet.	Unduh aplikasi iPhone (.ipa) dari halaman rilis, lalu pilih di sini. Belum ada game di dalamnya.
+Choose the app (.ipa)	Pilih aplikasi (.ipa)
+Puts your game into the app and saves it as a new file. You don't need a Mac for this.	Memasukkan gamemu ke aplikasi dan menyimpannya sebagai file baru. Kamu tidak perlu Mac untuk ini.
+Choose the iPhone app first.	Pilih aplikasi iPhone dulu.
+Your game is in this file, so don't share it.	Gamemu ada di file ini, jadi jangan dibagikan.
+Make my iPhone app	Buat aplikasi iPhone saya
+Connect your iPhone or iPad, open a sideload tool such as iloader, sign in with your Apple ID and install your file.	Sambungkan iPhone atau iPad, buka alat sideload seperti iloader, masuk dengan Apple ID, lalu pasang filemu.
+THEN, ON THE DEVICE	LALU, DI PERANGKAT
+No Xcode? Make a file	Tanpa Xcode? Buat file
+Your iPhone app is ready. Don't share it: your game is in it.	Aplikasi iPhone kamu siap. Jangan dibagikan: gamemu ada di dalamnya.
+Build files	File build
+Delete build files	Hapus file build
+Delete build files?	Hapus file build?
+Deleting build files	Menghapus file build
+Deleted build files: {0} freed.	File build dihapus: {0} dibebaskan.
+Couldn't delete the build files: {0}	File build tidak bisa dihapus: {0}
+This only frees disk space ({0}). It does not make the game faster.	Ini hanya membebaskan ruang disk ({0}). Gamenya tidak jadi lebih cepat.
+The game keeps working, but the next update has to build everything again. That can take 10 to 30 minutes or more. Only do this if you need the space.	Gamenya tetap jalan, tetapi pembaruan berikutnya harus membangun semuanya lagi. Itu bisa makan waktu 10 sampai 30 menit atau lebih. Lakukan ini hanya kalau kamu butuh ruangnya.
+Another program is using a file in {0}. Close it and try again. No build files were deleted.	Program lain sedang memakai file di {0}. Tutup program itu dan coba lagi. Tidak ada file build yang dihapus.
+The build files were deleted, so everything is built again. That can take 10 to 30 minutes or more.	File build sudah dihapus, jadi semuanya dibangun ulang. Ini bisa memakan waktu 10 sampai 30 menit atau lebih.
+Comparing it with your disc image	Membandingkannya dengan image disc-mu
+Couldn't write {0}. Is the drive full or read-only?	Tidak bisa menulis {0}. Apakah drive penuh atau hanya-baca?
+Drop your .iso or .chd here	Taruh .iso atau .chd-mu di sini
+libchdr (compressed disc images)	libchdr (image disc terkompresi)
+libchdr (compressed disc images, Android source)	libchdr (image disc terkompresi, kode sumber Android)
+Make the disc image smaller	Perkecil image disc
+Make the smaller copy	Buat salinan yang lebih kecil
+Makes a smaller copy (.chd) next to your .iso, about {0} instead of {1}, and checks it. The game then uses the copy and plays the same. Your .iso stays.	Membuat salinan yang lebih kecil (.chd) di sebelah .iso-mu, sekitar {0} alih-alih {1}, lalu memeriksanya. Game lalu memakai salinan itu dan berjalan sama saja. .iso-mu tetap ada.
+Making the disc image smaller	Memperkecil image disc
+Not a disc image	Bukan image disc
+NOT A DISC IMAGE	BUKAN IMAGE DISC
+Not enough free space: this needs {0}, and {1} is free.	Ruang kosong tidak cukup: butuh {0}, yang kosong {1}.
+PS2 disc image (*.iso, *.chd)	Image disc PS2 (*.iso, *.chd)
+The game now uses the smaller copy. Your .iso is still there: delete it yourself if you want the space.	Game sekarang memakai salinan yang lebih kecil. .iso-mu masih ada: hapus sendiri kalau butuh ruangnya.
+The image is incomplete. Copy the whole file again.	Image tidak lengkap. Salin seluruh file lagi.
+The smaller copy didn't match your disc image, so it was removed. Your disc image is unchanged.	Salinan yang lebih kecil tidak cocok dengan image disc-mu, jadi dihapus. Image disc-mu tidak berubah.
+The unfinished copy is thrown away. Your .iso stays as it is.	Salinan yang belum selesai dibuang. .iso-mu tetap seperti semula.
+This .chd can't be read. The copy may be damaged: copy it again, or choose your .iso.	.chd ini tidak bisa dibaca. Salinannya mungkin rusak: salin lagi, atau pilih .iso-mu.
+This .chd only holds the changes to another .chd, so it can't be used alone. Choose your .iso, or make a .chd from it without a parent.	.chd ini hanya berisi perubahan dari .chd lain, jadi tidak bisa dipakai sendiri. Pilih .iso-mu, atau buat .chd darinya tanpa parent.
+This .chd was made by a very old chdman. Choose your .iso, or make the .chd again with a current chdman.	.chd ini dibuat dengan chdman yang sangat lama. Pilih .iso-mu, atau buat ulang .chd dengan chdman terbaru.
+This disc image can't be made smaller.	Image disc ini tidak bisa dibuat lebih kecil.
+This isn't a readable disc image ({0}).	Ini bukan image disc yang bisa dibaca ({0}).
+Writing the smaller copy	Menulis salinan yang lebih kecil
+{0} can't be read. The copy may be damaged.	{0} tidak bisa dibaca. Salinannya mungkin rusak.
+{0} is already there. Nothing was changed.	{0} sudah ada. Tidak ada yang diubah.
+Make the disc image smaller?	Perkecil image disc?
+It takes a few minutes. You get the space once you delete the .iso yourself. You can also do this later in Settings > Your data.	Butuh beberapa menit. Ruang baru kosong setelah kamu sendiri menghapus .iso-nya. Bisa juga nanti di Pengaturan > Datamu.
+Make it smaller	Perkecil
+Skip	Lewati
+Another program chose this folder, so it can't be changed here.	Program lain memilih folder ini, jadi tidak bisa diubah di sini.
+You can keep your saves somewhere else. They are copied there and nothing is deleted.	Kamu bisa menyimpan save di tempat lain. Save disalin ke sana dan tidak ada yang dihapus.
+A .psu, .max, .zip, memory card image or save folder. It replaces the saves you have now, which are backed up first.	File .psu, .max, atau .zip, image kartu memori, atau folder simpanan. Ini menggantikan simpananmu yang sekarang, yang dicadangkan dulu.
+Import a PS2 save	Impor simpanan PS2
+The song is added.	Lagunya sudah ditambahkan.
+Add a song	Tambah lagu
+Copying the song	Menyalin lagu
+Add .mp3, .ogg, .flac or .wav files to hear them on a radio station. In the game, Settings > Audio > User tracks picks the station.	Tambahkan file .mp3, .ogg, .flac, atau .wav untuk mendengarnya di stasiun radio. Stasiunnya dipilih di dalam game: Pengaturan > Audio > User tracks.
+This update needs a new game pack. Your saves, settings and disc are still here. Make the pack on a computer (Mobile > Prepare game pack), copy the {0} file here and choose it.	Pembaruan ini butuh paket game baru. Simpanan, pengaturan, dan diskmu masih di sini. Buat paket di komputer (Seluler > Siapkan paket game), salin file {0} ke sini dan pilih.
+A mod that changes missions wants a new game. Your old saves stay as they are.	Mod yang mengubah misi perlu permainan baru. Simpanan lamamu tetap seperti semula.
+They turn off until you start the game again when you use the trainer, or play with a mod that changes missions or data.	Pencapaian mati sampai game dimulai lagi bila kamu memakai trainer, atau bermain dengan mod yang mengubah misi atau data.
+Sharper pictures and the PC version's new trees, buildings and ground, for the PS2 game. Most of the town and the school get them.	Gambar yang lebih tajam dan pohon, bangunan, serta tanah baru dari versi PC, untuk game PS2. Sebagian besar kota dan sekolah mendapatkannya.
+Made for the PC version, the Scholarship Edition. Take the file UPDT 0.5.1 and drop the .rar here as it is.	Dibuat untuk versi PC, Scholarship Edition. Ambil file UPDT 0.5.1 dan jatuhkan .rar-nya di sini apa adanya.
+By WilliamPortoDs.	Oleh WilliamPortoDs.
+The pictures and the PC version's world models are both used.	Gambar dan model dunia dari versi PC sama-sama dipakai.
+Its new trees, walls and planters keep the PS2 game's collision, so you can walk through some of them.	Pohon, dinding, dan pot tanaman barunya tetap memakai tabrakan game PS2, jadi kamu bisa menembus sebagiannya.
+Pictures and models load when they are first needed, so a new place may show the old ones for a few seconds.	Gambar dan model dimuat saat pertama kali dibutuhkan, jadi tempat baru bisa menampilkan yang lama selama beberapa detik.
+It takes about 4 GB on the disk once installed.	Setelah dipasang, butuh sekitar 4 GB di disk.
+Big texture packs use a lot of memory. On a phone with little memory the game may close.	Paket tekstur besar memakai banyak memori. Di ponsel dengan memori kecil, game bisa tertutup.
+Its models of people, clothes and bikes are not used yet.	Model orang, pakaian, dan sepedanya belum dipakai.
+Missions with new parts and restored lines, new things to collect, and changes to the free roam, for the PS2 game. A new game starts and the first mission runs here. It has not been played through.	Misi dengan bagian baru dan dialog yang dikembalikan, barang baru untuk dikumpulkan, dan perubahan pada mode bebas, untuk game PS2. Di sini game baru dimulai dan misi pertama berjalan. Belum dimainkan sampai tamat.
+Take the PS2 file of version 1.12. Its own steps say to rebuild the disc image: you do not need to, drop the .rar here.	Ambil file PS2 versi 1.12. Langkah-langkahnya sendiri menyuruh membuat ulang image disk: tidak perlu, jatuhkan .rar-nya di sini.
+By tupakka1.	Oleh tupakka1.
+Start a new game for it: an old save keeps the missions as they were.	Mulai game baru untuknya: save lama menyimpan misi seperti dulu.
+Only the start and the first mission have been played here.	Di sini baru awal dan misi pertama yang dimainkan.
+The whole world is mirrored left to right, and so are the controls. The HUD stays readable.	Seluruh dunia dicerminkan dari kiri ke kanan, kontrolnya juga. HUD tetap terbaca.
+A script for Derpy's Script Loader: drop the .zip here, you do not need the loader.	Skrip untuk Derpy's Script Loader: taruh .zip di sini, kamu tidak perlu loader-nya.
+By derpy54320.	Oleh derpy54320.
+The upscaler and the CRT filter rest while the picture is mirrored.	Upscaler dan filter CRT berhenti selama gambar dicerminkan.
+Jimmy mixes the fighting moves of the cliques, with new combos and grabs.	Jimmy mencampur gaya bertarung para geng, dengan kombo dan cengkeraman baru.
+Made for the PC; its files work here. Drop the .rar here: the main version is on, the other versions are on the Mods page.	Dibuat untuk PC; file-nya jalan di sini. Taruh .rar di sini: versi utama menyala, versi lainnya ada di halaman Mod.
+By Devolzre.	Oleh Devolzre.
+Only one difficulty version at a time: each one changes the same file.	Hanya satu versi kesulitan sekaligus: semuanya mengubah file yang sama.
+Start the game once with only the main version on.	Jalankan game sekali hanya dengan versi utama menyala.
+A mini game in three modes: find the bearded lady who ran away from the carnival. Your best time is kept.	Mini game dengan tiga mode: temukan wanita berjanggut yang kabur dari karnaval. Waktu terbaikmu disimpan.
+A script for Derpy's Script Loader: drop the .rar here, you do not need the loader.	Skrip untuk Derpy's Script Loader: taruh .rar di sini, kamu tidak perlu loader-nya.
+By Sycamore Tree.	Oleh Sycamore Tree.
+The game's clock runs slower, so a day lasts longer. Four speeds: Slow is on, switch to another on the Mods page.	Jam di game berjalan lebih lambat, jadi satu hari lebih lama. Empat kecepatan: Lambat menyala, ganti di halaman Mod.
+Called Time Dilation on this page. Drop the .zip here: all four speeds are installed, Slow is on.	Di halaman ini namanya Time Dilation. Taruh .zip di sini: keempat kecepatan dipasang, Lambat menyala.
+By SterlingC32.	Oleh SterlingC32.
+Keep only one speed on at a time.	Nyalakan hanya satu kecepatan sekaligus.
+The radar's map is drawn mirrored on the left of the screen.	Peta radar digambar tercermin di sisi kiri layar.
+The clock stands still in the opening; the slower clock has not been seen yet.	Jam berhenti saat pembukaan; jam yang lebih lambat belum terlihat.
+Only the start has been tried: a whole round of the game was not played.	Baru awalnya yang dicoba: belum ada satu ronde penuh yang dimainkan.

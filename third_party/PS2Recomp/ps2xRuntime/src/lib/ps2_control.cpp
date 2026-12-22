@@ -38,6 +38,11 @@ static void closeSocket(SocketHandle s) { closesocket(s); }
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#if defined(__ANDROID__)
+#include <cstddef>
+#include <cstring>
+#include <sys/un.h> // [sa] the control channel on Android: an abstract local socket (start())
+#endif
 using SocketHandle = int;
 static constexpr SocketHandle kNoSocket = -1;
 static void closeSocket(SocketHandle s) { close(s); }
@@ -70,7 +75,17 @@ namespace ps2control
         };
         std::mutex g_queueMutex;
         std::deque<std::shared_ptr<Command>> g_queue;
-        std::unordered_map<std::string, CommandHandler> g_extraCommands; // [gta-recomp] addCommand (main thread)
+        std::unordered_map<std::string, CommandHandler> g_extraCommands; // [gta-recomp] addCommand
+        std::mutex g_extraMutex; // [sa] guards g_extraCommands: a command can be added from another thread (the GS thread's `grainblend`)
+        bool findExtra(const std::string &verb, CommandHandler &out) // a copy, so the handler runs without the lock
+        {
+            std::lock_guard<std::mutex> lock(g_extraMutex);
+            const auto it = g_extraCommands.find(verb);
+            if (it == g_extraCommands.end())
+                return false;
+            out = it->second;
+            return true;
+        }
 
         struct Release
         {
@@ -101,7 +116,11 @@ namespace ps2control
                 {"mouseleft", platform::KEY_MOUSE_LEFT}, {"mouseright", platform::KEY_MOUSE_RIGHT},
                 {"mousemiddle", platform::KEY_MOUSE_MIDDLE}, {"mouse4", platform::KEY_MOUSE_X1}, {"mouse5", platform::KEY_MOUSE_X2},
                 {"wheelup", platform::KEY_WHEEL_UP}, {"wheeldown", platform::KEY_WHEEL_DOWN},
+                {"insert", platform::KEY_INSERT}, {"slash", platform::KEY_SLASH}, // [sa] trainer menu keys
+                {"backslash", platform::KEY_BACKSLASH}, {"leftbracket", platform::KEY_LEFT_BRACKET}, // [sa] keys PC scripts ask for
+                {"period", platform::KEY_PERIOD}, {"comma", platform::KEY_COMMA}, {"pageup", platform::KEY_PAGE_UP}, {"pagedown", platform::KEY_PAGE_DOWN}, // [sa] comma: the turn signal key
                 {"rshift", platform::KEY_RIGHT_SHIFT}, {"rctrl", platform::KEY_RIGHT_CONTROL}, {"kpenter", platform::KEY_KP_ENTER},
+                {"kpadd", platform::KEY_KP_ADD}, {"kpsubtract", platform::KEY_KP_SUBTRACT}, // [sa] the keypad's menu keys (kp0 .. kp9 below)
             };
             for (const Named &n : named)
                 if (name == n.name)
@@ -110,6 +129,8 @@ namespace ps2control
                 return platform::KEY_A + (name[0] - 'a');
             if (name.size() == 1 && std::isdigit(static_cast<unsigned char>(name[0])))
                 return platform::KEY_ZERO + (name[0] - '0');
+            if (name.size() == 3 && name[0] == 'k' && name[1] == 'p' && std::isdigit(static_cast<unsigned char>(name[2])))
+                return platform::KEY_KP_0 + (name[2] - '0'); // [sa] kp0 .. kp9: the numpad in the menus
             if (name.size() >= 2 && name[0] == 'f')
             {
                 const int n = std::atoi(name.c_str() + 1);
@@ -222,19 +243,37 @@ namespace ps2control
                 setInjected(key, true);
                 g_releases.push_back({key, ps2x::hostNow() + std::chrono::milliseconds(ms), command});
             }
+            else if (verb == "wheel") // [sa] wheel <x> <y> [flipped] [shift]: a synthetic mouse wheel event (platform::injectWheel)
+            {
+                float x = 0.0f, y = 0.0f;
+                if (!(in >> x >> y))
+                {
+                    command->reply.set_value("error usage: wheel <x> <y> [flipped] [shift]");
+                    return;
+                }
+                bool flipped = false, shift = g_injected[platform::KEY_LEFT_SHIFT].load() || g_injected[platform::KEY_RIGHT_SHIFT].load();
+                for (std::string w; in >> w;)
+                {
+                    flipped |= w == "flipped";
+                    shift |= w == "shift";
+                }
+                platform::injectWheel(x, y, flipped, shift);
+                command->reply.set_value(std::string("ok shift=") + (shift ? "1" : "0") + (flipped ? " flipped" : ""));
+            }
             else if (verb == "perf")
                 command->reply.set_value("ok " + ps2perf::summaryLine());
             else if (verb == "quit")
             {
                 command->reply.set_value("ok");
+                std::fprintf(stderr, "[stop] control command `quit`\n"); // [sa] who asked for the stop (a soak that ends "silently")
                 quit();
             }
-            else if (auto extra = g_extraCommands.find(verb); extra != g_extraCommands.end())
+            else if (CommandHandler extra; findExtra(verb, extra))
             {
                 std::string args;
                 std::getline(in >> std::ws, args);
                 auto once = std::make_shared<std::atomic<bool>>(false);
-                extra->second(args, [command, once](const std::string &answer) {
+                extra(args, [command, once](const std::string &answer) {
                     if (!once->exchange(true))
                         command->reply.set_value(answer);
                 });
@@ -243,6 +282,7 @@ namespace ps2control
                 command->reply.set_value("error unknown command '" + verb + "' (ping, screenshot, key, press, perf, quit" +
                                          [] {
                                              std::string names;
+                                             std::lock_guard<std::mutex> lock(g_extraMutex);
                                              for (const auto &[name, handler] : g_extraCommands)
                                                  names += ", " + name;
                                              return names;
@@ -251,7 +291,46 @@ namespace ps2control
         }
     }
 
-    void addCommand(const std::string &verb, CommandHandler handler) { g_extraCommands[verb] = std::move(handler); }
+    void addCommand(const std::string &verb, CommandHandler handler)
+    {
+        std::lock_guard<std::mutex> lock(g_extraMutex);
+        g_extraCommands[verb] = std::move(handler);
+    }
+
+    void runCommand(const std::string &line, Reply reply) // [sa]
+    {
+        std::istringstream in(line);
+        std::string verb, args;
+        in >> verb;
+        std::getline(in >> std::ws, args);
+        if (verb == "perf")
+            return reply("ok " + ps2perf::summaryLine());
+        CommandHandler extra;
+        if (!findExtra(verb, extra))
+            return reply("error unknown command '" + verb + "'");
+        auto once = std::make_shared<std::atomic<bool>>(false);
+        extra(args, [reply, once](const std::string &answer) {
+            if (!once->exchange(true))
+                reply(answer);
+        });
+    }
+
+    namespace
+    {
+        std::function<void(const FrameAccess &)> g_frameHook; // [sa] setFrameHook (main thread)
+        std::vector<std::function<void(const FrameAccess &)>> g_moreFrameHooks; // [sa] addFrameHook
+    }
+
+    void setFrameHook(std::function<void(const FrameAccess &frame)> hook) { g_frameHook = std::move(hook); }
+    void addFrameHook(std::function<void(const FrameAccess &frame)> hook) { g_moreFrameHooks.push_back(std::move(hook)); }
+    bool frameHookSet() { return static_cast<bool>(g_frameHook) || !g_moreFrameHooks.empty(); }
+    void runFrameHook(const FrameAccess &frame)
+    {
+        if (g_frameHook)
+            g_frameHook(frame);
+        for (const auto &hook : g_moreFrameHooks)
+            hook(frame);
+    }
 
     void requestScreenshot(const std::string &path, Done done)
     {
@@ -285,6 +364,8 @@ namespace ps2control
     {
         if (key >= 0 && key < kKeys && g_injected[key].load(std::memory_order_relaxed))
             return true;
+        if (platform::injectedWheelDown(key)) // [sa] the `wheel` command's notches
+            return true;
         return physicalInputOn() && platform::keyDown(key);
     }
 
@@ -305,6 +386,31 @@ namespace ps2control
         WSADATA wsa;
         if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0)
             return;
+#endif
+#if defined(__ANDROID__)
+        // [sa] An app without the INTERNET permission may not open TCP sockets; an abstract local socket needs none and is
+        // reached from the computer with `adb forward tcp:<port> localabstract:sa_control` (tools/phone.py control).
+        // PS2X_CONTROL_PORT is not used here: one game runs on a phone.
+        g_listen = socket(AF_UNIX, SOCK_STREAM, 0);
+        if (g_listen == kNoSocket)
+            return;
+        sockaddr_un local{};
+        local.sun_family = AF_UNIX;
+        static const char kName[] = "sa_control";
+        std::memcpy(local.sun_path + 1, kName, sizeof(kName) - 1); // sun_path[0] = 0: the abstract namespace
+        const socklen_t len = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + 1 + sizeof(kName) - 1);
+        if (bind(g_listen, reinterpret_cast<sockaddr *>(&local), len) != 0 || listen(g_listen, 4) != 0)
+        {
+            std::fprintf(stderr, "[control] cannot listen on @%s\n", kName);
+            closeSocket(g_listen);
+            g_listen = kNoSocket;
+            return;
+        }
+        (void)port;
+        g_running.store(true);
+        g_server = std::thread(serverLoop);
+        std::fprintf(stderr, "[control] listening on @%s (adb forward tcp:<port> localabstract:%s)\n", kName, kName);
+        return;
 #endif
         g_listen = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
         if (g_listen == kNoSocket)

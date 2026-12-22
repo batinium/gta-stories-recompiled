@@ -1,15 +1,14 @@
 // [ios] The app shell (ios_app.h): the app's folders, the memory it may use, and the picked disc's bookmark. The launcher
-// screen is ios_launcher.mm. Adapted from gta-sa-ps2-recomp's src/ios/ios_app.mm (same author, GPL-3.0).
+// screen is the shared one (ios_launcher.mm); the old UIKit launcher is ios_launcher_legacy.mm.
 //
-// The disc image is never copied: the document picker opens it in place (iCloud Drive, On My iPad, a USB drive) and a
-// security-scoped bookmark to it (one per game) is kept in Library/Application Support/GTAStoriesRecomp, so it is found
-// again at the next start. A disc in the app's Documents folder (put there with the Files app or `tools/ios.py push-disc`) is used when no
-// disc was picked.
+// The disc image is never copied unless the player asks: the document picker opens it in place (iCloud Drive, On My
+// iPad, a USB drive) and a security-scoped bookmark to it is kept in the app's private data folder, so it is
+// found again at the next start. A disc in the app's Documents folder (put there with the Files app or
+// `tools/ios.py push-disc`) is used when no disc was picked.
 #import <Foundation/Foundation.h>
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 #import <UIKit/UIKit.h>
 
-#include "disc/iso_image.h"
-#include "disc/known_games.h"
 #include "ios/ios_app.h"
 
 #include <os/proc.h>
@@ -17,6 +16,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+
+#ifndef SA_IOS_FOLDER // the private data folder's name in Library/Application Support: another game's app gives its own (CMake)
+#define SA_IOS_FOLDER "GTASARecomp"
+#endif
 
 namespace
 {
@@ -30,7 +33,7 @@ namespace
     }
 }
 
-namespace vcs_ios
+namespace sa_ios
 {
     std::string documentsDir()
     {
@@ -40,17 +43,29 @@ namespace vcs_ios
 
     std::string supportDir()
     {
-        static const std::string dir = ensureDir(NSApplicationSupportDirectory, @"GTAStoriesRecomp");
+        static const std::string dir = ensureDir(NSApplicationSupportDirectory, @SA_IOS_FOLDER);
         return dir;
     }
 
     double availableMemoryMb() { return static_cast<double>(os_proc_available_memory()) / (1024.0 * 1024.0); }
 
-    std::string discBookmarkPath(const std::string &gameId) { return supportDir() + "/disc-" + gameId + ".bookmark"; }
-
-    NSURL *resolveDiscBookmark(const std::string &gameId)
+    std::string modsDir()
     {
-        const std::string file = discBookmarkPath(gameId);
+        static const std::string dir = [] {
+            const char *env = sa_env::nonEmpty("SA_MODS_DIR");
+            const std::string d = env ? std::string(env) : documentsDir() + "/mods";
+            // mods/ and its inbox mods/_install exist from the first start, so the Files app shows them before an install
+            [NSFileManager.defaultManager createDirectoryAtPath:@((d + "/_install").c_str()) withIntermediateDirectories:YES attributes:nil error:nil];
+            return d;
+        }();
+        return dir;
+    }
+
+    std::string discBookmarkPath(const std::string &game) { return supportDir() + "/disc" + (game.empty() ? "" : "-" + game) + ".bookmark"; }
+
+    NSURL *resolveDiscBookmark(const std::string &game)
+    {
+        const std::string file = discBookmarkPath(game);
         NSData *data = [NSData dataWithContentsOfFile:@(file.c_str())];
         if (!data)
             return nil;
@@ -59,11 +74,11 @@ namespace vcs_ios
         NSURL *url = [NSURL URLByResolvingBookmarkData:data options:0 relativeToURL:nil bookmarkDataIsStale:&stale error:&err];
         if (!url)
         {
-            std::fprintf(stderr, "[ios] %s disc bookmark: %s\n", gameId.c_str(), err.localizedDescription.UTF8String);
+            std::fprintf(stderr, "[ios] disc bookmark: %s\n", err.localizedDescription.UTF8String);
             return nil;
         }
         if (![url startAccessingSecurityScopedResource])
-            std::fprintf(stderr, "[ios] %s disc bookmark: no access to %s (picked again?)\n", gameId.c_str(), url.path.UTF8String);
+            std::fprintf(stderr, "[ios] disc bookmark: no access to %s (picked again?)\n", url.path.UTF8String);
         if (stale) // moved or renamed: renewed while access is open
         {
             NSData *fresh = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil];
@@ -72,34 +87,17 @@ namespace vcs_ios
         return url;
     }
 
-    bool saveDiscBookmark(const std::string &gameId, NSURL *url)
+    bool saveDiscBookmark(NSURL *url, const std::string &game)
     {
         NSError *err = nil;
         NSData *bookmark = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&err];
         if (!bookmark)
         {
-            std::fprintf(stderr, "[ios] %s disc bookmark not saved: %s\n", gameId.c_str(), err.localizedDescription.UTF8String);
+            std::fprintf(stderr, "[ios] disc bookmark not saved: %s\n", err.localizedDescription.UTF8String);
             return false;
         }
-        return [bookmark writeToFile:@(discBookmarkPath(gameId).c_str()) atomically:YES];
+        return [bookmark writeToFile:@(discBookmarkPath(game).c_str()) atomically:YES];
     }
 
-    void forgetDiscBookmark(const std::string &gameId)
-    {
-        [NSFileManager.defaultManager removeItemAtPath:@(discBookmarkPath(gameId).c_str()) error:nil];
-    }
-
-    std::string detectGame(const std::string &discPath)
-    {
-        vcs::IsoImage iso;
-        if (!iso.open(discPath))
-            return {};
-        for (const vcs::disc::KnownGame *game : vcs::disc::kKnownGames)
-        {
-            vcs::IsoEntry entry;
-            if (iso.find(game->elfName, entry))
-                return game->id;
-        }
-        return {};
-    }
+    void forgetDiscBookmark(const std::string &game) { [NSFileManager.defaultManager removeItemAtPath:@(discBookmarkPath(game).c_str()) error:nil]; }
 }

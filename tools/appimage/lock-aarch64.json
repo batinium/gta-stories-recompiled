@@ -1,0 +1,1613 @@
+{
+ "format": 1,
+ "ubuntu_snapshot": "20261201T000000Z",
+ "llvm": 20,
+ "gcc": 12,
+ "downloads": [
+  {
+   "id": "clang-20",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/clang-20_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 149070,
+   "sha256": "efba138273881903d29f8599fbe7757e4b13bdce1cbaf07619bf0c79da8b7600"
+  },
+  {
+   "id": "gcc-12-base",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-12/gcc-12-base_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 215822,
+   "sha256": "b2bc566681989941dd059d6391b01c41854857f26d83c53358287d620dfb0fd4"
+  },
+  {
+   "id": "libapparmor1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "3.0.4-2ubuntu2.5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/a/apparmor/libapparmor1_3.0.4-2ubuntu2.5_arm64.deb",
+   "size": 39470,
+   "sha256": "8fb8b7ae7e5c750f733939757fe56cdec749978fddcf934e083c439d5d01c4e2"
+  },
+  {
+   "id": "libasound2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.2.6.1-1ubuntu1.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/a/alsa-lib/libasound2_1.2.6.1-1ubuntu1.3_arm64.deb",
+   "size": 379580,
+   "sha256": "4b51e86e51b9a95e3b620846961f150dc91bca7055e3f321953562ed2f454598"
+  },
+  {
+   "id": "libasound2-data",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.2.6.1-1ubuntu1.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/a/alsa-lib/libasound2-data_1.2.6.1-1ubuntu1.3_all.deb",
+   "size": 19308,
+   "sha256": "71365613d173b6b85d2aba7935cc08b01274e317735e16aaffb5c82b87b32e11"
+  },
+  {
+   "id": "libasound2-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.2.6.1-1ubuntu1.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/a/alsa-lib/libasound2-dev_1.2.6.1-1ubuntu1.3_arm64.deb",
+   "size": 109596,
+   "sha256": "506d63558bda207fbcd5e4bc1ff426af775df1efd3db82bc87d2b1cd58682c79"
+  },
+  {
+   "id": "libasyncns0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.8-6build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/liba/libasyncns/libasyncns0_0.8-6build2_arm64.deb",
+   "size": 12548,
+   "sha256": "22fb1282cd824e0dd8d98f59445d4e825ea44c889f3253cc55534cf728d05226"
+  },
+  {
+   "id": "libatomic1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-12/libatomic1_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 10718,
+   "sha256": "936154d57c566aebc0842cf0451b694539e61ca65617d707aa89b4db07285eb1"
+  },
+  {
+   "id": "libbrotli-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.0.9-2ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/b/brotli/libbrotli-dev_1.0.9-2ubuntu0.1_arm64.deb",
+   "size": 338440,
+   "sha256": "cd9806eac69e58e423c14ccf82aaf3efb4d5a9a3d3110745800e8c8c8ecc6713"
+  },
+  {
+   "id": "libbrotli1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.0.9-2ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/b/brotli/libbrotli1_1.0.9-2ubuntu0.1_arm64.deb",
+   "size": 313690,
+   "sha256": "0075f476b18224d11d4643ffc353905343b74768995b4ad311b3e2bec5cf0455"
+  },
+  {
+   "id": "libbsd0",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "0.11.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libb/libbsd/libbsd0_0.11.5-1_arm64.deb",
+   "size": 43662,
+   "sha256": "19703bfe6fde9a161e42f5107451a46cc182a62dd0621a55d06aec7dc372991d"
+  },
+  {
+   "id": "libc6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.35-0ubuntu3.18",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/glibc/libc6_2.35-0ubuntu3.18_arm64.deb",
+   "size": 2709712,
+   "sha256": "552390697756c005f8eff39b03392b2d8c6e148420c3e237d779fb44e54b5e72"
+  },
+  {
+   "id": "libc6-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.35-0ubuntu3.18",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/glibc/libc6-dev_2.35-0ubuntu3.18_arm64.deb",
+   "size": 1548526,
+   "sha256": "debdc254b6dd8a95d91411475683b589e2094bfa7c5038b4fc5408120d3f3eab"
+  },
+  {
+   "id": "libcap2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:2.44-1ubuntu0.22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libc/libcap2/libcap2_2.44-1ubuntu0.22.04.3_arm64.deb",
+   "size": 18544,
+   "sha256": "7a8eb6549355a16f327ede574f12e6ebed983b52ab38ce4a618e6e9274b9d4f5"
+  },
+  {
+   "id": "libclang-common-20-dev",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/libclang-common-20-dev_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 806924,
+   "sha256": "075332035b28f961c215e39416621b25f41908d39daab5f6ea6e099fd008e9ba"
+  },
+  {
+   "id": "libclang-cpp20",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/libclang-cpp20_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 13883832,
+   "sha256": "7a63721d16c0025faafb91006ab6c760483c9bf2ef1589159a32632b3f998766"
+  },
+  {
+   "id": "libcrypt-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:4.4.27-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcrypt/libcrypt-dev_4.4.27-1_arm64.deb",
+   "size": 118918,
+   "sha256": "17805b64d386655edca4aafbf01e6b89bd3b9a35cde7a31da964dd766ad9c5b6"
+  },
+  {
+   "id": "libcrypt1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:4.4.27-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcrypt/libcrypt1_4.4.27-1_arm64.deb",
+   "size": 86850,
+   "sha256": "fb5f8d59de95bbb118a635e83e2a92077e13c6d297980dae3119df057bf88111"
+  },
+  {
+   "id": "libdbus-1-3",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.12.20-2ubuntu4.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/d/dbus/libdbus-1-3_1.12.20-2ubuntu4.1_arm64.deb",
+   "size": 187306,
+   "sha256": "2a0c67f581bca221f63db6a6ecfb19da78cd2581f78d7690e6758ca7ca9a656e"
+  },
+  {
+   "id": "libdbus-1-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.12.20-2ubuntu4.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/d/dbus/libdbus-1-dev_1.12.20-2ubuntu4.1_arm64.deb",
+   "size": 192136,
+   "sha256": "41880f59b6152d427d828a532ab956e62ccd5e2c4c0206099d5c1ca28987b4d5"
+  },
+  {
+   "id": "libdecor-0-0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.1.0-3build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdecor-0/libdecor-0-0_0.1.0-3build1_arm64.deb",
+   "size": 14914,
+   "sha256": "f525f5ebfd595e5a53e076df9189909e17bdb927c23740ca65797ed3cf1e8d17"
+  },
+  {
+   "id": "libdecor-0-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.1.0-3build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdecor-0/libdecor-0-dev_0.1.0-3build1_arm64.deb",
+   "size": 5538,
+   "sha256": "017fe8510f0852827b03072ec69dbfefea2c1dd3d109aa732430f6b05b7d6eaa"
+  },
+  {
+   "id": "libdrm-amdgpu1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-amdgpu1_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 19808,
+   "sha256": "4f744c730bf25f73019026a8e6e64294d65d52cbfe5b6a7b9bdde9b0f65a8a24"
+  },
+  {
+   "id": "libdrm-common",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-common_2.4.113-2~ubuntu0.22.04.1_all.deb",
+   "size": 5450,
+   "sha256": "35a306712d8b15b30c42ecd73ec087813eb01c0b3125dc8f7ca2b5134e133522"
+  },
+  {
+   "id": "libdrm-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-dev_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 248940,
+   "sha256": "6656f691de1d4a5f9ce6d6c8aa052596fe9530f7277712d58ba7e40b97f35122"
+  },
+  {
+   "id": "libdrm-etnaviv1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-etnaviv1_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 12240,
+   "sha256": "d3bcec922a63a398b0a226670e23d2c631c37580548a5702f055026cfd65763a"
+  },
+  {
+   "id": "libdrm-freedreno1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-freedreno1_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 19982,
+   "sha256": "4bde20458ad1fcbb90425508fd4490d0cfa1f2452035c13cd36b69e73ca3a892"
+  },
+  {
+   "id": "libdrm-nouveau2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-nouveau2_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 17460,
+   "sha256": "58874586a1b66d0dfb8db4cbeda58edb220049f7cc929a82f1634fd3a60058c4"
+  },
+  {
+   "id": "libdrm-radeon1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-radeon1_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 21184,
+   "sha256": "56d06234dc4de2767a489a403c1963a6081e4cf74868bf05aaee2b828e9950a1"
+  },
+  {
+   "id": "libdrm-tegra0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm-tegra0_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 9648,
+   "sha256": "60fc2e0f0291d6cf0611a3783c4435ae9dfd153a5a58002b1186bf1c14ee96ac"
+  },
+  {
+   "id": "libdrm2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.113-2~ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libd/libdrm/libdrm2_2.4.113-2~ubuntu0.22.04.1_arm64.deb",
+   "size": 39086,
+   "sha256": "d61b3eb23638adaed392ae6f48cf9f6ec997d089baecc357663b196c578777b8"
+  },
+  {
+   "id": "libedit2",
+   "kind": "deb",
+   "roles": [
+    "toollib"
+   ],
+   "version": "3.1-20210910-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libe/libedit/libedit2_3.1-20210910-1build1_arm64.deb",
+   "size": 95970,
+   "sha256": "7445804608b7feef2484dd217203574323c49f2a6530d92b78bd65a2e5ab4657"
+  },
+  {
+   "id": "libegl-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libegl-dev_1.4.0-1_arm64.deb",
+   "size": 17958,
+   "sha256": "1f53fa94e44de1e386c11a7b84f441b4e67afe632264af0437fcc3a5d43efb4e"
+  },
+  {
+   "id": "libegl1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libegl1_1.4.0-1_arm64.deb",
+   "size": 28772,
+   "sha256": "13227c1e594d4e6457831f3ef4eb2dff2614dc65e4622f69f2de0105d0acce54"
+  },
+  {
+   "id": "libexpat1",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "tool"
+   ],
+   "version": "2.4.7-1ubuntu0.10",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/e/expat/libexpat1_2.4.7-1ubuntu0.10_arm64.deb",
+   "size": 91578,
+   "sha256": "4159a3f9a95240f2f1c9d48739b71abcd6186d97e56d35dbfe733ed56564bd4e"
+  },
+  {
+   "id": "libexpat1-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.4.7-1ubuntu0.10",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/e/expat/libexpat1-dev_2.4.7-1ubuntu0.10_arm64.deb",
+   "size": 137218,
+   "sha256": "72fd38017f606b7ddebf4577009417534fa978d8993882ef367033c8e2fbcb8b"
+  },
+  {
+   "id": "libffi-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "3.4.2-4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libf/libffi/libffi-dev_3.4.2-4_arm64.deb",
+   "size": 60982,
+   "sha256": "7b8e581135ba91fa1de20f17e7fd7923c8f93efc5b30a9bb95d916cb8ac1bfa5"
+  },
+  {
+   "id": "libffi8",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "tool",
+    "toollib"
+   ],
+   "version": "3.4.2-4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libf/libffi/libffi8_3.4.2-4_arm64.deb",
+   "size": 21338,
+   "sha256": "a0cdf938e8da19bd2252c681f80268609a32d06496a1f8d0ebe1fa41debec697"
+  },
+  {
+   "id": "libflac8",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.3.3-2ubuntu0.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/flac/libflac8_1.3.3-2ubuntu0.2_arm64.deb",
+   "size": 96586,
+   "sha256": "65e7a3da61f2f868befc17dc983bdfae3139a8bd348e086a0e053bb3d9b2747d"
+  },
+  {
+   "id": "libfontconfig-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.13.1-4.2ubuntu5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/fontconfig/libfontconfig-dev_2.13.1-4.2ubuntu5_arm64.deb",
+   "size": 153818,
+   "sha256": "529620d9272d60212da687eace670b97c357ae82904afb4180445ef0c529a835"
+  },
+  {
+   "id": "libfontconfig1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.13.1-4.2ubuntu5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/fontconfig/libfontconfig1_2.13.1-4.2ubuntu5_arm64.deb",
+   "size": 134742,
+   "sha256": "4acdc48678549bfd1b7b0cc3b976d754fc08dea0643ca6806ffc913fb0e9ade4"
+  },
+  {
+   "id": "libfreetype-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.11.1+dfsg-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/freetype/libfreetype-dev_2.11.1+dfsg-1ubuntu0.4_arm64.deb",
+   "size": 556382,
+   "sha256": "1e0090fb4488793259d2e4a058af177d3ff30cd1fd72b5e79a3d36c9fc75a945"
+  },
+  {
+   "id": "libfreetype6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.11.1+dfsg-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/freetype/libfreetype6_2.11.1+dfsg-1ubuntu0.4_arm64.deb",
+   "size": 382430,
+   "sha256": "b23caf185b629e45d931204a5911f599e437870d1af64028f2db1f5bec53dc51"
+  },
+  {
+   "id": "libfreetype6-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.11.1+dfsg-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/f/freetype/libfreetype6-dev_2.11.1+dfsg-1ubuntu0.4_arm64.deb",
+   "size": 8306,
+   "sha256": "4ca104385d902c66d38ee700413504572431e7a18a886a3bb0ae05cf88716ff1"
+  },
+  {
+   "id": "libgbm-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "23.2.1-1ubuntu3.1~22.04.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/m/mesa/libgbm-dev_23.2.1-1ubuntu3.1~22.04.4_arm64.deb",
+   "size": 9538,
+   "sha256": "4c7fb262aa8b4335d956f98e0d3f74b08dfbcbfdb0aa0f4b8071b273fc17f6ca"
+  },
+  {
+   "id": "libgbm1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "23.2.1-1ubuntu3.1~22.04.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/m/mesa/libgbm1_23.2.1-1ubuntu3.1~22.04.4_arm64.deb",
+   "size": 33764,
+   "sha256": "3cba5492a75b87677b4a81fe2cee27d35ec9795b43edfd9e2b842c7247392df0"
+  },
+  {
+   "id": "libgcc-12-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-12/libgcc-12-dev_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 1167872,
+   "sha256": "370b53ee214186e2e08b5d8dda1835c7a3dbc404651b49e6b9db9a7fb222c847"
+  },
+  {
+   "id": "libgcc-s1",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-12/libgcc-s1_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 39702,
+   "sha256": "46626e1af6b159061e055f843654ee1f0f1e65fa280331ed47ee76ba1b1f6045"
+  },
+  {
+   "id": "libgcrypt20",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.9.4-3ubuntu3.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libgcrypt20/libgcrypt20_1.9.4-3ubuntu3.3_arm64.deb",
+   "size": 464378,
+   "sha256": "bd98a709641e7e61c8798bb84030886a96fd56424b053a6e9996a8391ce20597"
+  },
+  {
+   "id": "libgl-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libgl-dev_1.4.0-1_arm64.deb",
+   "size": 101500,
+   "sha256": "f1a0c13d86e54d43bfe228a5335925dbd88420f5a2e5b1ec93b53059cf31c848"
+  },
+  {
+   "id": "libgl1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libgl1_1.4.0-1_arm64.deb",
+   "size": 114268,
+   "sha256": "0f83135812ad3d5eeaedaf341909a544bfd751e82aaf6364d72b1441609a0b1e"
+  },
+  {
+   "id": "libglvnd0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libglvnd0_1.4.0-1_arm64.deb",
+   "size": 60968,
+   "sha256": "47e4a53b0b3bbf007e2e4e7efb481ec4db4d127914b0d355550092549911a99d"
+  },
+  {
+   "id": "libglx-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libglx-dev_1.4.0-1_arm64.deb",
+   "size": 14118,
+   "sha256": "915b97e30fe99e545ec75164c57accbd33a018da788d45254930c29fab39a43f"
+  },
+  {
+   "id": "libglx0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libglvnd/libglx0_1.4.0-1_arm64.deb",
+   "size": 37108,
+   "sha256": "8309cfbd85a511768035c6641c13120c57cb918845e9f31174691c95b24cd003"
+  },
+  {
+   "id": "libgpg-error0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.43-3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libg/libgpg-error/libgpg-error0_1.43-3_arm64.deb",
+   "size": 69370,
+   "sha256": "ffa9029cdeb2786e0db1f614f3d2205f75f466a66b25e22aa89ecdf814491875"
+  },
+  {
+   "id": "libicu70",
+   "kind": "deb",
+   "roles": [
+    "toollib"
+   ],
+   "version": "70.1-2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/i/icu/libicu70_70.1-2_arm64.deb",
+   "size": 10503646,
+   "sha256": "ac68372cf4a976e6a206858fd9b28c68e49d37d650b9b8653270038a6e7bc174"
+  },
+  {
+   "id": "libllvm20",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/libllvm20_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 29360752,
+   "sha256": "b49391d9cde204df848c268a4966c4604aaa626d7bea3de405c169da7e2f544b"
+  },
+  {
+   "id": "liblz4-1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.9.3-2build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/l/lz4/liblz4-1_1.9.3-2build2_arm64.deb",
+   "size": 57640,
+   "sha256": "3e2274893e0963c758f0d18ba80d033736909373247a7deb211e9ff590a09133"
+  },
+  {
+   "id": "liblzma5",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "5.2.5-2ubuntu1.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xz-utils/liblzma5_5.2.5-2ubuntu1.2_arm64.deb",
+   "size": 98546,
+   "sha256": "e98ef4ff8c23c34fd2fd13a341d69fd1240a0af790682c3afb93dac6c87d995a"
+  },
+  {
+   "id": "libmd0",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "1.0.4-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libm/libmd/libmd0_1.0.4-1build1_arm64.deb",
+   "size": 23844,
+   "sha256": "6f87f19f71411a94ae370f7f9bcf4c7dfb5d4393f11de99634ac3137448ad678"
+  },
+  {
+   "id": "libogg0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.3.5-0ubuntu3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libo/libogg/libogg0_1.3.5-0ubuntu3_arm64.deb",
+   "size": 22376,
+   "sha256": "6072fff3bdc02037b2cc4dd5ee421bdb5a656eb2f70563e940fb0d967ee70332"
+  },
+  {
+   "id": "libopus0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.3.1-0.1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/o/opus/libopus0_1.3.1-0.1build2_arm64.deb",
+   "size": 194984,
+   "sha256": "9a18b90e6757e53a1e84e1ca2328c38fb00563eb93db324e1f84ae39b74d545f"
+  },
+  {
+   "id": "libpciaccess-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.16-3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libp/libpciaccess/libpciaccess-dev_0.16-3_arm64.deb",
+   "size": 22824,
+   "sha256": "f6e725ab50e837aa6a73d5b9ac139d9f8c141e60d900e21cdaa577d5022f3279"
+  },
+  {
+   "id": "libpciaccess0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.16-3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libp/libpciaccess/libpciaccess0_0.16-3_arm64.deb",
+   "size": 18764,
+   "sha256": "7f18c3c5a485505f94dabd68b3b5b6d7948a2fb6b1a7df6030ee53980cf13311"
+  },
+  {
+   "id": "libpipewire-0.3-0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.3.48-1ubuntu3.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pipewire/libpipewire-0.3-0_0.3.48-1ubuntu3.2_arm64.deb",
+   "size": 267426,
+   "sha256": "ed2c017d433d68d8ce438a450d73a4b76088929394f0bf755ea60cc8a689af1c"
+  },
+  {
+   "id": "libpipewire-0.3-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.3.48-1ubuntu3.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pipewire/libpipewire-0.3-dev_0.3.48-1ubuntu3.2_arm64.deb",
+   "size": 48304,
+   "sha256": "c3a77f54573cf02d3bb870a6fc5eca19c3fe94374550c18390a78b7b0846ceef"
+  },
+  {
+   "id": "libpkgconf3",
+   "kind": "deb",
+   "roles": [
+    "tool"
+   ],
+   "version": "1.8.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/universe/p/pkgconf/libpkgconf3_1.8.0-1_arm64.deb",
+   "size": 30240,
+   "sha256": "ad739de1cce86e10a5f10397bbcc496031f16092dd33f7771e2d80d84eef2b20"
+  },
+  {
+   "id": "libpng-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.6.37-3ubuntu0.7",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libp/libpng1.6/libpng-dev_1.6.37-3ubuntu0.7_arm64.deb",
+   "size": 195488,
+   "sha256": "3c6fff89fc8edf036ada997a3ce083c8ade9586b7846509c81c201a9d7c5e56a"
+  },
+  {
+   "id": "libpng16-16",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.6.37-3ubuntu0.7",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libp/libpng1.6/libpng16-16_1.6.37-3ubuntu0.7_arm64.deb",
+   "size": 190574,
+   "sha256": "67f20e8081e52ff3eb67932cb56f476132d48f43db8dd7faf04004b54c17ef4a"
+  },
+  {
+   "id": "libpthread-stubs0-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.4-1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libp/libpthread-stubs/libpthread-stubs0-dev_0.4-1build2_arm64.deb",
+   "size": 5496,
+   "sha256": "0cb8066b799370c14097c0ec18440bfbdd6bb8171b6137fbd87ba369d5244aef"
+  },
+  {
+   "id": "libpulse-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:15.99.1+dfsg1-1ubuntu2.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pulseaudio/libpulse-dev_15.99.1+dfsg1-1ubuntu2.2_arm64.deb",
+   "size": 75610,
+   "sha256": "9d395b36b038003ae9d90687952bfc0e1b199558480ebc09122941219dab7938"
+  },
+  {
+   "id": "libpulse-mainloop-glib0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:15.99.1+dfsg1-1ubuntu2.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pulseaudio/libpulse-mainloop-glib0_15.99.1+dfsg1-1ubuntu2.2_arm64.deb",
+   "size": 11968,
+   "sha256": "8f055fd2d50cfdd48439eb24e3e3bef11809b50b055a99f41904150bba206ec5"
+  },
+  {
+   "id": "libpulse0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:15.99.1+dfsg1-1ubuntu2.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pulseaudio/libpulse0_15.99.1+dfsg1-1ubuntu2.2_arm64.deb",
+   "size": 264516,
+   "sha256": "e3e903b1daef947678f4dd248e035794df36fc1536f96e9214d95f7bc7d848fb"
+  },
+  {
+   "id": "libsndfile1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.0.31-2ubuntu0.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libs/libsndfile/libsndfile1_1.0.31-2ubuntu0.3_arm64.deb",
+   "size": 197450,
+   "sha256": "2dfed4cdee3d36601973bf9d374bacb44ec3ee92c340b74681f76d58caaf18f3"
+  },
+  {
+   "id": "libspa-0.2-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "0.3.48-1ubuntu3.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/p/pipewire/libspa-0.2-dev_0.3.48-1ubuntu3.2_arm64.deb",
+   "size": 82068,
+   "sha256": "54ec5c0b2bd7748b39910ca5db0def64f31019988173e57e8359ec2e4b259df0"
+  },
+  {
+   "id": "libstdc++-12-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/universe/g/gcc-12/libstdc++-12-dev_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 2178686,
+   "sha256": "8b5e4e208168223f7293c1c9ad22a52785a04313be60464db57e1674fec5799b"
+  },
+  {
+   "id": "libstdc++6",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "12.3.0-1ubuntu1~22.04.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/g/gcc-12/libstdc++6_12.3.0-1ubuntu1~22.04.3_arm64.deb",
+   "size": 660980,
+   "sha256": "59d244119e6129c7e9c0897491c0e210e925d15881b2dedcf8965ceb4fbf1aa3"
+  },
+  {
+   "id": "libsystemd0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "249.11-0ubuntu3.23",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/s/systemd/libsystemd0_249.11-0ubuntu3.23_arm64.deb",
+   "size": 312454,
+   "sha256": "a50379fcab4a6b974c5ee983ab2abd4341768a857715f2e8b855d3610dd73389"
+  },
+  {
+   "id": "libtinfo6",
+   "kind": "deb",
+   "roles": [
+    "toollib"
+   ],
+   "version": "6.3-2ubuntu0.3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/n/ncurses/libtinfo6_6.3-2ubuntu0.3_arm64.deb",
+   "size": 103622,
+   "sha256": "971b5fd1cf8f7d68ba00f40d8eec6474fae6a6adbe19883aa42dd2b74c672e4a"
+  },
+  {
+   "id": "libudev-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "249.11-0ubuntu3.23",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/s/systemd/libudev-dev_249.11-0ubuntu3.23_arm64.deb",
+   "size": 20694,
+   "sha256": "71c0b0e8b25acb222eb5768dce54b478b2c4f769573b6b067c08be4b800a933d"
+  },
+  {
+   "id": "libudev1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "249.11-0ubuntu3.23",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/s/systemd/libudev1_249.11-0ubuntu3.23_arm64.deb",
+   "size": 73462,
+   "sha256": "23f6d546ce43012ddc5b24bf9428fd74be20e161f90058287af612f590e82731"
+  },
+  {
+   "id": "libuuid1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.37.2-4ubuntu3.6",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/u/util-linux/libuuid1_2.37.2-4ubuntu3.6_arm64.deb",
+   "size": 24064,
+   "sha256": "2478ccd8df956d8e5cf087bff1471bcd9991838be9c7999e5737d092034c492d"
+  },
+  {
+   "id": "libvorbis0a",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.3.7-1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libv/libvorbis/libvorbis0a_1.3.7-1build2_arm64.deb",
+   "size": 95514,
+   "sha256": "bf1b1c79b8953e077c19fc1015972b2f8e16521e41d4596e2f7e3d91811ea4d0"
+  },
+  {
+   "id": "libvorbisenc2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.3.7-1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libv/libvorbis/libvorbisenc2_1.3.7-1build2_arm64.deb",
+   "size": 82322,
+   "sha256": "b9ce841fed071fadd460971fb835dff9c859b18ad11eff0518b76159bd8193ef"
+  },
+  {
+   "id": "libvulkan-dev",
+   "kind": "deb",
+   "roles": [
+    "headers"
+   ],
+   "version": "1.3.204.1-2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/v/vulkan-loader/libvulkan-dev_1.3.204.1-2_arm64.deb",
+   "size": 891688,
+   "sha256": "af07e4be3d88f80088ab775f68d26f37a0538d12cef79523673f5988e5bba078"
+  },
+  {
+   "id": "libwayland-bin",
+   "kind": "deb",
+   "roles": [
+    "tool"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-bin_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 19904,
+   "sha256": "2a7009aeee48543b8bb7a95a33931b61ce652cb19c4e36a13bf22499fde8a5e0"
+  },
+  {
+   "id": "libwayland-client0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-client0_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 25438,
+   "sha256": "407a155cfc61aa4f9d180883565ae9a8b9fb166a8bc9e0e9392becdc15fd931d"
+  },
+  {
+   "id": "libwayland-cursor0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-cursor0_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 10514,
+   "sha256": "3839d36fa1642329fa4ab7fc9cf2397891010431835110dbf8b4b507a3a328e9"
+  },
+  {
+   "id": "libwayland-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-dev_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 69494,
+   "sha256": "5465b73aa1b144e0e5152edd80a43e19e07eb3f7d0849d1a3fa9f73e337e7c5e"
+  },
+  {
+   "id": "libwayland-egl1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-egl1_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 5516,
+   "sha256": "478fac4402ea2f18318dc3fcb1d70c7c3a14f5b7b736ce895034b289536b8a3e"
+  },
+  {
+   "id": "libwayland-server0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.20.0-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland/libwayland-server0_1.20.0-1ubuntu0.1_arm64.deb",
+   "size": 34146,
+   "sha256": "fb81c068a3b98ca012a21a71c1b031e5d16c5a8423cb112ac86aec8eef556d49"
+  },
+  {
+   "id": "libx11-6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.7.5-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libx11/libx11-6_1.7.5-1ubuntu0.4_arm64.deb",
+   "size": 666120,
+   "sha256": "1b78cb4bc6a5020a1a19025d5cad06fee5187cef5e06ee0e9e55940b366d4197"
+  },
+  {
+   "id": "libx11-data",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.7.5-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libx11/libx11-data_1.7.5-1ubuntu0.4_all.deb",
+   "size": 120156,
+   "sha256": "3e5aa90c2392c053657cb6213dc21426a192ed75461a99db78c864d4b2b8325a"
+  },
+  {
+   "id": "libx11-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.7.5-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libx11/libx11-dev_1.7.5-1ubuntu0.4_arm64.deb",
+   "size": 746180,
+   "sha256": "c7169a0a9dc2f0d9ad0e13c74f364f700d44861656fa9a3d91339197f8eed7ee"
+  },
+  {
+   "id": "libx11-xcb1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.7.5-1ubuntu0.4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libx11/libx11-xcb1_1.7.5-1ubuntu0.4_arm64.deb",
+   "size": 7814,
+   "sha256": "d38b7d6bbcb0d2bee9531594a213b38b4e98f54b73c5e00b75d0b79ede13d1a9"
+  },
+  {
+   "id": "libxau-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.0.9-1build5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxau/libxau-dev_1.0.9-1build5_arm64.deb",
+   "size": 10056,
+   "sha256": "737279863c132a511710a1e438ffe6494553972f55692fe68105fb4ac691dd9a"
+  },
+  {
+   "id": "libxau6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.0.9-1build5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxau/libxau6_1.0.9-1build5_arm64.deb",
+   "size": 7624,
+   "sha256": "077ac2db5df32b02e68e3d4de0b4cc11e0114bf2ee8a94866a437757d1722d92"
+  },
+  {
+   "id": "libxcb-randr0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.14-3ubuntu3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcb/libxcb-randr0_1.14-3ubuntu3_arm64.deb",
+   "size": 18388,
+   "sha256": "93096f58069737b07101b00310aea8c0b82c1321053b052475a868d2b059a54e"
+  },
+  {
+   "id": "libxcb1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.14-3ubuntu3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcb/libxcb1_1.14-3ubuntu3_arm64.deb",
+   "size": 48968,
+   "sha256": "0774d9a96623001eb0bb2d6931b773655deb86de43d4c0840ec5f1dfa85c6810"
+  },
+  {
+   "id": "libxcb1-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.14-3ubuntu3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcb/libxcb1-dev_1.14-3ubuntu3_arm64.deb",
+   "size": 90622,
+   "sha256": "d9b753205597dbc145eb3231304f06f43ff735f2e2bba8870c34d29f4f11b520"
+  },
+  {
+   "id": "libxcursor-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.2.0-2build4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcursor/libxcursor-dev_1.2.0-2build4_arm64.deb",
+   "size": 29208,
+   "sha256": "a172c4b68eaaaafd2da91a3babe0edc86ef683aac783ab0ac8e3a8c5071b1de3"
+  },
+  {
+   "id": "libxcursor1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.2.0-2build4",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxcursor/libxcursor1_1.2.0-2build4_arm64.deb",
+   "size": 20910,
+   "sha256": "d2bde6fd65c2292911d8fdf0970f3a014172ff127c28430f4b1eab52f30221d3"
+  },
+  {
+   "id": "libxdmcp-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.1.3-0ubuntu5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxdmcp/libxdmcp-dev_1.1.3-0ubuntu5_arm64.deb",
+   "size": 26364,
+   "sha256": "429f58df82d9ba02d8c861cc7097d0209bb4769628768ce5d2f5073f6f16e8e1"
+  },
+  {
+   "id": "libxdmcp6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.1.3-0ubuntu5",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxdmcp/libxdmcp6_1.1.3-0ubuntu5_arm64.deb",
+   "size": 10808,
+   "sha256": "aa2a89a256c30844db3831e0b027d31c0d3a9f0e3108aa7dd1310a80fa21b453"
+  },
+  {
+   "id": "libxext-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.3.4-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxext/libxext-dev_1.3.4-1build1_arm64.deb",
+   "size": 85498,
+   "sha256": "64ac3f11bee0dec5beee5d9350937bfe4a0070ac7b2162dba368bea19aa5a06f"
+  },
+  {
+   "id": "libxext6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.3.4-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxext/libxext6_1.3.4-1build1_arm64.deb",
+   "size": 31118,
+   "sha256": "8abb17f19b47e22e0e85b85e7c59ed0cba5faea335e18eccbe499242608e984f"
+  },
+  {
+   "id": "libxfixes-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:6.0.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxfixes/libxfixes-dev_6.0.0-1_arm64.deb",
+   "size": 12514,
+   "sha256": "9ef31e1d4cb3529dc24a206dbcada29bf662d3ee2646e1eaf52f2b50ed49e5b3"
+  },
+  {
+   "id": "libxfixes3",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:6.0.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxfixes/libxfixes3_6.0.0-1_arm64.deb",
+   "size": 11382,
+   "sha256": "6de064af315c0aa15d299e390583fce689d58e3e463b57c0fd35804c86c52d4a"
+  },
+  {
+   "id": "libxi-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.8-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxi/libxi-dev_1.8-1ubuntu0.1_arm64.deb",
+   "size": 192816,
+   "sha256": "96840d4f53956b041b78f107500713dec16c5aa5cdf3b912fa5bb71d39aad637"
+  },
+  {
+   "id": "libxi6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.8-1ubuntu0.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxi/libxi6_1.8-1ubuntu0.1_arm64.deb",
+   "size": 32492,
+   "sha256": "62cb37b6074c6163bc7ea57de54e798fd0ff473660cbef1bf4a5288355a8b977"
+  },
+  {
+   "id": "libxinerama-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.1.4-3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxinerama/libxinerama-dev_1.1.4-3_arm64.deb",
+   "size": 8122,
+   "sha256": "6dbec7d249737509d6195e98db07b31bf53d34cba4fc4d378b36b8cdb1b3d9ad"
+  },
+  {
+   "id": "libxinerama1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.1.4-3",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxinerama/libxinerama1_1.1.4-3_arm64.deb",
+   "size": 7056,
+   "sha256": "d45a4e4f680361902b56e5a19ba2164ab4e90b576e03b566c74f37208b7e47cf"
+  },
+  {
+   "id": "libxkbcommon-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxkbcommon/libxkbcommon-dev_1.4.0-1_arm64.deb",
+   "size": 54930,
+   "sha256": "8d92b4bd2ed39f4438e76ce6c52845612a946daa5274f20fea17ad574ce2da73"
+  },
+  {
+   "id": "libxkbcommon0",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxkbcommon/libxkbcommon0_1.4.0-1_arm64.deb",
+   "size": 122444,
+   "sha256": "451be798e301077cde9d34afe00886e6c77699b1734985c2191a7a4ba783911d"
+  },
+  {
+   "id": "libxml2",
+   "kind": "deb",
+   "roles": [
+    "toollib"
+   ],
+   "version": "2.9.13+dfsg-1ubuntu0.14",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxml2/libxml2_2.9.13+dfsg-1ubuntu0.14_arm64.deb",
+   "size": 728318,
+   "sha256": "1e85b731baabd51331d70a6392c652bc39fa2c231ff784555bd6a61631009387"
+  },
+  {
+   "id": "libxrandr-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.5.2-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxrandr/libxrandr-dev_1.5.2-1build1_arm64.deb",
+   "size": 26782,
+   "sha256": "42b75dc5d519c9718ecf7e7b62ac4954accca8c9562296735074ba37f53cf1e2"
+  },
+  {
+   "id": "libxrandr2",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.5.2-1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxrandr/libxrandr2_1.5.2-1build1_arm64.deb",
+   "size": 19630,
+   "sha256": "6edc5451bbdfad37714c33eab557bbace9e0f796ed817b37d56c0b9d091da516"
+  },
+  {
+   "id": "libxrender-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:0.9.10-1ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxrender/libxrender-dev_0.9.10-1ubuntu0.22.04.1_arm64.deb",
+   "size": 26518,
+   "sha256": "4a00b57abd90c2b85ccbe74aa9fcb921ba1de9067c721b24ca542a5df0294446"
+  },
+  {
+   "id": "libxrender1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:0.9.10-1ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxrender/libxrender1_0.9.10-1ubuntu0.22.04.1_arm64.deb",
+   "size": 18994,
+   "sha256": "228f7b81f254648b975c474de1cf18b1ddc916135b20c3bc36d34636ed7a67a4"
+  },
+  {
+   "id": "libxss-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.2.3-1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxss/libxss-dev_1.2.3-1build2_arm64.deb",
+   "size": 12340,
+   "sha256": "2dc6ce1da65c39dfce9cb4d8a26af2096d9457c26bb91a223abbc280ea9e5904"
+  },
+  {
+   "id": "libxss1",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.2.3-1build2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxss/libxss1_1.2.3-1build2_arm64.deb",
+   "size": 8252,
+   "sha256": "95971b4ae10fd99f8ce4ec8f033d48497134f167b14a24f3fee501f3faf248f0"
+  },
+  {
+   "id": "libxtst-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.2.3-1ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxtst/libxtst-dev_1.2.3-1ubuntu0.22.04.1_arm64.deb",
+   "size": 16634,
+   "sha256": "c22003f7533921de0d405985501b6758b1b21c217508191116d6761d562f68a4"
+  },
+  {
+   "id": "libxtst6",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:1.2.3-1ubuntu0.22.04.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libx/libxtst/libxtst6_1.2.3-1ubuntu0.22.04.1_arm64.deb",
+   "size": 13486,
+   "sha256": "f8cfeb2f6f092fbccc2fdbf37c2989e32f5028e7619c8648beb1437af2100f07"
+  },
+  {
+   "id": "libzstd-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.8+dfsg-3build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libz/libzstd/libzstd-dev_1.4.8+dfsg-3build1_arm64.deb",
+   "size": 391710,
+   "sha256": "5382229c585552619e1c75210ef07ee5d0e4230351bf388552e6511d053a19c7"
+  },
+  {
+   "id": "libzstd1",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "1.4.8+dfsg-3build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/libz/libzstd/libzstd1_1.4.8+dfsg-3build1_arm64.deb",
+   "size": 311026,
+   "sha256": "0102eb80384c2432c4be819663341a1c4e511d05f13ec1467643696531ec6491"
+  },
+  {
+   "id": "linux-libc-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "5.15.0-204.214",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/l/linux/linux-libc-dev_5.15.0-204.214_arm64.deb",
+   "size": 1399918,
+   "sha256": "62d9258e5796861041b8cc1eb29060f4940be04da4da508f1c5ec6f05a74db76"
+  },
+  {
+   "id": "lld-20",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/lld-20_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 1494674,
+   "sha256": "2fc2dbbd5c15cc7be0792a7186da9a876d992c29f47990a6860aafb0ee09a422"
+  },
+  {
+   "id": "llvm-20",
+   "kind": "deb",
+   "roles": [
+    "llvm"
+   ],
+   "version": "1:20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130",
+   "url": "https://apt.llvm.org/jammy/pool/main/l/llvm-toolchain-20/llvm-20_20.1.8~++20250708123929+0de59a293f7a-1~exp1~20250708003944.130_arm64.deb",
+   "size": 19037584,
+   "sha256": "042532d1b47266102d9527512d57d9b75d938a9f98076ec588fde87f5b77e07e"
+  },
+  {
+   "id": "make",
+   "kind": "deb",
+   "roles": [
+    "tool"
+   ],
+   "version": "4.3-4.1build1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/m/make-dfsg/make_4.3-4.1build1_arm64.deb",
+   "size": 177046,
+   "sha256": "560a5105bbe3bd33a8c55f10006e3707b77311d19e5928e841f5ee84590a80c6"
+  },
+  {
+   "id": "pkgconf",
+   "kind": "deb",
+   "roles": [
+    "tool"
+   ],
+   "version": "1.8.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/universe/p/pkgconf/pkgconf_1.8.0-1_arm64.deb",
+   "size": 34834,
+   "sha256": "51c867fed851e6c0d4bf22797396c864a6963673e0912803ca1cdfc81e78342e"
+  },
+  {
+   "id": "uuid-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2.37.2-4ubuntu3.6",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/u/util-linux/uuid-dev_2.37.2-4ubuntu3.6_arm64.deb",
+   "size": 34022,
+   "sha256": "ec35f9ba45661ec6505a6abf744dfff9866712cec92b6e998a001f03eeb95a2b"
+  },
+  {
+   "id": "wayland-protocols",
+   "kind": "deb",
+   "roles": [
+    "wayland-protocols"
+   ],
+   "version": "1.45-1~ubuntu0.24.04.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/w/wayland-protocols/wayland-protocols_1.45-1~ubuntu0.24.04.2_all.deb",
+   "size": 113788,
+   "sha256": "e4fa5eb09a9f3eee12a863718badfc51a986cda32e53e37e841b76756e5caebc"
+  },
+  {
+   "id": "x11-common",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:7.7+23ubuntu2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorg/x11-common_7.7+23ubuntu2_all.deb",
+   "size": 23380,
+   "sha256": "c0a20d0b7ba899f00d22b6f18e49a336aace0514f9ef7f3858c1ab689011c559"
+  },
+  {
+   "id": "x11proto-core-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-core-dev_2021.5-1_all.deb",
+   "size": 2438,
+   "sha256": "c610746103535f7dd7784920343eb75352cb20d3b4f8f90010e89dac0442ec82"
+  },
+  {
+   "id": "x11proto-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-dev_2021.5-1_all.deb",
+   "size": 604434,
+   "sha256": "7cb2471a23ea50e197cec019d0596840b6ddd714e8deb75e427472e820e83548"
+  },
+  {
+   "id": "x11proto-record-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-record-dev_2021.5-1_all.deb",
+   "size": 2440,
+   "sha256": "aff450947f93f463868ae882e59f1887cefb3a1ce35f56551e555d9b8886f681"
+  },
+  {
+   "id": "x11proto-render-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2:2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-render-dev_2021.5-1_all.deb",
+   "size": 2450,
+   "sha256": "970932d0ba132b80549ef88e68d184c33c6a58e932d3487e792757ce570abd5c"
+  },
+  {
+   "id": "x11proto-scrnsaver-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-scrnsaver-dev_2021.5-1_all.deb",
+   "size": 2444,
+   "sha256": "5caf2150b58e98e019c817eae3586409c332f6402f5a129cfefb82a784b9ca8c"
+  },
+  {
+   "id": "x11proto-xext-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "2021.5-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorgproto/x11proto-xext-dev_2021.5-1_all.deb",
+   "size": 2438,
+   "sha256": "7941354e8bf7c4849652cfc3c519b6810c51d04d883861890f671a628c587157"
+  },
+  {
+   "id": "xorg-sgml-doctools",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.11-1.1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xorg-sgml-doctools/xorg-sgml-doctools_1.11-1.1_all.deb",
+   "size": 10936,
+   "sha256": "277f662c6d94606c22078f2af82ac1b6e01386d5a4dec6ca7487bca4c5b23c07"
+  },
+  {
+   "id": "xtrans-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1.4.0-1",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/x/xtrans/xtrans-dev_1.4.0-1_all.deb",
+   "size": 68900,
+   "sha256": "45277c51d5d83db351b61859314b59595c9626ac372fbb2fc0d5542e169d9086"
+  },
+  {
+   "id": "zlib1g",
+   "kind": "deb",
+   "roles": [
+    "sysroot",
+    "toollib"
+   ],
+   "version": "1:1.2.11.dfsg-2ubuntu9.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/z/zlib/zlib1g_1.2.11.dfsg-2ubuntu9.2_arm64.deb",
+   "size": 57006,
+   "sha256": "cfd99d1ca41e710fdd3f68bfdc4d36dd24e14377656764f00b215b89cf6976e8"
+  },
+  {
+   "id": "zlib1g-dev",
+   "kind": "deb",
+   "roles": [
+    "sysroot"
+   ],
+   "version": "1:1.2.11.dfsg-2ubuntu9.2",
+   "url": "https://snapshot.ubuntu.com/ubuntu/20261201T000000Z/pool/main/z/zlib/zlib1g-dev_1.2.11.dfsg-2ubuntu9.2_arm64.deb",
+   "size": 163090,
+   "sha256": "9bdd0a80de3b28e35a5cfe59b9d6f6997f0c2d7a16b168be0de9a0b668962189"
+  },
+  {
+   "id": "python",
+   "kind": "tar",
+   "roles": [
+    "python"
+   ],
+   "version": "cpython-3.12.16+20261211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+   "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16%2B20261211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+   "sha256": "f6ef16a71467610f47734e0621aaf4e7d3ea14e8000ca62999e43a02e25065a0",
+   "size": null
+  },
+  {
+   "id": "runtime",
+   "kind": "file",
+   "roles": [
+    "runtime"
+   ],
+   "version": "type2-runtime continuous",
+   "url": "https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-aarch64",
+   "sha256": "9a72a744d221576c9347ec074243acc5c3c7568896b12714e0e82e9f0bf47900",
+   "size": null
+  }
+ ]
+}

@@ -1,0 +1,237 @@
+{
+ "format": 1,
+ "comment": "made by tools/package_bundle.py lock; read by tools/bundled.py",
+ "items": [
+  {
+   "id": "cmake-macos",
+   "name": "CMake",
+   "url": "https://github.com/Kitware/CMake/releases/download/v4.4.5/cmake-4.4.5-macos-universal.tar.gz",
+   "sha256": "679e77a96b9ef9484cc6c1445255fc4f84206b48a65420efbedf16bdab55fbff",
+   "folder": "cmake-4.4.5-macos-universal",
+   "system": "macos",
+   "drop": "^(CMake\\.app/Contents/)?(doc/cmake[^/]*/(html/|CMake\\.qch)|man|Frameworks|PlugIns|MacOS|_CodeSignature|share/(aclocal|bash-completion|emacs|vim)|share/cmake-[0-9.]+/Help|Resources/CMakeSetup|bin/(cmake-gui|ccmake|cpack|ctest)$)|/Modules/.*\\.rst$",
+   "tree": "b0a107a4e7a6a2e092918f69ada2a62397a775f0a29ba42b7e3573ebe795fc21",
+   "licence": "CMake.app/Contents/doc/cmake/LICENSE.rst"
+  },
+  {
+   "id": "ninja-macos",
+   "name": "Ninja",
+   "url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-mac.zip",
+   "sha256": "c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b",
+   "folder": "ninja-1.13.2",
+   "system": "macos",
+   "drop": null,
+   "tree": "94ba150f7383a8fa2c2aa539a088ce21957620a71a60a3998c0723db8fe8571f",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-elfio",
+   "name": "elfio",
+   "repo": "https://github.com/serge1/ELFIO.git",
+   "tag": "Release_3.12",
+   "url": "https://github.com/serge1/ELFIO/archive/refs/tags/Release_3.12.tar.gz",
+   "drop": "^(tests|examples|doc)/",
+   "tree": "b5f53956fb23c9583af7911f1e81e70dcefdfcda4d6fbe5b694f8a5fc3a141ea",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "lib-fmt",
+   "name": "fmt",
+   "repo": "https://github.com/fmtlib/fmt.git",
+   "tag": "12.1.0",
+   "url": "https://github.com/fmtlib/fmt/archive/refs/tags/12.1.0.tar.gz",
+   "drop": "^(test|doc)/",
+   "tree": "b7a14f94f15823827d516f95b7acac9917d79a0b93418b9550be274544e06311",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-glslang",
+   "name": "glslang",
+   "repo": "https://github.com/KhronosGroup/glslang.git",
+   "tag": "vulkan-sdk-1.4.350.1",
+   "url": "https://github.com/KhronosGroup/glslang/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz",
+   "drop": "^(Test|gtests|kokoro|ndk_test)/",
+   "tree": "3ed6685354dabe2d96d6335b8d1bf4f766fc74268408d59b70eee8fef98ed4a7",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "lib-imgui",
+   "name": "imgui",
+   "repo": "https://github.com/ocornut/imgui.git",
+   "tag": "v1.92.7-docking",
+   "url": "https://github.com/ocornut/imgui/archive/refs/tags/v1.92.7-docking.tar.gz",
+   "drop": "^(examples|docs)/",
+   "tree": "faf6da44c6992edd570b5dc60ab8ce431a1576d70a64d478d661c00a081201ea",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "lib-libchdr",
+   "name": "libchdr",
+   "repo": "https://github.com/rtissera/libchdr.git",
+   "tag": "72db197125ab29f1ef3bec4066884ec0e10851c8",
+   "url": "https://github.com/rtissera/libchdr/archive/72db197125ab29f1ef3bec4066884ec0e10851c8.tar.gz",
+   "drop": "^(\\.github|cmake|contrib|docs|tests)/",
+   "tree": "e69ef4063c136cf8c5d84316b8278f0be0697e8ea36abbaf877b9b8ec8004656",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "lib-libdwarf",
+   "name": "libdwarf",
+   "repo": "https://github.com/davea42/libdwarf-code.git",
+   "tag": "v2.2.0",
+   "url": "https://github.com/davea42/libdwarf-code/archive/refs/tags/v2.2.0.tar.gz",
+   "drop": null,
+   "tree": "fb468e4b2d4ed7cb15bc2d953ca0f27a01edd407b8887e827aa872ce53c0aa1b",
+   "licence": "COPYING"
+  },
+  {
+   "id": "lib-nlohmann_json",
+   "name": "nlohmann_json",
+   "repo": "https://github.com/nlohmann/json.git",
+   "tag": "v3.11.3",
+   "url": "https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz",
+   "drop": null,
+   "tree": "7e0c78082caecd24740f1413097dc993525b7115a6adb58a792a8f391e028437",
+   "licence": "LICENSE.MIT"
+  },
+  {
+   "id": "lib-rabbitizer",
+   "name": "rabbitizer",
+   "repo": "https://github.com/Decompollaborate/rabbitizer.git",
+   "tag": "1.14.3",
+   "url": "https://github.com/Decompollaborate/rabbitizer/archive/refs/tags/1.14.3.tar.gz",
+   "drop": "^(tests|docs|rust)/",
+   "tree": "454a63e4541617458c1765604674ec783cdc232b74111afd9149a5df8021236b",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-rcheevos",
+   "name": "rcheevos",
+   "repo": "https://github.com/RetroAchievements/rcheevos.git",
+   "tag": "v12.5.0",
+   "url": "https://github.com/RetroAchievements/rcheevos/archive/refs/tags/v12.5.0.tar.gz",
+   "drop": "^test/",
+   "tree": "0651c622067114d34a0699e678619bd44be3dd54b1db6e738550cf02d9c957dd",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-sdl3",
+   "name": "SDL3",
+   "repo": "https://github.com/libsdl-org/SDL.git",
+   "tag": "release-3.4.18",
+   "url": "https://github.com/libsdl-org/SDL/archive/refs/tags/release-3.4.18.tar.gz",
+   "drop": "^(test|examples|docs|VisualC|VisualC-GDK)/",
+   "tree": "928f58bd1964b33265dd2a32fe63f2165982c24a7be574b2cd94345eb8e2fc4e",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "lib-spirv_cross",
+   "name": "spirv_cross",
+   "repo": "https://github.com/KhronosGroup/SPIRV-Cross.git",
+   "tag": "vulkan-sdk-1.4.350.1",
+   "url": "https://github.com/KhronosGroup/SPIRV-Cross/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz",
+   "drop": "^(reference|shaders[^/]*|tests-other|samples)/",
+   "tree": "28129bb0deae410cf522fade5ab02a173f1bb3fa089eba736ec0c0f53d424ed2",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-sse2neon",
+   "name": "sse2neon",
+   "repo": "https://github.com/DLTcollab/sse2neon.git",
+   "tag": "v1.9.1",
+   "url": "https://github.com/DLTcollab/sse2neon/archive/refs/tags/v1.9.1.tar.gz",
+   "drop": null,
+   "tree": "77e7568bc347a77b6fd67a2a433ad11ad803ef3c9b9613989c977c4f12328777",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-toml11",
+   "name": "toml11",
+   "repo": "https://github.com/ToruNiina/toml11.git",
+   "tag": "v4.4.0",
+   "url": "https://github.com/ToruNiina/toml11/archive/refs/tags/v4.4.0.tar.gz",
+   "drop": "^(tests|examples|docs)/",
+   "tree": "3f78e6ab0bef65ff7646677b205d046dc5a733460e948cf79b29b06b7b3adbb4",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-zlib",
+   "name": "zlib",
+   "repo": "https://github.com/madler/zlib.git",
+   "tag": "v1.3.1",
+   "url": "https://github.com/madler/zlib/archive/refs/tags/v1.3.1.tar.gz",
+   "drop": "^(doc|examples|amiga|msdos|nintendods|old|os400|qnx|watcom)/|^contrib/(?!crc32vx)",
+   "tree": "946e262864a8a7c8f84905af25e3aa73bb05530b1c0627be2939a02ef58b0998",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "cmake-linux-x86_64",
+   "name": "CMake",
+   "url": "https://github.com/Kitware/CMake/releases/download/v4.4.5/cmake-4.4.5-linux-x86_64.tar.gz",
+   "sha256": "ed85135c5a5135b45e50423cb406dea04ca3338da0b8ef3c9ede963559680be0",
+   "folder": "cmake-4.4.5-linux-x86_64",
+   "system": "linux",
+   "drop": "^(CMake\\.app/Contents/)?(doc/cmake[^/]*/(html/|CMake\\.qch)|man|Frameworks|PlugIns|MacOS|_CodeSignature|share/(aclocal|bash-completion|emacs|vim)|share/cmake-[0-9.]+/Help|Resources/CMakeSetup|bin/(cmake-gui|ccmake|cpack|ctest)$)|/Modules/.*\\.rst$",
+   "tree": "9b37ac7fb50855d6bd280d309317e57e8ca584709c4617efb0cfc6f96a813ad7",
+   "licence": "doc/cmake/LICENSE.rst"
+  },
+  {
+   "id": "ninja-linux-x86_64",
+   "name": "Ninja",
+   "url": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-linux.zip",
+   "sha256": "5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6",
+   "folder": "ninja-1.13.2",
+   "system": "linux",
+   "drop": null,
+   "tree": "5a46b8bc9935bcf9a532fb35416e7e03afc6bca0d7632471442240a604c60d29",
+   "licence": "LICENSE"
+  },
+  {
+   "id": "lib-volk",
+   "name": "volk",
+   "repo": "https://github.com/zeux/volk.git",
+   "tag": "vulkan-sdk-1.4.350.1",
+   "url": "https://github.com/zeux/volk/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz",
+   "drop": "^test/",
+   "tree": "8658a88cc14def48cb4dbac83f3ca1c2cbe7fdec4aa3af4aa1603c72a4c3cf38",
+   "licence": "LICENSE.md"
+  },
+  {
+   "id": "lib-vulkanheaders",
+   "name": "VulkanHeaders",
+   "repo": "https://github.com/KhronosGroup/Vulkan-Headers.git",
+   "tag": "vulkan-sdk-1.4.350.1",
+   "url": "https://github.com/KhronosGroup/Vulkan-Headers/archive/refs/tags/vulkan-sdk-1.4.350.1.tar.gz",
+   "drop": "^(registry|tests)/",
+   "tree": "445e7baa4c2dd0c273495b23b08bf5d9c5ec95eb0c7d9ee0656ded5f0ff49907",
+   "licence": "LICENSE.md"
+  },
+  {
+   "id": "lib-vulkanmemoryallocator",
+   "name": "VulkanMemoryAllocator",
+   "repo": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git",
+   "tag": "v3.3.0",
+   "url": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator/archive/refs/tags/v3.3.0.tar.gz",
+   "drop": "^(docs|bin|media)/",
+   "tree": "7f61c3d8d338025e4242c0f3917b8506817cc9c1928aa4052e1a7b968669a06c",
+   "licence": "LICENSE.txt"
+  },
+  {
+   "id": "ffmpeg-source",
+   "name": "FFmpeg",
+   "file": "ffmpeg-7.1.2.tar.xz",
+   "url": "https://ffmpeg.org/releases/ffmpeg-7.1.2.tar.xz",
+   "sha256": "089bc60fb59d6aecc5d994ff530fd0dcb3ee39aa55867849a2bbc4e555f9c304",
+   "licence": "LICENSE.md"
+  },
+  {
+   "id": "python-windows",
+   "name": "Python",
+   "version": "3.14.11",
+   "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-embed-amd64.zip",
+   "sha256": "52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964",
+   "system": "windows",
+   "licence": "LICENSE.txt"
+  }
+ ]
+}

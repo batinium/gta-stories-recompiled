@@ -1,0 +1,9 @@
+--- !tapi-tbd
+# The C library's functions the game packs call (written by hand; tools/ios_pack_sdk/README.md)
+tbd-version: 4
+targets: [ arm64-ios, arm64-ios-simulator ]
+install-name: '/usr/lib/libSystem.B.dylib'
+exports:
+  - targets: [ arm64-ios, arm64-ios-simulator ]
+    symbols: [ ___stderrp, __Unwind_Resume, _fprintf, _getenv, _memcpy, _strstr, _tolower, dyld_stub_binder ]
+...

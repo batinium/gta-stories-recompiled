@@ -1,5 +1,5 @@
-// A small JSON reader for what the tools print (tools/doctor.py --json, the `@vcs {...}` events of tools/toolchain.py).
-// Reading only; numbers are doubles.
+// A small JSON reader for what the tools print (tools/doctor.py --json, the `@sa {...}` events of tools/toolchain.py).
+// Reading (numbers are doubles), and a string or a list of strings written out.
 #pragma once
 
 #include <map>
@@ -50,4 +50,8 @@ namespace launcher
 
         friend class JsonParser;
     };
+
+    // writing, for the few answers the launcher prints itself: a JSON string (quoted, escaped), a list of them
+    std::string jsonQuote(const std::string &s);
+    std::string jsonList(const std::vector<std::string> &items);
 }

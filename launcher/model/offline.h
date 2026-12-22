@@ -1,10 +1,9 @@
-// [offline] The files the build downloads, for the Manual setup page: which ones this system uses, the folder each goes in and
-// whether it is there (a file-system check only: no hashing; `python tools/offline_kit.py status --full` checks the SHA-256).
-// The list is generated from the pins the build tools use (offline_data.h, tools/offline_kit.py gen). The design comes from the
-// SA fork of this launcher (GPL-3.0, gothamor's launcher lineage).
+// The Manual setup page's model: the downloads an antivirus or a proxy can block (launcher/data/offline_manifest.json, made
+// into offline_data.h by tools/gen_offline_setup.py), where each one goes on this computer, whether it is there, and which
+// entry a failed download is about. Reads folders and files only: no network, nothing is downloaded or unpacked here (the
+// tools do that, and use a file put in the folder instead of downloading: tools/toolchain.py, android_deps.py,
+// android_env.py). docs/OFFLINE_SETUP.md, docs/LAUNCHER.md "Manual setup".
 #pragma once
-
-#include "model/offline_data.h"
 
 #include <filesystem>
 #include <string>
@@ -17,32 +16,62 @@ namespace launcher
 
 namespace launcher::offline
 {
-    // the platform names the entries use: windows, macos, linux-x86_64, linux-aarch64
-    const char *platformName();
-    bool usedHere(const EntryData &e);
+    struct Item
+    {
+        std::string id, group, title, why, needs, url, filename, sha256;
+        long long size = 0;
+        bool approx = false;
+        std::string targetDir, marker, kind, steps;
+        std::vector<std::string> platforms;
+        bool required = false;
+    };
 
+    // where the {tokens} of a targetDir point on this computer
     struct Dirs
     {
-        std::filesystem::path tools;     // <build>/build-tools: where tools/toolchain.py looks (and unpacks CMake, Ninja, llvm-mingw)
-        std::filesystem::path downloads; // ~/.vcs-toolchain/downloads: the phone's tools (tools/toolchain_fetch.py)
-        std::filesystem::path deps;      // <source>/deps: the libraries
+        std::filesystem::path build, root, android, sdk, downloads;
     };
-    // the folders as the build tools see them for this app (its build folder; VCS_ANDROID_TOOLCHAIN)
-    Dirs dirsFor(const App &app);
-    const std::filesystem::path &dirOf(const Dirs &dirs, const EntryData &e);
 
     enum class State
     {
-        Missing,
-        Present,  // the file (or the libraries' manifest.json) is in its folder
-        Unpacked, // used already: what it unpacks to is there and the file is not
+        Missing, // nothing there
+        Found,   // the file is there but its checksum was not compared yet (the quick look); Check compares it
+        Done,    // what the entry puts there is there (and its checksum fits when one is listed)
+        Wrong,   // a file of that name is there and its checksum differs: a cut-off or replaced download
+        Manual,  // instructions only: the launcher cannot tell
     };
-    State stateOf(const EntryData &e, const Dirs &dirs);
-    const char *stateText(State s);
-    // every entry used on this system, in the list's order
-    std::vector<const EntryData *> entriesHere();
-    // a failed task whose error looks like a blocked download (code download_failed / no_cmake, or the text names a
-    // certificate, proxy, timeout, name resolution or refused connection): the task card then offers "Manual setup"
-    bool looksBlocked(const std::string &errorCode, const std::string &errorMessage);
-    inline constexpr const char *kCheckCommand = "python tools/offline_kit.py status --full";
+
+    struct Status
+    {
+        State state = State::Missing;
+        std::string detail; // what was compared ("sha256 differs: ..."), for the row's second line
+    };
+
+    // the folders of this launcher's data layout (sa_home: the data home, or a git clone's build/)
+    Dirs dirsFor(const App &app);
+
+    // The built-in list, or the file SA_OFFLINE_MANIFEST names (tests and screenshots only: the same JSON).
+    const std::vector<Item> &items();
+    const Item *find(const std::string &id);
+
+    // "windows", "macos", "linux-x86_64", "linux-aarch64", "android", "ios" for this launcher (caps; SA_OFFLINE_PLATFORM
+    // replaces it for tests)
+    std::string hostKey();
+    // the entry is for this computer: its platforms hold the key, or the key's family (linux-x86_64 is linux)
+    bool appliesTo(const Item &item, const std::string &host);
+    std::vector<const Item *> itemsHere();
+
+    std::filesystem::path targetDir(const Item &item, const Dirs &dirs);
+    // the quick look (no hashing) or the full check (the checksum of a file with a listed one)
+    Status check(const Item &item, const Dirs &dirs, bool full);
+
+    // What a failed download looks like. `blocked`: the text reads like a certificate, TLS, proxy or connection problem (or the
+    // code is one of the download failures), so "Blocked? Install manually" is offered. `entry`: the manifest entry the failure
+    // is about ("" when it cannot tell: the page opens at its top).
+    struct Failure
+    {
+        bool blocked = false;
+        std::string entry;
+    };
+    Failure classify(const std::string &code, const std::string &message, const std::string &log);
 }

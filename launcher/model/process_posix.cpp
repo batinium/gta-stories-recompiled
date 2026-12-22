@@ -1,4 +1,4 @@
-// Process on Linux and macOS: fork + exec. A tool leads a process group of its own, so Cancel (and closing the launcher)
+// Process on Linux, FreeBSD and macOS: fork + exec. A tool leads a process group of its own, so Cancel (and closing the launcher)
 // stops the whole tree - build.py -> cmake -> ninja -> clang - as the Job Object does on Windows; the game leads a
 // session of its own and plays on when the launcher closes. A waiter thread blocks in waitpid and a reader thread in
 // poll, and both wake the UI, so nothing polls on a timer.
@@ -14,6 +14,9 @@
 #if defined(__linux__)
 #include <sys/eventfd.h>
 #include <sys/prctl.h>
+#elif defined(__FreeBSD__)
+#include <sys/eventfd.h>
+#include <sys/procctl.h>
 #endif
 #include <sys/wait.h>
 #include <unistd.h>
@@ -42,7 +45,7 @@ namespace launcher
         // a pipe whose ends close on exec (macOS has no pipe2: the flags right after, from the UI thread that forks)
         int cloexecPipe(int fds[2])
         {
-#if defined(__linux__)
+#if defined(__linux__) || defined(__FreeBSD__)
             return ::pipe2(fds, O_CLOEXEC);
 #else
             if (::pipe(fds) != 0)
@@ -172,6 +175,9 @@ namespace launcher
                 // the launcher dying (a crash, kill) stops the tool too. Tied to the thread that forked: tools are
                 // only started from the UI thread. macOS has no such signal: ~Process stops the group
                 ::prctl(PR_SET_PDEATHSIG, SIGTERM);
+#elif defined(__FreeBSD__)
+                int deathSignal = SIGTERM;
+                ::procctl(P_PID, 0, PROC_PDEATHSIG_CTL, &deathSignal);
 #endif
                 if (::getppid() != parent)
                     _exit(127);
@@ -247,7 +253,7 @@ namespace launcher
         if (readEnd >= 0)
         {
             m_readFd = readEnd;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__FreeBSD__)
             m_stopFd = m_stopReadFd = ::eventfd(0, EFD_CLOEXEC);
 #else
             int stop[2];

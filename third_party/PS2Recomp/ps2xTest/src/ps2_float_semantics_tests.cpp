@@ -160,6 +160,22 @@ void register_ps2_float_semantics_tests()
             t.Equals(bitsOf(FPU_DIV_S(6.0f, 3.0f)), bitsOf(2.0f), "ordinary division should be unchanged");
         });
 
+        // [sa] C.EQ / C.LT / C.LE on the +-max patterns compare them as numbers (the host saw NaN: always false)
+        tc.Run("FPU compares treat +-max and exponent 255 as ordinary numbers", [](TestCase &t)
+        {
+            const float pmax = floatOf(kPlusMax), mmax = floatOf(kMinusMax), p128 = floatOf(kTwoPow128);
+            t.IsTrue(FPU_C_OLE_S(mmax, 0.0f), "-max <= 0");
+            t.IsTrue(FPU_C_OLT_S(mmax, -100.0f), "-max < -100");
+            t.IsFalse(FPU_C_OLT_S(0.0f, mmax), "0 < -max is false");
+            t.IsTrue(FPU_C_OLT_S(1.0f, pmax), "1 < +max");
+            t.IsTrue(FPU_C_OLT_S(p128, pmax), "2^128 < +max");
+            t.IsTrue(FPU_C_EQ_S(pmax, pmax), "+max == +max");
+            t.IsTrue(FPU_C_OLE_S(mmax, mmax), "-max <= -max");
+            t.IsFalse(FPU_C_EQ_S(pmax, mmax), "+max != -max");
+            t.IsTrue(FPU_C_OLT_S(-1.0f, 2.0f), "ordinary values unchanged");
+            t.IsTrue(FPU_C_OLE_S(0.0f, -0.0f), "0 <= -0");
+        });
+
         tc.Run("FPU RSQRT.S computes fs / sqrt(|ft|) and takes the sign of fs alone on a zero ft", [](TestCase &t)
         {
             t.Equals(bitsOf(FPU_RSQRT_S(4.0f, 16.0f)), bitsOf(1.0f), "4 / sqrt(16) should be 1");

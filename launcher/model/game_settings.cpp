@@ -1,7 +1,9 @@
 // See game_settings.h.
 #include "game_settings.h"
 
+#include "core/game.h"
 #include "system.h"
+#include "util/str.h"
 
 #include <algorithm>
 #include <chrono>
@@ -13,23 +15,13 @@ namespace launcher
 {
     namespace
     {
-        double seconds()
+        double steadySeconds()
         {
             return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
         }
 
-        std::string trim(std::string s)
-        {
-            while (!s.empty() && (s.back() == '\r' || s.back() == ' ' || s.back() == '\t'))
-                s.pop_back();
-            size_t i = 0;
-            while (i < s.size() && (s[i] == ' ' || s[i] == '\t'))
-                ++i;
-            return s.substr(i);
-        }
-
         // the game's own check (src/settings/settings.cpp valid())
-        bool valid(const Json &s, int v)
+        bool takes(const Json &s, int v)
         {
             const std::string type = s["type"].str();
             if (type == "toggle")
@@ -59,7 +51,7 @@ namespace launcher
         m_values.clear();
         error.clear();
         exe = gameExe;
-        ini = gameExe.parent_path() / "vcs.ini";
+        ini = gameExe.parent_path() / core::kGame.settingsFile;
         m_exeTime = time;
         if (!fs::is_regular_file(gameExe, ec))
         {
@@ -73,10 +65,10 @@ namespace launcher
         if (!m_process->start({pathText(gameExe), "--dump-settings-json"}, options, why))
         {
             m_process.reset();
-            error = "Could not start " + pathText(gameExe.filename()) + ": " + why;
+            error = trf("Couldn't start {0}: {1}", {pathText(gameExe.filename()), why});
             return;
         }
-        m_started = seconds();
+        m_started = steadySeconds();
     }
 
     void GameSettings::poll()
@@ -87,11 +79,11 @@ namespace launcher
             m_lines.push_back(std::move(line));
         if (m_process->running())
         {
-            if (seconds() - m_started > 20) // it never needs that long: something is wrong with the build
+            if (steadySeconds() - m_started > 20) // it never needs that long: something is wrong with the build
             {
                 m_process->kill();
                 m_process.reset();
-                error = pathText(exe.filename()) + " gave no answer about its settings";
+                error = trf("{0} gave no answer about its settings", {pathText(exe.filename())});
             }
             return;
         }
@@ -114,10 +106,8 @@ namespace launcher
         Json parsed = Json::parse(text, &ok);
         if (!ok || !parsed["settings"].size())
         {
-            error = code != 0 ? pathText(exe.filename()) + " ended with code " + std::to_string(code) +
-                                    " when asked for its settings: build the game again (this build may be older than "
-                                    "the launcher)"
-                              : pathText(exe.filename()) + " doesn't list its settings: build the game again";
+            error = code != 0 ? trf("{0} ended with code {1} when asked for its settings. Build the game again.", {pathText(exe.filename()), std::to_string(code)})
+                              : trf("{0} doesn't list its settings. Build the game again.", {pathText(exe.filename())});
             return;
         }
         schema = std::move(parsed);
@@ -146,11 +136,11 @@ namespace launcher
         std::map<std::string, bool> written;
         for (std::string &line : lines)
         {
-            const std::string t = trim(line);
+            const std::string t = sa_util::trim(line);
             const size_t eq = t.find('=');
             if (t.empty() || t[0] == '#' || t[0] == ';' || eq == std::string::npos)
                 continue;
-            const std::string key = trim(t.substr(0, eq));
+            const std::string key = sa_util::trim(t.substr(0, eq));
             if (const auto it = changes.find(key); it != changes.end())
             {
                 line = key + "=" + std::to_string(it->second);
@@ -170,7 +160,7 @@ namespace launcher
                 out << (line.empty() || line.back() != '\r' ? line : line.substr(0, line.size() - 1)) << "\n";
             if (!out)
             {
-                why = "Could not write " + pathText(ini);
+                why = trf("Couldn't write {0}. Is the folder read-only?", {pathText(ini)});
                 return false;
             }
         }
@@ -178,7 +168,7 @@ namespace launcher
         if (ec)
         {
             fs::remove(tmp, ec);
-            why = "Could not write " + pathText(ini) + " - is the folder read-only?";
+            why = trf("Couldn't write {0}. Is the folder read-only?", {pathText(ini)});
             return false;
         }
         for (const auto &[key, v] : changes)
@@ -192,16 +182,16 @@ namespace launcher
         for (size_t i = 0; i < list.size(); ++i)
             if (list[i]["key"].str() == key)
             {
-                if (!valid(list[i], v))
+                if (!takes(list[i], v))
                 {
-                    why = "The game doesn't take " + std::to_string(v) + " for " + list[i]["label"].str();
+                    why = trf("The game doesn't take {0} for {1}", {std::to_string(v), list[i]["label"].str()});
                     return false;
                 }
                 if (value(key) == v)
                     return true;
                 return write({{key, v}}, why);
             }
-        why = "The game has no setting " + key;
+        why = trf("The game has no setting {0}", {key});
         return false;
     }
 

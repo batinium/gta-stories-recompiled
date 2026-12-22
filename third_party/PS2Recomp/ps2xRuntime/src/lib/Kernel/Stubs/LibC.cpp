@@ -114,7 +114,13 @@ namespace ps2_stubs
                 break;
             }
 
+#if defined(__SANITIZE_ADDRESS__) || (defined(__has_feature) && __has_feature(address_sanitizer))
+            // [sa] AddressSanitizer build only (SA_SANITIZE=address): the game's memcpy is called with overlapping guest ranges;
+            // Apple's memcpy behaves as memmove there, which ASan reports as an error and stops at - memmove is the same result
+            ::memmove(hostDest, hostSrc, chunk);
+#else
             ::memcpy(hostDest, hostSrc, chunk);
+#endif
             copied += chunk;
             curDst += chunk;
             curSrc += chunk;

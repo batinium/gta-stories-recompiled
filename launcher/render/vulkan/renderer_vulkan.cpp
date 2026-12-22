@@ -8,14 +8,21 @@
 //   until the last frame is on screen before reading input (DXGI's latency waitable at one frame); without it, on the
 //   frame's fence. Two frames in flight, each with its own persistently mapped instance buffer: an upload is a memcpy.
 // - The GPU it picks: integrated before discrete (a launcher shouldn't wake a laptop's dGPU), then virtual, then
-//   llvmpipe / lavapipe (CI, VMs: rendererStats.warp). VCS_LAUNCHER_VK_DEVICE=<part of the name> overrides it.
+//   llvmpipe / lavapipe (CI, VMs: rendererStats.warp). SA_LAUNCHER_VK_DEVICE=<part of the name> overrides it.
 // - A lost device (or Ctrl+Shift+F10) is rebuilt from CPU-side state, the atlas included.
-// - VCS_LAUNCHER_VK_DEBUG=1: the Khronos validation layer, its messages on stderr as [vulkan].
+// - Android: the window is the ANativeWindow* platform::nativeHandle() returns (VK_KHR_android_surface). The surface
+//   comes and goes with the activity (rendererSetNativeWindow): the swapchain and the surface are dropped when the
+//   window goes, the device stays; frames are skipped until a new window arrives. A rotation or a resize is a new
+//   swapchain at the surface's own extent (identity pre-transform: the compositor rotates; if the surface offers only
+//   its current transform, the extent is swapped for 90 / 270 degrees as Android's pre-rotation guide says).
+// - SA_LAUNCHER_VK_DEBUG=1: the Khronos validation layer, its messages on stderr as [vulkan].
 #include "render/renderer.h"
+#include "core/game.h"
 
 #include "platform/platform.h"
 #include "render/draw.h"
 #include "render/font.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #define VK_NO_PROTOTYPES
 #include <vulkan/vulkan_core.h>
@@ -55,6 +62,15 @@ namespace render
             void *display;
             void *surface;
         };
+        struct AndroidSurfaceCreateInfo
+        {
+            VkStructureType sType;
+            const void *pNext;
+            VkFlags flags;
+            void *window; // ANativeWindow*
+        };
+        using PFN_CreateAndroidSurface = VkResult(VKAPI_PTR *)(VkInstance, const AndroidSurfaceCreateInfo *,
+                                                               const VkAllocationCallbacks *, VkSurfaceKHR *);
         using PFN_CreateXlibSurface = VkResult(VKAPI_PTR *)(VkInstance, const XlibSurfaceCreateInfo *,
                                                             const VkAllocationCallbacks *, VkSurfaceKHR *);
         using PFN_CreateWaylandSurface = VkResult(VKAPI_PTR *)(VkInstance, const WaylandSurfaceCreateInfo *,
@@ -162,9 +178,26 @@ namespace render
             VK_DEVICE_FUNCTIONS(VK_DECLARE)
             PFN_CreateXlibSurface vkCreateXlibSurfaceKHR = nullptr;
             PFN_CreateWaylandSurface vkCreateWaylandSurfaceKHR = nullptr;
+            PFN_CreateAndroidSurface vkCreateAndroidSurfaceKHR = nullptr;
         };
 #undef VK_DECLARE
         Api vk;
+
+        // what the renderer presents to: the platform's handle, whatever its system. Android hands the ANativeWindow* itself
+        // (no NativeSurface: platform.h's struct knows the two Linux systems), in `surface`.
+        struct Window
+        {
+            enum Kind
+            {
+                X11,
+                Wayland,
+                Android
+            } kind = X11;
+            void *display = nullptr;
+            void *surface = nullptr;
+            unsigned long window = 0;
+        };
+        Window g_window;
 
         constexpr int kFramesInFlight = 2;
         constexpr VkFormat kOffscreenFormat = VK_FORMAT_R8G8B8A8_UNORM;
@@ -198,7 +231,7 @@ namespace render
 
         struct State
         {
-            const platform::NativeSurface *window = nullptr;
+            const Window *window = nullptr; // set when drawing to a window (null: offscreen)
             VkInstance instance = VK_NULL_HANDLE;
             VkDebugUtilsMessengerEXT messenger = VK_NULL_HANDLE;
             VkSurfaceKHR surface = VK_NULL_HANDLE;
@@ -219,6 +252,8 @@ namespace render
             VkDeviceMemory offscreenMemory = VK_NULL_HANDLE;
             int width = 0, height = 0;
             bool swapchainStale = false;
+            int requestedW = 0, requestedH = 0; // what the caller asked for; the surface's extent may differ (Android)
+            bool extentSwapped = false;         // the swapchain is pre-rotated by 90 / 270 degrees
 
             VkRenderPass renderPass = VK_NULL_HANDLE;
             VkDescriptorSetLayout setLayout = VK_NULL_HANDLE;
@@ -288,6 +323,8 @@ namespace render
                 reinterpret_cast<PFN_CreateXlibSurface>(vk.vkGetInstanceProcAddr(d.instance, "vkCreateXlibSurfaceKHR"));
             vk.vkCreateWaylandSurfaceKHR =
                 reinterpret_cast<PFN_CreateWaylandSurface>(vk.vkGetInstanceProcAddr(d.instance, "vkCreateWaylandSurfaceKHR"));
+            vk.vkCreateAndroidSurfaceKHR =
+                reinterpret_cast<PFN_CreateAndroidSurface>(vk.vkGetInstanceProcAddr(d.instance, "vkCreateAndroidSurfaceKHR"));
         }
 
         void loadDeviceFunctions()
@@ -324,8 +361,9 @@ namespace render
             std::vector<const char *> extensions, layers;
             if (d.window)
             {
-                const char *system = d.window->system == platform::NativeSurface::Wayland ? "VK_KHR_wayland_surface"
-                                                                                           : "VK_KHR_xlib_surface";
+                const char *system = d.window->kind == Window::Android   ? "VK_KHR_android_surface"
+                                     : d.window->kind == Window::Wayland ? "VK_KHR_wayland_surface"
+                                                                         : "VK_KHR_xlib_surface";
                 for (const char *name : {"VK_KHR_surface", system})
                 {
                     if (!hasExtension(available, name))
@@ -336,8 +374,7 @@ namespace render
                     extensions.push_back(name);
                 }
             }
-            const char *debugEnv = std::getenv("VCS_LAUNCHER_VK_DEBUG");
-            const bool debug = debugEnv && *debugEnv && *debugEnv != '0';
+            const bool debug = sa_env::nonZero("SA_LAUNCHER_VK_DEBUG");
             if (debug)
             {
                 vk.vkEnumerateInstanceLayerProperties(&count, nullptr);
@@ -347,13 +384,13 @@ namespace render
                     if (std::strcmp(l.layerName, "VK_LAYER_KHRONOS_validation") == 0)
                         layers.push_back("VK_LAYER_KHRONOS_validation");
                 if (layers.empty())
-                    std::fprintf(stderr, "[vulkan] VCS_LAUNCHER_VK_DEBUG: the validation layer isn't installed\n");
+                    std::fprintf(stderr, "[vulkan] SA_LAUNCHER_VK_DEBUG: the validation layer isn't installed\n");
                 if (hasExtension(available, VK_EXT_DEBUG_UTILS_EXTENSION_NAME))
                     extensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
             }
 
             VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
-            app.pApplicationName = "GTA Stories Launcher";
+            app.pApplicationName = core::kGame.name;
             app.apiVersion = VK_API_VERSION_1_1;
             VkInstanceCreateInfo info{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
             info.pApplicationInfo = &app;
@@ -387,13 +424,24 @@ namespace render
         bool createSurface(std::string &error)
         {
             VkResult r = VK_ERROR_EXTENSION_NOT_PRESENT;
-            if (d.window->system == platform::NativeSurface::Wayland && vk.vkCreateWaylandSurfaceKHR)
+            if (d.window->kind == Window::Android)
+            {
+                // the window may be gone (the activity is in the background): no surface now, one with rendererSetNativeWindow
+                if (!d.window->surface)
+                    return true;
+                if (vk.vkCreateAndroidSurfaceKHR)
+                {
+                    AndroidSurfaceCreateInfo info{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR, nullptr, 0, d.window->surface};
+                    r = vk.vkCreateAndroidSurfaceKHR(d.instance, &info, nullptr, &d.surface);
+                }
+            }
+            else if (d.window->kind == Window::Wayland && vk.vkCreateWaylandSurfaceKHR)
             {
                 WaylandSurfaceCreateInfo info{VK_STRUCTURE_TYPE_WAYLAND_SURFACE_CREATE_INFO_KHR, nullptr, 0,
                                               d.window->display, d.window->surface};
                 r = vk.vkCreateWaylandSurfaceKHR(d.instance, &info, nullptr, &d.surface);
             }
-            else if (d.window->system == platform::NativeSurface::X11 && vk.vkCreateXlibSurfaceKHR)
+            else if (d.window->kind == Window::X11 && vk.vkCreateXlibSurfaceKHR)
             {
                 XlibSurfaceCreateInfo info{VK_STRUCTURE_TYPE_XLIB_SURFACE_CREATE_INFO_KHR, nullptr, 0, d.window->display,
                                            d.window->window};
@@ -420,7 +468,7 @@ namespace render
             vk.vkEnumeratePhysicalDevices(d.instance, &count, nullptr);
             std::vector<VkPhysicalDevice> gpus(count);
             vk.vkEnumeratePhysicalDevices(d.instance, &count, gpus.data());
-            const char *wanted = std::getenv("VCS_LAUNCHER_VK_DEVICE");
+            const char *wanted = std::getenv("SA_LAUNCHER_VK_DEVICE");
             int bestRank = -1;
             for (VkPhysicalDevice gpu : gpus)
             {
@@ -444,7 +492,7 @@ namespace render
                     if (!(families[i].queueFlags & VK_QUEUE_GRAPHICS_BIT))
                         continue;
                     VkBool32 present = VK_TRUE;
-                    if (d.window)
+                    if (d.surface) // none yet on Android with no window: checked when it arrives
                         vk.vkGetPhysicalDeviceSurfaceSupportKHR(gpu, i, d.surface, &present);
                     if (present)
                         family = int(i);
@@ -540,17 +588,12 @@ namespace render
             b = Buffer();
         }
 
-        // a host-visible, coherent buffer kept mapped: what the CPU writes, the GPU reads at the next submit
-        bool ensureBuffer(Buffer &b, size_t bytes, VkBufferUsageFlags usage)
+        // `b` (empty) made a host-visible, coherent buffer of `bytes`, kept mapped (b.mapped); false, with whatever was
+        // made destroyed again, when the device refuses (the vertex buffers and the readback buffer)
+        bool createMappedBuffer(Buffer &b, size_t bytes, VkBufferUsageFlags usage)
         {
-            if (b.capacity >= bytes)
-                return true;
-            size_t capacity = std::max<size_t>(b.capacity * 2, 64 * 1024);
-            while (capacity < bytes)
-                capacity *= 2;
-            destroyBuffer(b);
             VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            info.size = capacity;
+            info.size = bytes;
             info.usage = usage;
             info.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
             if (vk.vkCreateBuffer(d.device, &info, nullptr, &b.buffer) != VK_SUCCESS)
@@ -567,6 +610,20 @@ namespace render
                 destroyBuffer(b);
                 return false;
             }
+            return true;
+        }
+
+        // a host-visible, coherent buffer kept mapped: what the CPU writes, the GPU reads at the next submit
+        bool ensureBuffer(Buffer &b, size_t bytes, VkBufferUsageFlags usage)
+        {
+            if (b.capacity >= bytes)
+                return true;
+            size_t capacity = std::max<size_t>(b.capacity * 2, 64 * 1024);
+            while (capacity < bytes)
+                capacity *= 2;
+            destroyBuffer(b);
+            if (!createMappedBuffer(b, capacity, usage))
+                return false;
             b.capacity = capacity;
             return true;
         }
@@ -686,7 +743,19 @@ namespace render
             VkSurfaceCapabilitiesKHR caps{};
             if (vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(d.gpu, d.surface, &caps) != VK_SUCCESS)
                 return false;
+            // identity when the surface takes it (the presentation engine rotates: right on every system); only a surface
+            // that offers nothing else gets its current transform - Android's pre-rotation, whose extent is swapped
+            // for 90 / 270 degrees (the content is not counter-rotated: the pure-identity case is the one that is right)
+            const VkSurfaceTransformFlagBitsKHR transform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
+                                                                ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
+                                                                : caps.currentTransform;
+            d.extentSwapped = transform == VK_SURFACE_TRANSFORM_ROTATE_90_BIT_KHR ||
+                              transform == VK_SURFACE_TRANSFORM_ROTATE_270_BIT_KHR ||
+                              transform == VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_90_BIT_KHR ||
+                              transform == VK_SURFACE_TRANSFORM_HORIZONTAL_MIRROR_ROTATE_270_BIT_KHR;
             VkExtent2D extent = caps.currentExtent;
+            if (extent.width != UINT32_MAX && d.extentSwapped)
+                std::swap(extent.width, extent.height);
             if (extent.width == UINT32_MAX) // Wayland: the size is ours to say
                 extent = {uint32_t(std::clamp<int64_t>(width, caps.minImageExtent.width, caps.maxImageExtent.width)),
                           uint32_t(std::clamp<int64_t>(height, caps.minImageExtent.height, caps.maxImageExtent.height))};
@@ -720,9 +789,7 @@ namespace render
             info.imageArrayLayers = 1;
             info.imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (d.transferSrc ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0u);
             info.imageSharingMode = VK_SHARING_MODE_EXCLUSIVE;
-            info.preTransform = (caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR)
-                                    ? VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR
-                                    : caps.currentTransform;
+            info.preTransform = transform;
             info.compositeAlpha = alpha;
             info.presentMode = d.presentMode;
             info.clipped = VK_TRUE;
@@ -782,7 +849,55 @@ namespace render
             vk.vkDeviceWaitIdle(d.device);
             for (Frame &f : d.frames)
                 f.submitted = false;
-            return d.window ? createSwapchain(width, height) : createOffscreen(width, height);
+            d.requestedW = width;
+            d.requestedH = height;
+            if (!d.window)
+                return createOffscreen(width, height);
+            return d.surface && createSwapchain(width, height); // Android: no surface while the window is gone
+        }
+
+        // the window's size, as the caller asked for it, against what the images are: the Android surface's extent need
+        // not be the window's in pixels, so it is the request that is compared there (never a swapchain per frame)
+        bool sizeChanged(int width, int height)
+        {
+            if (d.window && d.window->kind == Window::Android)
+                return width != d.requestedW || height != d.requestedH;
+            return width != d.width || height != d.height;
+        }
+
+        // the surface's own size is not the swapchain's (false when it doesn't say: a lost one shows at the next acquire)
+        bool surfaceHasOtherSize()
+        {
+            VkSurfaceCapabilitiesKHR caps{};
+            if (vk.vkGetPhysicalDeviceSurfaceCapabilitiesKHR(d.gpu, d.surface, &caps) != VK_SUCCESS || caps.currentExtent.width == UINT32_MAX ||
+                !caps.currentExtent.width || !caps.currentExtent.height)
+                return false;
+            const bool swap = d.extentSwapped;
+            return int(swap ? caps.currentExtent.height : caps.currentExtent.width) != d.width ||
+                   int(swap ? caps.currentExtent.width : caps.currentExtent.height) != d.height;
+        }
+
+        // VK_SUBOPTIMAL_KHR: Android returns it for as long as the display is rotated against the swapchain's identity
+        // transform (the compositor does the rotating): that is no reason for a new swapchain, only a new extent is
+        bool suboptimalNeedsNewSwapchain() { return !d.window || d.window->kind != Window::Android || surfaceHasOtherSize(); }
+
+        // Android: the activity's window went (background, rotation that remakes the window) or a new one came. The
+        // device, the pipeline and the atlas stay; only the surface and what hangs on it
+        void dropSurface()
+        {
+            if (!d.device)
+                return;
+            vk.vkDeviceWaitIdle(d.device);
+            for (Frame &f : d.frames)
+                f.submitted = false;
+            destroyTargets();
+            if (d.swapchain)
+                vk.vkDestroySwapchainKHR(d.device, d.swapchain, nullptr);
+            d.swapchain = VK_NULL_HANDLE;
+            d.acquired = d.rendered = false;
+            if (d.surface)
+                vk.vkDestroySurfaceKHR(d.instance, d.surface, nullptr);
+            d.surface = VK_NULL_HANDLE;
         }
 
         bool createPipeline(std::string &error)
@@ -1019,7 +1134,7 @@ namespace render
                     vk.vkDestroyDebugUtilsMessengerEXT(d.instance, d.messenger, nullptr);
                 vk.vkDestroyInstance(d.instance, nullptr);
             }
-            const platform::NativeSurface *window = d.window;
+            const Window *window = d.window;
             const int w = d.width, h = d.height;
             const bool vsync = d.vsync;
             d = State();
@@ -1039,8 +1154,13 @@ namespace render
                 !createFrames(error))
                 return false;
             const int w = d.width, h = d.height;
+            d.requestedW = w;
+            d.requestedH = h;
             if (d.window)
-                createSwapchain(w, h); // none while minimised: made at the first frame with an area
+            {
+                if (d.surface)
+                    createSwapchain(w, h); // none while minimised: made at the first frame with an area
+            }
             else if (!createOffscreen(w, h))
                 return fail(error, "the offscreen image", VK_ERROR_OUT_OF_DEVICE_MEMORY);
             return true;
@@ -1118,10 +1238,43 @@ namespace render
             atlas.dirtyX1 = atlas.dirtyY1 = 0;
         }
 
+        // Android: the window handle is `handle` now (null: none): a new surface, a swapchain at the next frame
+        void attachWindow(void *handle)
+        {
+            g_window.surface = handle;
+            if (!handle || !d.instance)
+                return;
+            std::string error;
+            if (!createSurface(error) || !d.surface)
+            {
+                std::fprintf(stderr, "[vulkan] %s\n", error.c_str());
+                return;
+            }
+            VkBool32 present = VK_FALSE;
+            vk.vkGetPhysicalDeviceSurfaceSupportKHR(d.gpu, d.queueFamily, d.surface, &present);
+            if (!present)
+            {
+                std::fprintf(stderr, "[vulkan] the queue can't present to the new window\n");
+                dropSurface();
+                return;
+            }
+            d.swapchainStale = true;
+        }
+
+        // Android: a lost surface is the window's end, not the GPU's: ask the platform for the one it has now (null: none),
+        // keep the device
+        void lostSurface()
+        {
+            dropSurface();
+            attachWindow(platform::nativeHandle());
+        }
+
         void rebuild()
         {
             // driver reset, GPU gone: start over from what the CPU has
             destroy();
+            if (d.window && d.window->kind == Window::Android)
+                g_window.surface = platform::nativeHandle(); // the old window may be gone
             std::string error;
             if (!create(error))
             {
@@ -1135,13 +1288,39 @@ namespace render
     bool rendererInit(void *window, int width, int height, std::string &error)
     {
         d = State();
-        d.window = static_cast<const platform::NativeSurface *>(window);
+        g_window = Window();
+        if (window)
+        {
+#ifdef __ANDROID__
+            g_window.kind = Window::Android; // the ANativeWindow*; no window = offscreen (tests)
+            g_window.surface = window;
+#else
+            const auto *native = static_cast<const platform::NativeSurface *>(window);
+            g_window.kind = native->system == platform::NativeSurface::Wayland ? Window::Wayland : Window::X11;
+            g_window.display = native->display;
+            g_window.surface = native->surface;
+            g_window.window = native->window;
+#endif
+            d.window = &g_window;
+        }
         d.width = std::max(width, 1);
         d.height = std::max(height, 1);
         if (create(error))
             return true;
         destroy();
         return false;
+    }
+
+    // the window's handle changed (Android: the activity's surface came or went; null: gone). The device stays; frames
+    // are skipped without a window and the swapchain is made at the first frame with one
+    void rendererSetNativeWindow(void *window)
+    {
+        if (!d.window || d.window->kind != Window::Android)
+            return; // the desktop's window lives as long as the renderer
+        if (window == g_window.surface && d.surface)
+            return;
+        dropSurface();
+        attachWindow(window);
     }
 
     void rendererShutdown()
@@ -1184,7 +1363,13 @@ namespace render
 
         if (d.window)
         {
-            if (!d.swapchain || d.swapchainStale || width != d.width || height != d.height)
+            if (!d.surface)
+                return; // Android: the window is gone, nothing to draw into until rendererSetNativeWindow
+            // Android: the window's new size can be here a few frames before the surface has it (a phone turned or unfolded), and no
+            // call reports the surface's later on: a swapchain made in between kept the old size, stretched over the new window
+            if (d.window->kind == Window::Android && d.swapchain && !d.swapchainStale)
+                d.swapchainStale = surfaceHasOtherSize();
+            if (!d.swapchain || d.swapchainStale || sizeChanged(width, height))
                 if (!recreateTargets(width, height))
                     return; // no area yet (minimised): nothing to draw into
             VkResult r = vk.vkAcquireNextImageKHR(d.device, d.swapchain, kAcquireTimeout, f.acquired, VK_NULL_HANDLE, &d.imageIndex);
@@ -1195,7 +1380,12 @@ namespace render
                 r = vk.vkAcquireNextImageKHR(d.device, d.swapchain, kAcquireTimeout, f.acquired, VK_NULL_HANDLE, &d.imageIndex);
             }
             if (r == VK_SUBOPTIMAL_KHR)
-                d.swapchainStale = true; // drawn and shown this once; remade before the next
+                d.swapchainStale = suboptimalNeedsNewSwapchain(); // drawn and shown this once; remade before the next
+            else if (r == VK_ERROR_SURFACE_LOST_KHR && d.window->kind == Window::Android)
+            {
+                lostSurface();
+                return;
+            }
             else if (r == VK_ERROR_DEVICE_LOST)
             {
                 d.loseDevice = true;
@@ -1206,7 +1396,7 @@ namespace render
         }
         else
         {
-            if ((width != d.width || height != d.height) && !recreateTargets(width, height))
+            if (sizeChanged(width, height) && !recreateTargets(width, height))
                 return;
             d.imageIndex = 0;
         }
@@ -1312,8 +1502,12 @@ namespace render
             const VkResult r = vk.vkQueuePresentKHR(d.queue, &present);
             if (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR)
                 d.presentId = next;
-            if (r == VK_SUBOPTIMAL_KHR || r == VK_ERROR_OUT_OF_DATE_KHR)
+            if (r == VK_SUBOPTIMAL_KHR)
+                d.swapchainStale = suboptimalNeedsNewSwapchain();
+            else if (r == VK_ERROR_OUT_OF_DATE_KHR)
                 d.swapchainStale = true;
+            else if (r == VK_ERROR_SURFACE_LOST_KHR && d.window->kind == Window::Android)
+                lostSurface();
             else if (r == VK_ERROR_DEVICE_LOST || r == VK_ERROR_SURFACE_LOST_KHR)
                 d.loseDevice = true;
         }
@@ -1333,26 +1527,9 @@ namespace render
         vk.vkDeviceWaitIdle(d.device);
         const Target &target = d.targets[d.imageIndex];
         const size_t bytes = size_t(d.width) * size_t(d.height) * 4;
-        Buffer readback;
-        {
-            VkBufferCreateInfo info{VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO};
-            info.size = bytes;
-            info.usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
-            if (vk.vkCreateBuffer(d.device, &info, nullptr, &readback.buffer) != VK_SUCCESS)
-                return false;
-            VkMemoryRequirements req{};
-            vk.vkGetBufferMemoryRequirements(d.device, readback.buffer, &req);
-            VkMemoryAllocateInfo alloc{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-            alloc.allocationSize = req.size;
-            alloc.memoryTypeIndex = memoryType(req.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
-            if (alloc.memoryTypeIndex == UINT32_MAX || vk.vkAllocateMemory(d.device, &alloc, nullptr, &readback.memory) != VK_SUCCESS ||
-                vk.vkBindBufferMemory(d.device, readback.buffer, readback.memory, 0) != VK_SUCCESS ||
-                vk.vkMapMemory(d.device, readback.memory, 0, VK_WHOLE_SIZE, 0, &readback.mapped) != VK_SUCCESS)
-            {
-                destroyBuffer(readback);
-                return false;
-            }
-        }
+        Buffer readback; // sharing mode exclusive: the zero value the old inline copy left in place
+        if (!createMappedBuffer(readback, bytes, VK_BUFFER_USAGE_TRANSFER_DST_BIT))
+            return false;
         // a one-off command buffer from this frame's pool (the frame is idle: everything was waited for)
         Frame &f = d.frames[d.frame];
         VkCommandBuffer cmd = VK_NULL_HANDLE;

@@ -33,4 +33,8 @@ namespace ps2_disc
 {
     void setImage(IPS2DiscImage *image);
     IPS2DiscImage *image();
+    // [sa] hot reload (src/game/sa_hotreload.cpp): sceCdSearchFile keeps the first answer for a path for good. This forgets it for every
+    // path whose file name is `leaf` (case-insensitive, "HANDLING.CFG"), so the next search asks the image again and gets the file a mod
+    // switched on (or the disc's again). Game thread.
+    void forgetFile(const std::string &leaf);
 }

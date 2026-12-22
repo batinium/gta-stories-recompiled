@@ -37,6 +37,7 @@ namespace ps2_stubs
     };
 
     MemoryCardDebugSnapshot getMemoryCardDebugSnapshot();
+    void setMemoryCardWriteBlock(bool block, void (*onBlocked)() = nullptr); // [sa] trainer missions: no card writes while on
     void sceMcChangeThreadPriority(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void sceMcChdir(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);
     void sceMcClose(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime);

@@ -1,7 +1,11 @@
-// Is a file the supported disc? The check vcs.exe makes (src/disc/vcs_disc_id.h), plus the reasons a player can act
-// on: another release, another game, an archive or a .bin / .chd that needs converting. tools/vcs_disc.py check is
-// the same for the command line.
+// Is a file the supported disc? The check the game makes at start-up (src/disc/sa_disc_id.h: SLUS_209.46 and its
+// SHA-1), plus the reasons a player can act on: another game or release, an archive or a .bin that needs
+// converting. An .iso and the same disc as a .chd both do. tools/sa_disc.py check is the same for the command line. A bare SLUS_209.46 (the executable copied off
+// the disc) is recognised too: it is the right file, but the game also reads the disc's data while it runs, so only a
+// disc image can be used to build and play.
 #pragma once
+
+#include "core/game.h"
 
 #include <filesystem>
 #include <string>
@@ -12,20 +16,27 @@ namespace launcher
     struct DiscResult
     {
         bool ok = false;
-        std::string code;    // ok, not_found, not_iso, not_ps2, other_release, unsupported_build
+        std::string code;    // ok, not_found, not_iso, not_ps2, other_release, unsupported_build, elf_only
         std::string message; // for the player
         std::string boot;    // SYSTEM.CNF's executable
-        std::string game;    // [lcs] the known game the disc is (src/disc/known_games.h: "vcs", "lcs"), when it is one
+        std::string game;    // the id of the title the disc is (core/game.h), a wrong build of it too; empty for any other game
+        // code "truncated": the file's size and what the image says it should be (a copy that did not finish); want is 0 when the file cannot tell
+        uint64_t haveBytes = 0, wantBytes = 0;
     };
 
-    // [lcs] any known game's disc is ok (Vice City Stories or Liberty City Stories, USA): `game` says which
     DiscResult checkDisc(const std::filesystem::path &path);
 
-    // [lcs] the launcher's games, as tools/toolchain.py GAMES: "vcs", "lcs"
-    const char *gameTitle(const std::string &game); // "Vice City Stories", "Liberty City Stories"
+    // "1.9 GB" (decimal gigabytes, one place; "950 MB" below a gigabyte): the sizes of a cut-off image
+    std::string sizeLabel(uint64_t bytes);
+    // Is `file` inside one of `folders` (the app's own: its data home, a phone's Documents)? Nothing outside them is ever deleted.
+    bool insideFolders(const std::filesystem::path &file, const std::vector<std::filesystem::path> &folders);
+    // Deletes a disc image the app owns: false with `error` for a file outside `folders`, a document address, or a failure.
+    bool deleteDiscFile(const std::filesystem::path &file, const std::vector<std::filesystem::path> &folders, std::string &error);
 
-    // .iso files where players keep them: the launcher's folder, Downloads, Desktop, Documents (and one level below
-    // each), sized like a DVD image. Not checked yet.
-    // [lcs] Discs named for `game` first ("vice city stories", "liberty city stories").
-    std::vector<std::filesystem::path> discCandidates(const std::filesystem::path &root, const std::string &game = "vcs");
+    // the open title: "San Andreas"
+    const char *gameTitle();
+
+    // .iso and .chd files where players keep them: the launcher's folder, its build folder, Downloads and Documents (and one
+    // level below each), sized like a DVD image. Not checked yet; names that say "San Andreas" first.
+    std::vector<std::filesystem::path> discCandidates(const std::filesystem::path &root, const core::Title &title = core::openTitle());
 }

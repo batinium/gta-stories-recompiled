@@ -1,66 +1,27 @@
-// [android] The native libraries from the repository's own CMakeLists.txt (the NDK's toolchain): libmain.so (SDL, the
-// runtime and our code: the player's game library is loaded into it at start) and libsmoke.so (docs/ANDROID.md).
+// [android] The app of every game (docs/ANDROID.md), one project: which game's it is (-PrecompGame) decides the names, the
+// version, the id and what the app has, all read from tools/games/<game>.json. SDL3's Java activity, our launcher and the on-screen controls in Java; the native
+// libraries (libmain.so: SDL, the runtime and our code; libsmoke.so: the graphics test) are built beforehand by
+// python3 tools/android.py with the NDK and packaged from -PsaJniLibs. The APK holds no disc data and no code from a
+// disc: the player picks their own disc image and imports the game pack they prepared on their computer.
+import groovy.json.JsonSlurper
+
 plugins {
     id 'com.android.application'
 }
 
-def sdlDir = project.findProperty('vcsSdlDir')
-if (!sdlDir) {
-    throw new GradleException("No SDL sources: build with python3 tools/android.py (it passes -PvcsSdlDir)")
-}
-// forward slashes for CMake (a Windows path's backslashes would start escapes in its strings)
-sdlDir = sdlDir.toString().replace('\\', '/')
-def glslang = (project.findProperty('vcsGlslang') ?: 'glslangValidator').toString().replace('\\', '/')
 def repoRoot = file('../..').canonicalPath
-// The runtime / game split (docs/ANDROID.md): the APK holds no game code; the player's game library is imported by the
-// launcher. -PvcsBundleGame=true is the personal build instead (tools/android.py build --personal): the game inside
-// libmain.so, from generated/ - such an APK must never be shared.
-def bundleGame = (project.findProperty('vcsBundleGame') ?: 'false').toString() == 'true'
-// [lcs] The game a personal build bundles (CMake VCS_GAME: vcs, lcs) and its generated code (VCS_GENERATED_DIR; empty:
-// generated/ee), and the folder this build writes (-PvcsOutDir: tools/android.py gives each game's personal build its
-// own, so VCS's and LCS's trees don't overwrite each other; default build/android). The runtime-only APK is the same
-// for every game (the game library's stamp names its game): it needs none of these.
-def vcsGame = (project.findProperty('vcsGame') ?: 'vcs').toString()
-if (!(vcsGame in ['vcs', 'lcs']))
-    throw new GradleException("-PvcsGame must be vcs or lcs, not '${vcsGame}'")
-def generatedDir = (project.findProperty('vcsGeneratedDir') ?: '').toString().replace('\\', '/')
-def outDir = (project.findProperty('vcsOutDir') ?: "${repoRoot}/build/android").toString()
-// FFmpeg for the movies (ps2xRuntime's CMakeLists.txt) is built once into this folder, whichever outDir: -PvcsFfmpegCache
-def ffmpegCache = (project.findProperty('vcsFfmpegCache') ?: "${repoRoot}/build/android/ffmpeg").toString().replace('\\', '/')
-// The game library's interface number (src/android/game_abi.h): the launcher refuses a library with another one
-def gameAbi = {
-    def m = (file("${repoRoot}/src/android/game_abi.h").text =~ /(?m)^#define VCS_GAME_ABI (\d+)/)
-    if (!m.find())
-        throw new GradleException("no '#define VCS_GAME_ABI <n>' in src/android/game_abi.h")
-    return m.group(1)
-}()
-// The app's version (docs/ANDROID.md "Releases and updates"): X.Y.Z-N, X.Y.Z the upstream version it is based on
-// (VERSION), N our build on it (android/BUILD_NUMBER: up by one for each release on the same X.Y.Z, back to 1 when
-// VERSION changes). A release is tagged vX.Y.Z (N from the notes' `build:` line, else 1; older tags android-vX.Y.Z-N still count); versionCode keeps the same order (UpdateVersion.code(): the
-// updater compares versions the same way).
-def appVersion = {
-    def upstream = file("${repoRoot}/VERSION").text.trim()
-    def build = file("${repoRoot}/android/BUILD_NUMBER").text.trim()
-    def m = (upstream =~ /^(\d{1,3})\.(\d{1,2})\.(\d{1,2})$/)
-    if (!m.matches())
-        throw new GradleException("VERSION is not X.Y.Z (at most 999.99.99): '${upstream}'")
-    if (!(build ==~ /^[1-9]\d{0,2}$/))
-        throw new GradleException("android/BUILD_NUMBER is not 1..999: '${build}'")
-    def code = ((m.group(1).toInteger() * 100 + m.group(2).toInteger()) * 100 + m.group(3).toInteger()) * 1000 + build.toInteger()
-    // [fork] plain X.Y.Z, as the release is named; "-N" only for a second build on the same version
-    return [name: (build == "1" ? upstream : "${upstream}-${build}").toString(), code: code]
-}()
-// Where the in-app updater looks for releases (GET only, unauthenticated); -PvcsUpdateRepo= (empty) turns it off
-def updateRepo = project.hasProperty('vcsUpdateRepo') ? project.property('vcsUpdateRepo').toString()
-        : 'batinium/gta-stories-recompiled'
-// [stories] Both cities on Android (docs/ANDROID.md "Both cities on Android"): a folder of arm64-v8a/libstories_<game>.so
-// (tools/android.py build --stories) packaged beside libmain.so - game code inside: a personal build, never shared
-def storiesLibs = (project.findProperty('vcsStoriesLibs') ?: '').toString().replace('\\', '/')
-// Lossless Scaling frame generation (src/rhi/vulkan/lsfg, GPL-3.0-or-later; docs/ANDROID.md): built in unless -PvcsLsfg=false
-def lsfg = (project.findProperty('vcsLsfg') ?: 'true').toString() != 'false'
+def outDir = (project.findProperty('saOutDir') ?: "${repoRoot}/build/android").toString()
+def gameId = (project.findProperty('recompGame') ?: 'sa').toString()
+def game = new JsonSlurper().parse(file("${repoRoot}/tools/games/${gameId}.json"), 'UTF-8')
+def phone = game.phone
+def has = { String feature -> phone.features.contains(feature) }
+def sdlDir = project.findProperty('saSdlDir')
+if (!sdlDir)
+    throw new GradleException("No SDL sources: build with python3 tools/android.py (it passes -PsaSdlDir)")
+def jniLibsDir = (project.findProperty('saJniLibs') ?: "${outDir}/jniLibs").toString()
+def iconRes = (project.findProperty('saIconRes') ?: "${outDir}/res").toString()
 
-// The build tag (branch@commit, +dirty with uncommitted changes): shown by the launcher and written into the game's log,
-// so a report names the code it came from
+// The build tag (branch@commit, +dirty with uncommitted changes), shown by the launcher and written into the game's log
 def git = { String... args ->
     try {
         def p = (['git', '-C', repoRoot] + args.toList()).execute()
@@ -78,134 +39,118 @@ def buildTag = {
     def dirty = git('status', '--porcelain', '--untracked-files=no') ? '+dirty' : ''
     return "${branch}@${commit}${dirty}"
 }()
-
-// The release key comes from the environment: VCS_SIGN_STORE (an existing keystore file),
-// VCS_SIGN_ALIAS and VCS_SIGN_PASS (the store's and the key's password). No key ever lives in this repository
-// (.gitignore keeps *.jks / *.keystore out). Without them a debug build works and a release build stops (preReleaseBuild).
-def signStore = System.getenv('VCS_SIGN_STORE'), signAlias = System.getenv('VCS_SIGN_ALIAS'), signPass = System.getenv('VCS_SIGN_PASS')
-def signMissing = []
-if (!signStore)
-    signMissing << 'VCS_SIGN_STORE (the keystore file)'
-else if (!new File(signStore).isFile())
-    signMissing << "VCS_SIGN_STORE: no file ${signStore}"
-if (!signAlias)
-    signMissing << 'VCS_SIGN_ALIAS (the key in it)'
-if (!signPass)
-    signMissing << 'VCS_SIGN_PASS (its password)'
+def upstreamVersion = file("${repoRoot}/${game.version_file}").text.trim()
+// versionCode from the game's version file (major * 10000 + minor * 100 + patch: 0.1.0 is 100; -PsaVersionCode overrides it): a newer
+// source always installs over an older build signed with the same key. "version_code" (phone): that number "times" so much, plus the
+// one in the "build_number" file, for a game whose published app counted so
+def versionCodeOf = { String v ->
+    def m = (v =~ /^(\d+)\.(\d+)\.(\d+)/)
+    if (!m.find())
+        throw new GradleException("${game.version_file} '${v}' is not major.minor.patch")
+    def code = m.group(1).toInteger() * 10000 + m.group(2).toInteger() * 100 + m.group(3).toInteger()
+    def rule = phone.version_code
+    return rule ? code * rule.times + file("${repoRoot}/${rule.build_number}").text.trim().toInteger() : code
+}
+// Release signing from the environment (tools/android.py keygen --auto makes the key; docs/SIDELOAD.md): SA_KEYSTORE (path),
+// SA_KEYSTORE_PASS, SA_KEY_ALIAS, SA_KEY_PASS (defaults to the keystore's). Without SA_KEYSTORE a release build falls
+// back to this machine's debug key and says so: such an APK is for trying only and can't update one signed elsewhere.
+def ksPath = System.getenv('SA_KEYSTORE')
+def releaseSigned = ksPath && new File(ksPath).isFile()
+if (ksPath && !System.getenv('SA_KEYSTORE_PASS'))
+    throw new GradleException("SA_KEYSTORE is set but SA_KEYSTORE_PASS is not: build with python3 tools/android.py build --release (it reads the stored key)")
+def hasGame = new File(jniLibsDir, 'arm64-v8a/libmain.so').isFile()
+// tools/android.py: runtime (libmain.so loads the game pack), personal (the game inside libmain.so) or smoke; and the
+// pack interface id the runtime was built with (CMakeLists.txt SA_PACK_ABI), checked when a pack is imported
+def nativeMode = (project.findProperty('saMode') ?: 'runtime').toString()
+def packAbi = (project.findProperty('saPackAbi') ?: '').toString()
+// libadrenotools (custom GPU drivers on Adreno) built into the native libraries: tools/android.py passes it
+def adrenotools = (project.findProperty('saAdrenotools') ?: 'false').toString() == 'true'
 
 android {
-    namespace = 'io.github.batinium.vcsrecomp'
-    compileSdk = 35
+    namespace = 'io.github.batinium.sarecomp'
+    // tools/android_pins.py is the one list of these numbers; tools/android.py passes them (the literals are the same)
+    compileSdk = (project.findProperty('saCompileSdk') ?: 35).toString().toInteger()
+    buildToolsVersion = (project.findProperty('saBuildTools') ?: '36.0.0').toString()
     ndkVersion = '28.2.13676358'
-    buildToolsVersion = '36.0.0' // = tools/android_pins.py BUILD_TOOLS (the AGP 8.13 default, pinned: Gradle fetches no other)
 
     defaultConfig {
-        applicationId = 'com.batinium.gtastories'
-        // [lcs] An LCS personal build is its own app next to VCS's: its own id (.lcs, so its own files / saves / disc)
-        // and name. The runtime-only APK and VCS keep the plain id.
-        if (bundleGame && vcsGame == 'lcs')
-            applicationIdSuffix = '.lcs'
-        // A side-by-side install (VCS_APP_ID_SUFFIX=.test): its own id, files and name, e.g. an APK signed with another
-        // machine's debug key next to the installed app (an update with another key is refused; uninstalling wipes data)
-        def idSuffix = System.getenv('VCS_APP_ID_SUFFIX') ?: ''
-        if (idSuffix)
-            applicationIdSuffix = idSuffix
-        // [lcs] The app is "GTA Stories Recompiled" (both games; LCS first). A personal build with one game inside keeps
-        // the game's own name.
-        resValue 'string', 'app_name', idSuffix ? 'GTA Stories Recompiled (' + idSuffix.replace('.', '') + (storiesLibs ? ', both cities' : '') + ')'
-                : (storiesLibs ? 'GTA Stories Recompiled (both cities)'
-                : (bundleGame ? (vcsGame == 'lcs' ? 'LCS Recomp Android' : 'VCS Recomp Android') : 'GTA Stories Recompiled'))
-        // Android 13: Vulkan 1.3 drivers ship with it, and bionic's backtrace() (src/debug/crash.cpp) starts there
-        minSdk = 33
+        // the game's own id (the Java package above is separate, and the same for every game)
+        applicationId = (project.findProperty('saAppId') ?: phone.id).toString()
+        resValue 'string', 'app_name', phone.label
+        // The lowest Android the app installs on (tools/android_pins.py MIN_SDK; evidence in docs/ANDROID.md "Which
+        // Android versions"). Installing is not running: DeviceCheck / LaunchGuard refuse a phone without Vulkan 1.3
+        // with a plain message, and the manifest asks for Vulkan 1.3 (uses-feature) too.
+        minSdk = (project.findProperty('saMinSdk') ?: 29).toString().toInteger()
         targetSdk = 35
-        versionCode = appVersion.code
-        versionName = appVersion.name
-        buildConfigField 'String', 'VCS_BUILD_TAG', "\"${buildTag}\""
-        buildConfigField 'boolean', 'VCS_LSFG', "${lsfg}"
-        buildConfigField 'boolean', 'VCS_GAME_BUNDLED', "${bundleGame}"
-        buildConfigField 'String', 'VCS_GAME', "\"${vcsGame}\"" // [lcs] the bundled game (a personal build)
-        buildConfigField 'int', 'VCS_GAME_ABI', "${gameAbi}"
-        buildConfigField 'boolean', 'VCS_STORIES', "${storiesLibs ? 'true' : 'false'}" // [stories]
-        buildConfigField 'String', 'VCS_UPDATE_REPO', "\"${updateRepo}\""
+        versionCode = (project.findProperty('saVersionCode') ?: versionCodeOf(upstreamVersion)).toString().toInteger()
+        versionName = upstreamVersion
+        buildConfigField 'String', 'SA_BUILD_TAG', "\"${buildTag}\""
+        buildConfigField 'boolean', 'SA_HAS_GAME', "${hasGame}"
+        buildConfigField 'boolean', 'SA_USES_PACK', "${hasGame && nativeMode == 'runtime'}"
+        buildConfigField 'String', 'SA_PACK_ABI', "\"${packAbi}\""
+        buildConfigField 'boolean', 'SA_ADRENOTOOLS', "${adrenotools}"
+        // what the Java code asks about the game (GAME_SETTINGS: in the app's folder; GAME_ENV: what its own switches start with)
+        buildConfigField 'String', 'GAME_ID', "\"${game.id}\""
+        buildConfigField 'String', 'GAME_LABEL', "\"${phone.label}\""
+        buildConfigField 'String', 'GAME_NAME', "\"${phone.name}\""
+        buildConfigField 'String', 'GAME_SETTINGS', "\"${phone.settings}\""
+        buildConfigField 'String', 'GAME_ENV', "\"${phone.env}\""
+        buildConfigField 'boolean', 'HAS_MODS', "${has('mods')}"
+        buildConfigField 'boolean', 'HAS_ACHIEVEMENTS', "${has('achievements')}"
+        buildConfigField 'boolean', 'HAS_PHONE_FEEL', "${has('phone_feel')}"
         ndk {
             abiFilters 'arm64-v8a'
-        }
-        externalNativeBuild {
-            cmake {
-                // c++_shared: one C++ runtime for libmain.so and the game library loaded beside it (exceptions,
-                // iostreams and the allocator cross between them)
-                arguments '-DANDROID_STL=c++_shared',
-                          "-DVCS_GLSLANG=${glslang}",
-                          "-DFETCHCONTENT_SOURCE_DIR_SDL3=${sdlDir}",
-                          '-DPS2X_LTO=OFF',
-                          '-DPS2X_CPU=ARM64',
-                          // as tools/toolchain.py's configure: no per-function enter / exit trace (it floods the log)
-                          '-DPS2X_ENABLE_AGRESSIVE_LOGS=OFF',
-                          "-DVCS_LSFG=${lsfg ? 'ON' : 'OFF'}",
-                          "-DVCS_ANDROID_BUNDLE_GAME=${bundleGame ? 'ON' : 'OFF'}",
-                          '-DVCS_ANDROID_GAME_LIBRARY=OFF', // never in the APK: tools/android.py build-game
-                          "-DVCS_GAME=${vcsGame}", // [lcs]
-                          // FFmpeg (the movies): built once there and shared by every build tree (docs/ANDROID.md)
-                          "-DPS2X_FFMPEG_CACHE_DIR=${ffmpegCache}"
-                if (generatedDir)
-                    arguments "-DVCS_GENERATED_DIR=${generatedDir}"
-                // every target: libsmoke.so and libmain.so (the runtime; with -PvcsBundleGame=true, the game too)
-            }
         }
     }
 
     sourceSets {
         main {
             java.srcDirs += "${sdlDir}/android-project/app/src/main/java"
-            // [mods] the mod manager's slot tables, shared with the desktop's tools/mods.py: assets/mod_slots.txt
-            assets.srcDirs += "${repoRoot}/tools/modslots"
-            // [phonebuild] "Build code pack on this phone" (docs/PHONE_BUILD.md): the recompiler + VU1 translator for
-            // arm64 and the headers / sysroot / configs, staged by tools/android.py build (no game code)
-            jniLibs.srcDirs += "${repoRoot}/build/android/phonebuild/jniLibs"
-            assets.srcDirs += "${repoRoot}/build/android/phonebuild/assets"
-            if (storiesLibs) // [stories]
-                jniLibs.srcDirs += storiesLibs
+            java.srcDirs += "${repoRoot}/android/shared/java" // the Java every game's app uses
+            java.srcDirs += phone.java ? "${repoRoot}/${phone.java}" : 'src/nopart/java' // GamePart: the game's own Java, or none
+            jniLibs.srcDirs += jniLibsDir
+            res.srcDirs += iconRes // the launcher icon, drawn by launcher/make_icon.py at build time
+            assets.srcDirs += "${outDir}/assets" // the on-phone pack build's kit (tools/android_phonebuild.py)
+            (phone.assets ?: []).each { assets.srcDirs += "${repoRoot}/${it}" }
+        }
+        if (!has('phone_build')) { // no pack build on the phone: without its service and its permissions
+            debug.manifest.srcFile 'src/nophonebuild/AndroidManifest.xml'
+            release.manifest.srcFile 'src/nophonebuild/AndroidManifest.xml'
         }
     }
 
-    // [phonebuild] the native libraries extracted at install: the phone build runs libps2recomp.so / libvu1recomp.so
-    // from nativeLibraryDir (the only place an app may exec() from)
     packaging {
         jniLibs {
             useLegacyPackaging = true
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path = file("${repoRoot}/CMakeLists.txt")
-            version = '3.31.5'
-            buildStagingDirectory = file("${outDir}/cxx")
-        }
-    }
-
     signingConfigs {
-        if (signMissing.isEmpty()) {
+        if (releaseSigned) {
             release {
-                storeFile = file(signStore)
-                storePassword = signPass
-                keyAlias = signAlias
-                keyPassword = signPass
+                storeFile file(ksPath)
+                storePassword System.getenv('SA_KEYSTORE_PASS')
+                keyAlias System.getenv('SA_KEY_ALIAS') ?: phone.key.alias
+                keyPassword System.getenv('SA_KEY_PASS') ?: System.getenv('SA_KEYSTORE_PASS')
             }
         }
     }
 
     buildTypes {
         debug {
-            // the native code is always optimised as Release: the game is unplayable without, and its flags
-            // (ReleaseMode.cmake: -O2, the CPU, no FP contraction) are Release-only
-            externalNativeBuild { cmake { arguments '-DCMAKE_BUILD_TYPE=Release' } }
+            // the debug key of this machine: a test build, never a release
+            versionNameSuffix = '-debug'
         }
         release {
             minifyEnabled = false
-            // sideloaded only, never on Google Play (docs/ANDROID.md); the user's own key, so updates install over it
-            if (signMissing.isEmpty())
+            if (releaseSigned) {
                 signingConfig = signingConfigs.release
+            } else {
+                // DEBUG-KEY FALLBACK: no SA_KEYSTORE, so this "release" is signed with this machine's debug key
+                signingConfig = signingConfigs.debug
+                versionNameSuffix = '-debugsigned'
+                logger.warn('WARNING: SA_KEYSTORE is not set (or not a file): the release APK is signed with the DEBUG key (tools/android.py keygen makes a release key)')
+            }
         }
     }
 
@@ -225,17 +170,7 @@ android {
 
 layout.buildDirectory = file("${outDir}/gradle")
 
-// A release build without the key stops at its first step, saying what is missing (a debug build never looks)
-tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
-    doFirst {
-        if (!signMissing.isEmpty())
-            throw new GradleException("The release APK is signed with your own key, from the environment; missing:\n  - "
-                    + signMissing.join('\n  - ') + "\nSee docs/ANDROID.md (Release signing). A debug build needs none: "
-                    + "python3 tools/android.py build")
-    }
-}
-
 dependencies {
-    // [phonebuild] .xz for the Termux packages (data.tar.xz) the phone build downloads: XZ for Java, 0BSD
+    // unpacks the .xz inside the build tools' packages (BuildService; 0BSD)
     implementation 'org.tukaani:xz:1.10'
 }

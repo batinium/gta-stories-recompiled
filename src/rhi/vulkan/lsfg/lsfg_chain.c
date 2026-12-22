@@ -10,8 +10,8 @@
 // descriptor sets and pass order are Eden's. Differences: every chain image is put in GENERAL layout once when the chain is made, so the barriers between passes are
 // global memory barriers (Eden's per-image barriers keep the layout GENERAL as well); the pipelines of one pass are made once and shared by the levels that run it; the
 // outputs are the frame generation's own images (vka_framegen.c) instead of the swapchain frames, and their descriptor sets are written when the chain is made
-// [android] Taken into VCS Recomp unchanged but for the device: volk's entry points and lsfg_vk.h's LV
-// (VCS_LSFG, src/rhi/vulkan/framegen.cpp) in place of the replay's table and vka.h
+// Integrated here unchanged but for the device: volk's entry points and lsfg_vk.h's LV
+// (SA_LSFG, src/rhi/vulkan/framegen.cpp) in place of the replay's table and vka.h
 #include "lsfg_vk.h"
 #include "lsfg.h"
 #include <stdlib.h>

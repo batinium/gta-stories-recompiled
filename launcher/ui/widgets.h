@@ -16,6 +16,7 @@ namespace ui
     {
         Primary,   // the hot pink gradient: the one thing to do next
         Secondary, // a raised control
+        Second,    // beside a Primary and as tall: the other way to start (Multiplayer), in the dusk's plum
         Ghost,     // text until hovered
         Danger,
     };
@@ -41,6 +42,16 @@ namespace ui
                       std::string_view badge = {});
     bool button(std::string_view label, Rect r, ButtonStyle style = ButtonStyle::Secondary, char32_t icon = 0,
                 bool enabled = true, float size = 0, render::Font font = render::kFontSemibold, std::string_view badge = {});
+    // a row of buttons that wraps when a language is long (rows `height` dp tall, theme::tap() for a finger); moves y under
+    // it and returns the index pressed, or -1
+    struct RowButton
+    {
+        std::string label;
+        ButtonStyle style = ButtonStyle::Ghost;
+        char32_t icon = 0;
+        bool enabled = true;
+    };
+    int buttonRow(Rect r, float &y, const std::vector<RowButton> &buttons, float height);
     bool iconButton(std::string_view idLabel, char32_t icon, Rect r, std::string_view tooltip, bool enabled = true,
                     float iconSize = 0);
     bool segmented(std::string_view idLabel, Rect r, const std::vector<std::string> &options, int &selected,
@@ -49,6 +60,9 @@ namespace ui
     // a selectable row with a radio dot, a title and a line under it
     bool choiceRow(std::string_view idLabel, Rect r, std::string_view title, std::string_view detail, bool selected,
                    bool enabled = true);
+
+    // the press area of a row that opens and closes what is under it, with its arrow centred on x: true when pressed
+    bool foldRow(std::string_view idLabel, Rect r, float arrowX, bool open);
 
     // ---- surfaces and marks ---------------------------------------------------------------------------------------
     void card(Rect r, Color fill = 0, Color edge = 0); // 0: the theme's surface; edge: a coloured left edge
@@ -81,6 +95,13 @@ namespace ui
     float beginScroll(Id id, Rect view, bool followEnd = false); // followEnd: stays at the end while it is there (logs)
     void endScroll(Id id, float contentBottom);
     void scrollToEnd(Id id);
+    // the area keeps its place while it is not drawn (a list left for a details page and come back to): call before beginScroll
+    void keepScroll(Id id);
+    // brings the rows [top, bottom] (as drawn, like endScroll's contentBottom) into the view the next frame: a text field
+    // that has the soft keyboard in front of it
+    void scrollIntoView(Id id, float top, float bottom);
+    void scrollBy(Id id, float distance); // a drag near the edge of the list: it runs on, down for a positive distance
+    Rect scrollView(Id id);               // where the area was drawn last
     bool scrolledToEnd(Id id);
     std::string_view shownText(std::string_view label); // the part of a label before "##"
 

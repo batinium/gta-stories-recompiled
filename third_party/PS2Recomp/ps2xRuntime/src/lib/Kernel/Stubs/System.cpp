@@ -1,5 +1,6 @@
 #include "Common.h"
 #include "System.h"
+#include <cstdio>
 
 namespace ps2_stubs
 {
@@ -28,6 +29,7 @@ namespace ps2_stubs
     {
         if (runtime)
         {
+            std::fprintf(stderr, "[stop] the guest called exit()\n"); // [sa]
             runtime->requestStop();
         }
         setReturnS32(ctx, 0);

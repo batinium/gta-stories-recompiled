@@ -1,3 +1,4 @@
+#include <cstddef> // [sa] ps2_vu1.h names size_t: with libstdc++ <array> alone does not declare it (the header is not changed: pack interface id)
 #include "runtime/ps2_vu1.h"
 #include "ps2_vu1_detail.h"
 
@@ -100,6 +101,13 @@ void VU1Interpreter::execUpper(uint32_t instr)
     case 0x13: // MAXbc
     {
         float bc = broadcast(vt, op & 3);
+        if (g_vuMinMaxRaw) // [sa]
+        {
+            for (int c = 0; c < 4; c++)
+                result[c] = vuMaxBits(m_state.vf[fs][c], m_state.vf[ft][op & 3]);
+            applyDest(vd, result, dest);
+            return;
+        }
         for (int c = 0; c < 4; c++)
             result[c] = (vs[c] > bc) ? vs[c] : bc;
         applyDest(vd, result, dest);
@@ -111,6 +119,13 @@ void VU1Interpreter::execUpper(uint32_t instr)
     case 0x17: // MINIbc
     {
         float bc = broadcast(vt, op & 3);
+        if (g_vuMinMaxRaw) // [sa]
+        {
+            for (int c = 0; c < 4; c++)
+                result[c] = vuMinBits(m_state.vf[fs][c], m_state.vf[ft][op & 3]);
+            applyDest(vd, result, dest);
+            return;
+        }
         for (int c = 0; c < 4; c++)
             result[c] = (vs[c] < bc) ? vs[c] : bc;
         applyDest(vd, result, dest);
@@ -134,7 +149,7 @@ void VU1Interpreter::execUpper(uint32_t instr)
         return;
     case 0x1D: // MAXi
         for (int c = 0; c < 4; c++)
-            result[c] = (vs[c] > i) ? vs[c] : i;
+            result[c] = g_vuMinMaxRaw ? vuMaxBits(m_state.vf[fs][c], m_state.i) : (vs[c] > i) ? vs[c] : i; // [sa]
         applyDest(vd, result, dest);
         return;
     case 0x1E: // MULi
@@ -144,7 +159,7 @@ void VU1Interpreter::execUpper(uint32_t instr)
         return;
     case 0x1F: // MINIi
         for (int c = 0; c < 4; c++)
-            result[c] = (vs[c] < i) ? vs[c] : i;
+            result[c] = g_vuMinMaxRaw ? vuMinBits(m_state.vf[fs][c], m_state.i) : (vs[c] < i) ? vs[c] : i; // [sa]
         applyDest(vd, result, dest);
         return;
     case 0x20: // ADDq
@@ -204,7 +219,7 @@ void VU1Interpreter::execUpper(uint32_t instr)
         return;
     case 0x2B: // MAX
         for (int c = 0; c < 4; c++)
-            result[c] = (vs[c] > vt[c]) ? vs[c] : vt[c];
+            result[c] = g_vuMinMaxRaw ? vuMaxBits(m_state.vf[fs][c], m_state.vf[ft][c]) : (vs[c] > vt[c]) ? vs[c] : vt[c]; // [sa]
         applyDest(vd, result, dest);
         return;
     case 0x2C: // SUB
@@ -226,7 +241,7 @@ void VU1Interpreter::execUpper(uint32_t instr)
         return;
     case 0x2F: // MINI
         for (int c = 0; c < 4; c++)
-            result[c] = (vs[c] < vt[c]) ? vs[c] : vt[c];
+            result[c] = g_vuMinMaxRaw ? vuMinBits(m_state.vf[fs][c], m_state.vf[ft][c]) : (vs[c] < vt[c]) ? vs[c] : vt[c]; // [sa]
         applyDest(vd, result, dest);
         return;
 
@@ -700,8 +715,18 @@ bool VU1Interpreter::execUpperFast(uint32_t instr)
         case Add: result[c] = fastPlainResult(a + b); break;
         case Sub: result[c] = fastPlainResult(a - b); break;
         case Mul: result[c] = fastPlainResult(a * b); break;
-        case Max: result[c] = (a > b) ? a : b; break;
-        case Mini: result[c] = (a < b) ? a : b; break;
+        case Max:
+            if (g_vuMinMaxRaw) // [sa] raw bits (ps2_vu1_detail.h)
+                result[c] = vuMaxBits(vs[c], source == Lane ? vt[c] : source == Broadcast ? vt[bc] : m_state.i);
+            else
+                result[c] = (a > b) ? a : b;
+            break;
+        case Mini:
+            if (g_vuMinMaxRaw)
+                result[c] = vuMinBits(vs[c], source == Lane ? vt[c] : source == Broadcast ? vt[bc] : m_state.i);
+            else
+                result[c] = (a < b) ? a : b;
+            break;
         case Madd:
         {
             const float acc = fastOperand(m_state.acc[c]);

@@ -1,6 +1,7 @@
 #include "iop_sysmem.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 
 #include "../core/iop_cpu.h"
@@ -40,6 +41,9 @@ namespace ps2x::iop::detail
                                                   ") failed, max free=0x" +
                                                   [](uint32_t v) { char b[16]; std::snprintf(b, sizeof(b), "%x", v); return std::string(b); }(m_memory.maxFreeMemory()));
             }
+            static const bool trace = std::getenv("PS2X_TRACE_IOP_HEAP") != nullptr; // [sa]
+            if (trace)
+                std::fprintf(stderr, "[iop-heap] %x at %x: %u free, largest %u\n", a1, address, m_memory.totalFreeMemory(), m_memory.maxFreeMemory());
             setV0(address);
             return true;
         }
@@ -50,8 +54,10 @@ namespace ps2x::iop::detail
             setV0(IopMemory::RamSize);
             return true;
         case 7: // QueryMaxFreeMemSize
-        case 8: // QueryTotalFreeMemSize
             setV0(m_memory.maxFreeMemory());
+            return true;
+        case 8: // QueryTotalFreeMemSize
+            setV0(m_memory.totalFreeMemory());
             return true;
         case 9: // QueryBlockTopAddress
             if (const auto block = m_memory.allocationContaining(a0))

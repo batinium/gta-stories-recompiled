@@ -1,6 +1,7 @@
 // [android] The controllers the game may read, and the one it does (gamepads.h; docs/ANDROID.md "Controllers").
-// Main thread: the SDL events and activeGamepad(). Android's UI thread: the JNI calls (Gamepads.java). One lock.
+// Main thread: the SDL events and activeGamepad(). Android's UI thread: the JNI calls (no chooser in the app yet: Auto). One lock.
 #include "android/gamepads.h"
+#include "util/str.h" // sa_util string helpers
 
 #include <SDL3/SDL.h>
 #include <jni.h>
@@ -12,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace vcs_android
+namespace sa_android
 {
     namespace
     {
@@ -22,28 +23,23 @@ namespace vcs_android
             SDL_Gamepad *gamepad = nullptr; // null when ignored
             std::string name, ignored;      // ignored: why ("" = a controller)
             uint16_t vendor = 0, product = 0;
-            uint64_t addedNs = 0, inputNs = 0; // the last press / stick push (Auto picks the latest)
+            uint64_t addedNs = 0, inputNs = 0; // the last press / stick push (the app's list)
+            bool mirrorSaid = false;           // "its press is a copy" is in the log
         };
 
         std::mutex g_mutex;
         std::vector<Pad> g_pads;
-        SDL_JoystickID g_active = 0;
+        SDL_JoystickID g_active = 0, g_active2 = 0;
+        padassign::Rules g_rules;     // [sa] PADASSIGN
+        padassign::Presses g_presses; // which pads have pressed, and who last
+        bool g_frozen = false;        // assignGamepads
         int g_choice = PAD_AUTO;
         int g_chosenVendor = 0, g_chosenProduct = 0;
         std::string g_chosenName;
 
-        std::string lower(std::string s)
-        {
-            for (char &c : s)
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            return s;
-        }
+        using sa_util::lower; // util/str.h
 
-        bool endsWith(const std::string &s, const char *tail)
-        {
-            const size_t n = std::char_traits<char>::length(tail);
-            return s.size() >= n && s.compare(s.size() - n, n, tail) == 0;
-        }
+        using sa_util::endsWith; // util/str.h
 
         // Devices Android reports with a joystick / D-pad / gamepad source that are not a controller to play with: a
         // pad's motion sensors, touchpad or keyboard node (SDL drops some of these names itself), the phone's own key
@@ -75,26 +71,56 @@ namespace vcs_android
             return !g_chosenName.empty() && p.name == g_chosenName;
         }
 
-        // Locked: the pad to use now
-        SDL_JoystickID choose()
+        // [sa] PADASSIGN: the list as padassign sees it (an ignored device is not usable)
+        std::vector<padassign::Device> deviceList()
         {
-            if (g_choice == PAD_TOUCH_ONLY)
-                return 0;
-            const Pad *best = nullptr;
-            bool chosenThere = false;
-            if (g_choice == PAD_CHOSEN)
-                for (const Pad &p : g_pads)
-                    if (p.gamepad && matchesChoice(p))
-                        chosenThere = true;
+            std::vector<padassign::Device> devs;
             for (const Pad &p : g_pads)
             {
-                if (!p.gamepad || (chosenThere && !matchesChoice(p)))
-                    continue;
-                // the most recent input; before any, the first connected
-                if (!best || p.inputNs > best->inputNs || (p.inputNs == best->inputNs && p.addedNs < best->addedNs))
-                    best = &p;
+                padassign::Device d;
+                d.instance = static_cast<uint32_t>(p.id);
+                d.name = p.name;
+                d.vendor = p.vendor;
+                d.product = p.product;
+                d.addedNs = p.addedNs;
+                g_presses.fill(d);
+                d.usable = p.gamepad != nullptr;
+                devs.push_back(d);
             }
-            return best ? best->id : 0;
+            padassign::fillIds(devs);
+            return devs;
+        }
+
+        // Locked: the seats now (padassign::phoneOptions; a pad chosen in the game's settings (PADASSIGN) or, without
+        // one, the Java PadChoice is player 1)
+        padassign::Result pickPads(const std::vector<padassign::Device> &devs)
+        {
+            if (g_choice == PAD_TOUCH_ONLY && g_rules.empty())
+            {
+                padassign::Result none;
+                none.applied.assign(devs.size(), padassign::Role::Auto);
+                return none;
+            }
+            padassign::Rules rules = g_rules;
+            bool pinned = false;
+            for (const padassign::Device &d : devs)
+                pinned = pinned || (d.usable && rules.roleOf(d.id) == padassign::Role::Player1);
+            if (!pinned && g_choice == PAD_CHOSEN)
+                for (size_t i = 0; i < devs.size() && !pinned; ++i)
+                    if (devs[i].usable && matchesChoice(g_pads[i]) && rules.roleOf(devs[i].id) == padassign::Role::Auto)
+                    {
+                        rules.set(devs[i].id, padassign::Role::Player1);
+                        pinned = true;
+                    }
+            return padassign::assign(devs, rules, padassign::phoneOptions(g_frozen, g_active, g_active2));
+        }
+
+        const Pad *seatedPad(SDL_JoystickID id)
+        {
+            for (const Pad &p : g_pads)
+                if (id && p.id == id)
+                    return &p;
+            return nullptr;
         }
 
         void added(SDL_JoystickID id)
@@ -124,7 +150,7 @@ namespace vcs_android
                     buttons = SDL_GetNumJoystickButtons(j);
                 }
             }
-            // the same physical pad seen twice: said in the log, grouped in the list, both read (Auto takes the one used)
+            // the same physical pad seen twice: said in the log, grouped in the list (its mirrored presses: padassign::Presses)
             int twins = 0;
             for (const Pad &o : g_pads)
                 if (sameGroup(o, p))
@@ -147,6 +173,7 @@ namespace vcs_android
                     std::fprintf(stderr, "[gamepad] - %u \"%s\"\n", static_cast<unsigned>(id), g_pads[i].name.c_str());
                     if (g_pads[i].gamepad)
                         SDL_CloseGamepad(g_pads[i].gamepad);
+                    g_presses.remove(static_cast<uint32_t>(id));
                     g_pads.erase(g_pads.begin() + static_cast<long>(i));
                     return;
                 }
@@ -190,6 +217,14 @@ namespace vcs_android
         {
             std::lock_guard<std::mutex> lock(g_mutex);
             input(e.gbutton.which);
+            if (!g_presses.press(static_cast<uint32_t>(e.gbutton.which), e.gbutton.button, e.gbutton.timestamp, g_frozen))
+                for (Pad &p : g_pads)
+                    if (p.id == e.gbutton.which && !p.mirrorSaid)
+                    {
+                        p.mirrorSaid = true;
+                        std::fprintf(stderr, "[gamepad] %u \"%s\": same button as another controller at once, not counted\n",
+                                     static_cast<unsigned>(p.id), p.name.c_str());
+                    }
             return false;
         }
         case SDL_EVENT_GAMEPAD_AXIS_MOTION:
@@ -204,23 +239,58 @@ namespace vcs_android
         }
     }
 
+    void assignGamepads(const padassign::Rules &rules, bool frozen)
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        g_rules = rules;
+        g_frozen = frozen;
+        const padassign::Result r = pickPads(deviceList());
+        const SDL_JoystickID p1 = r.p1 >= 0 ? g_pads[r.p1].id : 0;
+        const SDL_JoystickID p2 = r.p2 >= 0 ? g_pads[r.p2].id : 0;
+        if (p1 == g_active && p2 == g_active2)
+            return;
+        g_active = p1;
+        g_active2 = p2;
+        auto text = [](SDL_JoystickID id) {
+            const Pad *p = seatedPad(id);
+            return p ? std::to_string(static_cast<unsigned>(id)) + " \"" + p->name + "\"" : std::string("none");
+        };
+        std::fprintf(stderr, "[gamepad] player 1 %s, player 2 %s\n", text(p1).c_str(), text(p2).c_str());
+    }
+
     SDL_Gamepad *activeGamepad()
     {
         std::lock_guard<std::mutex> lock(g_mutex);
-        const SDL_JoystickID id = choose();
-        if (id != g_active)
+        const Pad *p = seatedPad(g_active);
+        return p ? p->gamepad : nullptr;
+    }
+
+    SDL_Gamepad *activeGamepad2()
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const Pad *p = seatedPad(g_active2);
+        return p ? p->gamepad : nullptr;
+    }
+
+    std::vector<platform::GamepadDevice> padDevices()
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        const std::vector<padassign::Device> devs = deviceList();
+        const padassign::Result r = pickPads(devs);
+        std::vector<platform::GamepadDevice> out;
+        for (size_t i = 0; i < devs.size(); ++i)
         {
-            for (const Pad &p : g_pads)
-                if (p.id == id)
-                    std::fprintf(stderr, "[gamepad] using %u \"%s\"\n", static_cast<unsigned>(id), p.name.c_str());
-            if (!id)
-                std::fprintf(stderr, "[gamepad] using none (%s)\n", g_choice == PAD_TOUCH_ONLY ? "touch only" : "no controller");
-            g_active = id;
+            platform::GamepadDevice g;
+            g.id = devs[i].id;
+            g.name = devs[i].name;
+            g.vendor = devs[i].vendor;
+            g.product = devs[i].product;
+            g.player = static_cast<int>(i) == r.p1 ? 1 : static_cast<int>(i) == r.p2 ? 2 : 0;
+            g.rule = static_cast<int>(r.applied[i]);
+            g.usable = devs[i].usable;
+            out.push_back(g);
         }
-        for (const Pad &p : g_pads)
-            if (p.id == id)
-                return p.gamepad;
-        return nullptr;
+        return out;
     }
 
     void gamepadsShutdown()
@@ -230,17 +300,19 @@ namespace vcs_android
             if (p.gamepad)
                 SDL_CloseGamepad(p.gamepad);
         g_pads.clear();
+        g_presses = padassign::Presses{};
         g_active = 0;
+        g_active2 = 0;
     }
 }
 
-using namespace vcs_android;
+using namespace sa_android;
 
 extern "C"
 {
     // The choice (PadChoice) and, for PAD_CHOSEN, the pad: VID / PID (0 0: by name) and its name
-    JNIEXPORT void JNICALL Java_io_github_batinium_vcsrecomp_Gamepads_nativeSetChoice(JNIEnv *env, jclass, jint choice, jint vendor,
-                                                                                    jint product, jstring jname)
+    JNIEXPORT void JNICALL Java_io_github_batinium_recomp_NativeBridge_setPadChoice(JNIEnv *env, jclass, jint choice, jint vendor,
+                                                                                   jint product, jstring jname)
     {
         std::string name;
         if (jname)
@@ -260,7 +332,7 @@ extern "C"
 
     // The controllers SDL reports, one line each, the same pad's devices as one: name TAB vid TAB pid TAB state
     // (0 connected, 1 in use, 2 ignored) TAB devices TAB seconds since its last input (-1: none yet) TAB why ignored
-    JNIEXPORT jstring JNICALL Java_io_github_batinium_vcsrecomp_Gamepads_nativeList(JNIEnv *env, jclass)
+    JNIEXPORT jstring JNICALL Java_io_github_batinium_recomp_NativeBridge_padList(JNIEnv *env, jclass)
     {
         std::lock_guard<std::mutex> lock(g_mutex);
         const uint64_t now = SDL_WasInit(SDL_INIT_GAMEPAD) ? SDL_GetTicksNS() : 0;

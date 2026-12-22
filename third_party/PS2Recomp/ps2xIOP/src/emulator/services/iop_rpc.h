@@ -53,6 +53,9 @@ namespace ps2x::iop::detail
         void removeServersInRange(uint32_t base, uint32_t size);
 
         [[nodiscard]] bool hasServer(uint32_t sid) const noexcept;
+        // [sa] The priority of the thread the handler that runs now would run on (the higher the number, the less urgent).
+        // UINT32_MAX: none runs, or its thread is not known.
+        [[nodiscard]] uint32_t handlerPriority() const;
         [[nodiscard]] size_t serverCount() const noexcept { return m_servers.size(); }
 
     private:
@@ -72,6 +75,8 @@ namespace ps2x::iop::detail
         IopMemory &m_memory;
         IopKernel &m_kernel;
         std::unordered_map<uint32_t, RpcServer> m_servers;
+        std::unordered_map<uint32_t, int> m_queueThreads; // [sa] an RPC queue -> the thread that serves it
+        int m_handlerThread = -1;                         // [sa]
         uint32_t m_nextDmaId = 1u;
         bool m_sifInitialized = false;
     };

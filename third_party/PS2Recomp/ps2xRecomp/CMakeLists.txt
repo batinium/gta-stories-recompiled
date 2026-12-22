@@ -47,9 +47,6 @@ set(BUILD_DWARFGEN     OFF CACHE BOOL "" FORCE)
 
 set(BUILD_SHARED   OFF CACHE BOOL "" FORCE)
 set(BUILD_NON_SHARED ON CACHE BOOL "" FORCE)
-# [gta-recomp] no compressed debug sections in a PS2 ELF: without this libdwarf links the build PC's own zlib / zstd,
-# a DLL the player's Windows may not find (0xC0000135, "Missing but installed") (PS2RECOMP_PATCHES.md)
-set(ENABLE_DECOMPRESSION OFF CACHE BOOL "" FORCE)
 
 FetchContent_MakeAvailable(libdwarf)
 

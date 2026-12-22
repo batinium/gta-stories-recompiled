@@ -5,8 +5,8 @@ cbuffer Quad : register(b0)
 {
     float4 rect;
     float4 uvRect;   // blit: source texture coordinates (0..1) at the left/top and right/bottom edges
-    float4 color;    // fill: colour 0..1
-    float4 params;   // x: fill depth 0..1, y: blit writes alpha 1 (the displayed picture)
+    float4 color;    // fill: colour 0..1; blit with params.w: the texture coordinates it may sample (min xy, max zw)
+    float4 params;   // x: fill depth 0..1, y: blit writes alpha 1 (the displayed picture), w: blit keeps inside `color`
 };
 
 struct VSOut
@@ -29,7 +29,7 @@ SamplerState sourceSampler : register(s0);
 
 float4 ps_blit(VSOut i) : SV_Target0
 {
-    const float4 t = source.Sample(sourceSampler, i.uv);
+    const float4 t = source.Sample(sourceSampler, params.w > 0.5 ? clamp(i.uv, color.xy, color.zw) : i.uv);
     // params.z > 0: the alpha scaled by it ([stories] the dual world's backdrop fading out in haze; 0: as is)
     return float4(t.rgb, (params.y > 0.5 ? 1.0 : t.a) * (params.z > 0.0 ? params.z : 1.0));
 }
@@ -139,4 +139,126 @@ DwOut ps_dw_backdrop(VSOut i)
             o.depth = saturate(floor(dwZ.x + dwZ.y * rx / gap) * dwZ.z);
     }
     return o;
+}
+
+// [sa] Motion vectors (docs/UPSCALING.md, gs_hw.cpp flushMotion): every pixel first takes the camera's own motion, from the
+// frame's depth (`source`, a copy of the depth buffer's used part) and the camera's motion between the two frames in window
+// space (interp_pair.h camD, inverted: the previous window position of a static point is camInv * (x, y, z, 1)); the native
+// draws then overwrite their own pixels with their object's motion. The sky, particles and other GS primitives keep this.
+cbuffer MotionCam : register(b1)
+{
+    float4 camInv[4]; // columns (camD^-1, column-major as interp_pair.h stores it)
+    float4 camWindow; // xy: target pixels per PS2 pixel, zw: added to pixel / scale for the window position (XYOFFSET - centre offset)
+    float4 camDepth;  // x: window Z per depth unit (1 / the Z format scale); y: 1 = camera motion known (0: zero motion)
+};
+
+float4 ps_motion_camera(VSOut i) : SV_Target0
+{
+    if (camDepth.y < 0.5)
+        return float4(0.0, 0.0, 0.0, 0.0);
+    if (camDepth.y > 1.5)
+        return float4(30000.0, 30000.0, 0.0, 0.0); // gsHwMotionStats: marks the pixels no native draw writes
+    const float2 win = i.pos.xy / camWindow.xy + camWindow.zw;
+    const float z = source.Load(int3(int2(i.pos.xy), 0)).r * camDepth.x;
+    const float4 P = camInv[0] * win.x + camInv[1] * win.y + camInv[2] * z + camInv[3];
+    if (P.w <= 1e-6)
+        return float4(0.0, 0.0, 0.0, 0.0);
+    return float4((P.xy / P.w - win) * camWindow.xy, 0.0, 0.0);
+}
+
+// [sa] `upscale mv 1`: the motion vectors shown instead of the picture (gs_hw.cpp composeDisplay): hue = direction, brightness
+// = length (params.x pixels = full), grey where there is none; params.y > 0.5: over the picture at half strength
+float4 ps_motion_view(VSOut i) : SV_Target0
+{
+    const float2 mv = source.Sample(sourceSampler, i.uv).xy;
+    const float len = length(mv);
+    const float a = atan2(mv.y, mv.x) / 6.2831853 + 0.5;
+    const float3 hue = saturate(abs(frac(a + float3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0) - 1.0);
+    const float k = saturate(len / max(params.x, 0.001));
+    float3 c = len < 0.01 ? float3(0.25, 0.25, 0.25) : lerp(float3(0.25, 0.25, 0.25), hue, sqrt(k));
+    return float4(c, 1.0);
+}
+
+// [sa] The alpha a picture gets from its depth buffer when the game copies the memory of one into the other (gs_hw.cpp
+// depthAsAlpha; `source`: a copy of the depth). The picture's upper halfword takes the low halfword of Z as a 16-bit colour,
+// scaled by the blend's FIX; its two highest green bits, its blue and its alpha bit are the alpha's eight.
+// params: x Z's largest value + 1, y 1 = the depth inverted, z the least value after that, w FIX; color.xy: TEXA's TA0 and TA1
+float4 ps_depth_alpha(VSOut i) : SV_Target0
+{
+    const uint top = uint(params.x) - 1u;
+    uint z = min(uint(round(source.Load(int3(int2(i.pos.xy), 0)).r * params.x)), top);
+    if (params.y > 0.5)
+        z = top - z;
+    z = max(z, uint(params.z));
+    const uint fix = uint(params.w);
+    const uint green = min((((z >> 5) & 31u) << 3) * fix >> 7, 255u);
+    const uint blue = min((((z >> 10) & 31u) << 3) * fix >> 7, 255u);
+    const uint bit = uint((z & 0x8000u) != 0u ? color.y : color.x) & 0x80u;
+    return float4(0.0, 0.0, 0.0, float(bit | ((blue >> 3) << 2) | (green >> 6)) / 255.0);
+}
+
+// [sa] Effects at half size (gs_hw.cpp beginHalfEffects). Down: the picture's 2x2 blocks (`source`, its depth in `second`; params.xy: its size);
+// alpha 1 = all of it still shows. The depth is the nearest pixel's and the farthest one's in turns, so both sides of an edge are there
+Texture2D<float4> second : register(t1);
+Texture2D<float4> third : register(t2);
+Texture2D<float4> fourth : register(t3);
+
+struct FxDownOut
+{
+    float4 color : SV_Target0;
+    float depth : SV_Depth;
+};
+
+FxDownOut ps_fx_down(VSOut i)
+{
+    const int2 p = int2(i.pos.xy), top = int2(params.xy) - 1;
+    const bool nearest = ((p.x + p.y) & 1) != 0; // larger = nearer
+    float3 sum = float3(0.0, 0.0, 0.0);
+    float z = nearest ? 0.0 : 1.0;
+    [unroll] for (int k = 0; k < 4; ++k)
+    {
+        const int2 at = min(p * 2 + int2(k & 1, k >> 1), top);
+        const float d = second.Load(int3(at, 0)).r;
+        z = nearest ? max(z, d) : min(z, d);
+        sum += source.Load(int3(at, 0)).rgb;
+    }
+    FxDownOut o;
+    o.color = float4(sum * 0.25, 1.0);
+    o.depth = z;
+    return o;
+}
+
+// Up: `source` the half-size picture with the effects, `second` the frame's depth, `third` the half-size picture before them, `fourth` its depth;
+// params.xy: their size. Blended One, SrcAlpha: rgb = what the effects added, a = how much of the picture behind shows
+float4 ps_fx_up(VSOut i) : SV_Target0
+{
+    const int2 top = int2(params.xy) - 1;
+    const float2 h = i.pos.xy * 0.5 - 0.5;
+    const int2 base = int2(floor(h));
+    const float2 f = h - floor(h);
+    const float z = second.Load(int3(int2(i.pos.xy), 0)).r;
+    float4 now = float4(0.0, 0.0, 0.0, 0.0);
+    float3 before = float3(0.0, 0.0, 0.0);
+    float total = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k)
+    {
+        const int2 o = int2(k & 1, k >> 1);
+        const int3 at = int3(clamp(base + o, int2(0, 0), top), 0);
+        const float d = fourth.Load(at).r;
+        // the depth is about 1 / distance: the difference in parts of the distance. 2 % away counts half
+        const float away = abs(d - z) / max(max(d, z), 1e-7);
+        const float w = (o.x != 0 ? f.x : 1.0 - f.x) * (o.y != 0 ? f.y : 1.0 - f.y) / (0.02 + away);
+        now += source.Load(at) * w;
+        before += third.Load(at).rgb * w;
+        total += w;
+    }
+    now /= total;
+    before /= total;
+    const float3 change = abs(now.rgb - before);
+    if (max(change.r, max(change.g, change.b)) < 0.001 && now.a > 0.999)
+        return float4(0.0, 0.0, 0.0, 1.0); // nothing here
+    // where the effects are as bright as a pixel can be, the detail behind is lost (fire over a street)
+    const float full = saturate((max(now.r, max(now.g, now.b)) - 0.94) / 0.06) * saturate(max(change.r, max(change.g, change.b)) * 8.0);
+    const float a = now.a * (1.0 - full);
+    return float4(max(now.rgb - before * a, 0.0), a);
 }

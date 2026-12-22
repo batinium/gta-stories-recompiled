@@ -1,5 +1,6 @@
 // [android] stdout / stderr -> logcat (android_log.h), and a copy in files/logs/game.log for crash reports.
 #include "android/android_log.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include <android/log.h>
 
@@ -14,11 +15,12 @@
 #include <thread>
 #include <unistd.h>
 
-namespace vcs_android
+namespace sa_android
 {
     namespace
     {
-        const char *g_tag = "vcs";
+        const char *g_tag = "sa";
+        int g_keepRuns = 1;
         int g_readFd = -1;
         std::FILE *g_file = nullptr;  // files/logs/game.log, or null
         size_t g_fileBytes = 0;
@@ -43,10 +45,14 @@ namespace vcs_android
             g_fileBytes += n + 1;
         }
 
+        std::atomic<void (*)(const char *, size_t)> g_lineHook{nullptr}; // [sa] setLineHook
+
         void emit(const char *line)
         {
             __android_log_write(ANDROID_LOG_INFO, g_tag, line);
             toFile(line);
+            if (auto hook = g_lineHook.load(std::memory_order_acquire))
+                hook(line, std::strlen(line));
         }
 
         void pump(int fd)
@@ -84,21 +90,19 @@ namespace vcs_android
             }
         }
 
-        // files/logs/game.log (VCS_APP_DIR, set by VCSActivity); the runs before are kept as game.prev.log, game.prev2.log ... game.prev5.log
+        // files/logs/game.log (SA_APP_DIR, set by SAActivity); the runs before are kept as game.prev.log, game.prev2.log, ...
         void openFile()
         {
-            const char *app = std::getenv("VCS_APP_DIR");
+            const char *app = sa_env::rawValue("SA_APP_DIR");
             if (!app || !*app)
                 return;
             const std::string dir = std::string(app) + "/logs";
             mkdir(dir.c_str(), 0700);
             const std::string path = dir + "/game.log";
-            // [diag] the last five runs are kept (game.prev.log ... game.prev5.log): a player who restarts a few times after
-            // a slow run no longer wipes the log that shows it before a report is made
-            for (int i = 5; i >= 2; --i)
-                std::rename((dir + "/game.prev" + (i > 2 ? std::to_string(i - 1) : std::string("")) + ".log").c_str(),
-                            (dir + "/game.prev" + std::to_string(i) + ".log").c_str());
-            std::rename(path.c_str(), (dir + "/game.prev.log").c_str());
+            const auto kept = [&](int i) { return dir + "/game.prev" + (i > 1 ? std::to_string(i) : std::string()) + ".log"; };
+            for (int i = g_keepRuns; i >= 2; --i)
+                std::rename(kept(i - 1).c_str(), kept(i).c_str());
+            std::rename(path.c_str(), kept(1).c_str());
             g_file = std::fopen(path.c_str(), "w");
             if (!g_file)
                 return;
@@ -110,13 +114,16 @@ namespace vcs_android
         }
     }
 
-    void redirectStdioToLogcat(const char *tag)
+    void setLineHook(void (*hook)(const char *line, size_t n)) { g_lineHook.store(hook, std::memory_order_release); }
+
+    void redirectStdioToLogcat(const char *tag, int keepRuns)
     {
         static bool done = false;
         if (done)
             return;
         done = true;
         g_tag = tag;
+        g_keepRuns = keepRuns;
         openFile();
         int fds[2];
         if (pipe(fds) != 0)
@@ -133,10 +140,10 @@ namespace vcs_android
 
 // The crash handler (src/debug/crash.cpp) calls this before the process ends, so its report reaches logcat and the
 // file: waits (at most ~1 s) until the pump has read and written everything in the pipe.
-extern "C" void vcs_android_log_drain()
+extern "C" void sa_android_log_drain()
 {
-    using vcs_android::g_busy;
-    using vcs_android::g_readFd;
+    using sa_android::g_busy;
+    using sa_android::g_readFd;
     if (g_readFd < 0)
         return;
     std::fflush(stdout);

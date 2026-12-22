@@ -2,6 +2,8 @@
 #include "system.h"
 
 #include <windows.h>
+
+#include <cstring>
 #include <knownfolders.h>
 #include <objbase.h>
 #include <shlobj.h>
@@ -9,7 +11,6 @@
 #include <shellapi.h>
 
 #include <cstdio>
-#include <cstring>
 #include <fcntl.h>
 #include <io.h>
 
@@ -94,38 +95,56 @@ namespace launcher
         ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
     }
 
-    void openUrl(const std::string &url)
+    std::string systemLanguage()
     {
-        ShellExecuteW(nullptr, L"open", widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        wchar_t name[LOCALE_NAME_MAX_LENGTH] = {};
+        if (!GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH))
+            return "en";
+        std::string out;
+        for (const wchar_t *c = name; *c; ++c)
+            out += char(*c < 128 ? *c : '?');
+        return out;
     }
 
     bool copyText(const std::string &utf8)
     {
-        const std::wstring wide = widen(utf8);
-        const size_t bytes = (wide.size() + 1) * sizeof(wchar_t);
-        HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
-        if (!mem)
+        const std::wstring w = widen(utf8);
+        if (!OpenClipboard(nullptr))
             return false;
-        if (void *p = GlobalLock(mem))
-        {
-            std::memcpy(p, wide.c_str(), bytes);
-            GlobalUnlock(mem);
-        }
-        else
-        {
-            GlobalFree(mem);
-            return false;
-        }
+        EmptyClipboard();
+        HGLOBAL mem = GlobalAlloc(GMEM_MOVEABLE, (w.size() + 1) * sizeof(wchar_t));
         bool ok = false;
-        if (OpenClipboard(nullptr))
+        if (mem)
         {
-            EmptyClipboard();
-            ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr; // the clipboard owns the memory after a success
-            CloseClipboard();
+            std::memcpy(GlobalLock(mem), w.c_str(), (w.size() + 1) * sizeof(wchar_t));
+            GlobalUnlock(mem);
+            ok = SetClipboardData(CF_UNICODETEXT, mem) != nullptr;
+            if (!ok)
+                GlobalFree(mem);
         }
-        if (!ok)
-            GlobalFree(mem);
+        CloseClipboard();
         return ok;
+    }
+
+    // dup-ok: one definition per platform of the declaration in model/system.h
+    std::string pasteText()
+    {
+        std::string out;
+        if (!OpenClipboard(nullptr))
+            return out;
+        if (HANDLE h = GetClipboardData(CF_UNICODETEXT))
+            if (const wchar_t *w = static_cast<const wchar_t *>(GlobalLock(h)))
+            {
+                out = narrow(std::wstring(w));
+                GlobalUnlock(h);
+            }
+        CloseClipboard();
+        return out;
+    }
+
+    void openUrl(const std::string &url)
+    {
+        ShellExecuteW(nullptr, L"open", widen(url).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
     }
 
     void openFile(const std::filesystem::path &file)
@@ -175,11 +194,26 @@ namespace launcher
 
     bool attachParentConsole()
     {
+        // a file or a pipe the caller gave ("... --check > report.txt") stays: only an output that goes nowhere becomes the console's.
+        // Looked at first, because attaching replaces the handles
+        const HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE), err = GetStdHandle(STD_ERROR_HANDLE);
+        const auto redirected = [](HANDLE h)
+        {
+            const DWORD type = h && h != INVALID_HANDLE_VALUE ? GetFileType(h) : FILE_TYPE_UNKNOWN;
+            return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
+        };
+        const bool keepOut = redirected(out), keepErr = redirected(err);
         if (!AttachConsole(ATTACH_PARENT_PROCESS))
             return false;
         FILE *f = nullptr;
-        freopen_s(&f, "CONOUT$", "w", stdout);
-        freopen_s(&f, "CONOUT$", "w", stderr);
+        if (keepOut)
+            SetStdHandle(STD_OUTPUT_HANDLE, out);
+        else
+            freopen_s(&f, "CONOUT$", "w", stdout);
+        if (keepErr)
+            SetStdHandle(STD_ERROR_HANDLE, err);
+        else
+            freopen_s(&f, "CONOUT$", "w", stderr);
         SetConsoleOutputCP(CP_UTF8);
         return true;
     }

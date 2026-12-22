@@ -230,15 +230,14 @@ namespace ps2x::iop::detail
             host.log(level, text);
         }
 
+        bool interruptTaken(const CpuState &cpu) const
+        {
+            return (cpu.cop0[12] & 3u) == 1u && memory.interruptControl() != 0u && (memory.interruptStatus() & memory.interruptMask()) != 0u;
+        }
+
         bool checkInterrupt(CpuState &cpu)
         {
-            const uint32_t status = cpu.cop0[12];
-            if ((status & 1u) == 0u)
-                return false;
-            if ((status & 0x2u) != 0u)
-                return false;
-            const bool pending = memory.interruptControl() != 0u && (memory.interruptStatus() & memory.interruptMask()) != 0u;
-            if (!pending)
+            if (!interruptTaken(cpu))
                 return false;
             cpu.cop0[13] |= 0x400u;
             cpuCore.raiseException(cpu, 0u, cpu.pc, false);
@@ -290,14 +289,14 @@ namespace ps2x::iop::detail
             }
             if (iequals(call.library, "thsemap"))
             {
-                const bool handled = kernel.dispatchSemaphoreImport(call.ordinal, cpu);
+                const bool handled = kernel.dispatchSemaphoreImport(call.ordinal, cpu, totalCycles); // [sa]
                 if (handled)
                     yieldFromCall(cpu);
                 return handled ? ImportDisposition::Handled : ImportDisposition::Missing;
             }
             if (iequals(call.library, "thevent"))
             {
-                const bool handled = kernel.dispatchEventImport(call.ordinal, cpu);
+                const bool handled = kernel.dispatchEventImport(call.ordinal, cpu, totalCycles); // [sa]
                 if (handled)
                     yieldFromCall(cpu);
                 return handled ? ImportDisposition::Handled : ImportDisposition::Missing;
@@ -415,13 +414,97 @@ namespace ps2x::iop::detail
             return running;
         }
 
+        // [sa] PS2X_IOP_PLAIN: unset / 1 = instructions that only touch registers and RAM run in one go (IopCpuCore::runPlain), up to the
+        // next thing that is due; 0 = one by one, as before; verify = both ways, compared (registers, and what each store left)
+        enum class PlainMode
+        {
+            Off,
+            On,
+            Verify,
+        };
+        const PlainMode plainMode = [] {
+            const char *e = std::getenv("PS2X_IOP_PLAIN");
+            return !e || !*e ? PlainMode::On : *e == '0' ? PlainMode::Off : *e == 'v' ? PlainMode::Verify : PlainMode::On;
+        }();
+
+        // The loop of runCpu looks at what is pending after every instruction: the cycle up to which that finds nothing
+        [[nodiscard]] uint64_t nothingDueBefore() const
+        {
+            uint64_t due = UINT64_MAX;
+            if (!servicingDmaInterrupts)
+                for (const auto &[irq, cycle] : pendingDmaInterrupts)
+                    due = std::min(due, cycle);
+            if (!servicingGuestCallbacks && !pendingGuestCallbacks.empty())
+                due = std::min(due, pendingGuestCallbacks.begin()->first);
+            return due;
+        }
+
+        // Leaves the instruction at which something may be due, and whatever is not plain, to step()
+        void runPlain(CpuState &cpu, uint64_t budget)
+        {
+            if (interruptTaken(cpu))
+                return;
+            const uint64_t due = nothingDueBefore();
+            if (due <= totalCycles + 1u)
+                return;
+            const uint32_t limit = static_cast<uint32_t>(std::min<uint64_t>(std::min(budget, due - totalCycles - 1u), 1u << 20));
+            uint32_t done = 0u;
+            if (plainMode == PlainMode::Verify)
+                done = runPlainBothWays(cpu, limit);
+            else
+                done = cpuCore.runPlain(cpu, limit);
+            totalInstructions += done;
+            totalCycles += done;
+        }
+
+        uint32_t runPlainBothWays(CpuState &cpu, uint32_t limit)
+        {
+            static uint64_t runs = 0, instructions = 0, differ = 0;
+            std::vector<IopCpuCore::OldBytes> stores;
+            CpuState plain = cpu;
+            const uint32_t done = cpuCore.runPlain(plain, limit, &stores);
+            std::vector<uint32_t> left(stores.size());
+            for (size_t i = 0; i < stores.size(); ++i)
+                left[i] = memory.read32(stores[i].address);
+            for (size_t i = stores.size(); i-- > 0;)
+                memory.write32(stores[i].address, stores[i].value);
+            for (uint32_t i = 0; i < done; ++i)
+                (void)cpuCore.executeInstruction(cpu);
+            bool same = cpu.gpr == plain.gpr && cpu.hi == plain.hi && cpu.lo == plain.lo && cpu.pc == plain.pc && cpu.cop0 == plain.cop0 &&
+                        cpu.pendingLoad == plain.pendingLoad && cpu.branchPending == plain.branchPending && cpu.branchTarget == plain.branchTarget &&
+                        cpu.stopped == plain.stopped && cpu.yielded == plain.yielded && cpu.exception == plain.exception &&
+                        (!cpu.pendingLoad || (cpu.pendingLoadReg == plain.pendingLoadReg && cpu.pendingLoadValue == plain.pendingLoadValue));
+            for (size_t i = 0; i < stores.size(); ++i)
+                same = same && memory.read32(stores[i].address) == left[i];
+            if (!same && ++differ <= 10u)
+                std::fprintf(stderr, "[iop] plain run differs: %u instructions up to 0x%08x (0x%08x)\n", done, cpu.pc, plain.pc);
+            instructions += done;
+            if ((++runs & 0x3FFFFu) == 0u)
+                std::fprintf(stderr, "[iop] plain runs: %llu compared, %llu instructions, %llu differ\n", static_cast<unsigned long long>(runs),
+                             static_cast<unsigned long long>(instructions), static_cast<unsigned long long>(differ));
+            return done;
+        }
+
+        // [sa] The budget is for this code's own instructions. What other threads and interrupts do while it waits is not counted:
+        // an RPC handler that waited beside a busy thread was cut off in the middle, and its caller got a wrong answer.
+        // PS2X_IOP_BUDGET_ALL=1: counted as well, as before.
         uint32_t runCpu(CpuState &cpu, uint32_t instructionBudget)
         {
+            static const bool countAll = [] {
+                const char *e = std::getenv("PS2X_IOP_BUDGET_ALL");
+                return e && *e == '1';
+            }();
             CpuState *previous = activeCpu;
             activeCpu = &cpu;
-            const uint64_t start = totalInstructions;
-            while (!cpu.stopped && !cpu.yielded && totalInstructions - start < instructionBudget)
+            const uint64_t start = totalInstructions, outerNested = nestedInstructions;
+            nestedInstructions = 0;
+            const auto spent = [&] { return totalInstructions - start - (countAll ? 0u : nestedInstructions); };
+            while (!cpu.stopped && !cpu.yielded && spent() < instructionBudget)
             {
+                if (plainMode != PlainMode::Off)
+                    runPlain(cpu, static_cast<uint32_t>(instructionBudget - spent()));
+                if (spent() >= instructionBudget)
+                    break;
                 if (!step(cpu))
                     break;
                 if (!servicingDmaInterrupts && !pendingDmaInterrupts.empty())
@@ -430,7 +513,9 @@ namespace ps2x::iop::detail
                     servicePendingGuestCallbacks();
             }
             activeCpu = previous;
-            return static_cast<uint32_t>(totalInstructions - start);
+            const uint64_t all = totalInstructions - start;
+            nestedInstructions = outerNested + all;
+            return static_cast<uint32_t>(all);
         }
 
         uint32_t callFunction(uint32_t address,
@@ -500,10 +585,18 @@ namespace ps2x::iop::detail
         // signalled a semaphore / event flag: on the IOP the woken thread would now get CPU time while the server
         // thread waits, so run the ready threads until they block before the handler continues. (CDSTREAM posts a
         // read to its worker and then polls the channel; without this the worker never runs and the handler spins.)
+        // [sa] PS2X_IOP_YIELD_URGENT=1: only threads at least as urgent as the one that serves the handler, as on the console,
+        // for a game with a thread that never blocks (it used up the handler's instructions). Not the default: on the console
+        // the others run as soon as the handler ends, which costs no time here, and San Andreas' sound threads got none.
         void yieldFromCall(IopCpuState &cpu)
         {
             if (rpcCallDepth == 0u || callYieldDepth >= 2u || kernel.isThreadCpu(cpu))
                 return;
+            static const bool urgentOnly = [] {
+                const char *e = std::getenv("PS2X_IOP_YIELD_URGENT");
+                return e && *e == '1';
+            }();
+            const uint32_t lowestPriority = urgentOnly ? rpc.handlerPriority() : UINT32_MAX;
             ++callYieldDepth;
             try
             {
@@ -513,7 +606,7 @@ namespace ps2x::iop::detail
                     servicePendingDmaInterrupts();
                     servicePendingGuestCallbacks();
                     timrman.serviceDue(totalCycles, *this);
-                    IopThread *next = kernel.beginNextReady(totalCycles);
+                    IopThread *next = kernel.beginNextReady(totalCycles, lowestPriority);
                     if (!next)
                         break;
                     const uint64_t before = totalCycles;
@@ -694,6 +787,7 @@ namespace ps2x::iop::detail
             ModuleLoadResult result{true, -1, -1};
             const IopImageLoadResult loaded = IopModuleLoader::load(image, memory, moduleCursor);
             moduleCursor = loaded.nextModuleCursor;
+            imports.forgetDecoded(); // [sa]
             if (!loaded)
             {
                 if (loaded.error == IopImageLoadError::InvalidElf)
@@ -806,6 +900,7 @@ namespace ps2x::iop::detail
         uint32_t moduleCursor = kModuleLoadBase;
         uint64_t totalCycles = 0;
         uint64_t totalInstructions = 0;
+        uint64_t nestedInstructions = 0; // [sa] of totalInstructions: by code that ran inside the running code (runCpu)
         uint64_t eeCycleCarry = 0;
         CpuState *activeCpu = nullptr;
         std::string lastError;

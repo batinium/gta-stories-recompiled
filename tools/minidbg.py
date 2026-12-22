@@ -14,8 +14,8 @@ import sys
 import time
 
 if os.name != "nt":
-    sys.exit("minidbg.py is Windows only; on Linux run the game under gdb (gdb --args build/vcs <iso>), and the crash "
-             "handler writes a backtrace to the log (docs/LINUX.md)")
+    sys.exit("minidbg.py is Windows only; on Linux run the game under gdb (gdb --args build/sa <iso>), and the crash "
+             "handler writes a backtrace to the log")
 
 k32 = ctypes.WinDLL("kernel32", use_last_error=True)
 dbghelp = ctypes.WinDLL("dbghelp", use_last_error=True)

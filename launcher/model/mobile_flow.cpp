@@ -1,49 +1,29 @@
-// [android] The Mobile page's guided flow (mobile_flow.h). Adapted from gta-sa-ps2-recomp's launcher/model/mobile_flow.cpp
-// (same author, GPL-3.0); the shapes of the tools' answers are the same.
 #include "mobile_flow.h"
 
-#include <cstdio>
+#include "core/i18n.h"
+#include "core/text.h"
 
-namespace launcher
+namespace launcher::mobile
 {
-namespace mobile
-{
-    std::string leafName(const std::string &path)
-    {
-        const size_t cut = path.find_last_of("/\\");
-        return cut == std::string::npos ? path : path.substr(cut + 1);
-    }
-
-    std::string sizeText(double bytes)
-    {
-        char text[32];
-        if (bytes >= 1024.0 * 1024.0 * 1024.0)
-            std::snprintf(text, sizeof(text), "%.1f GB", bytes / (1024.0 * 1024.0 * 1024.0));
-        else
-            std::snprintf(text, sizeof(text), "%.0f MB", bytes / (1024.0 * 1024.0));
-        return text;
-    }
-
     namespace
     {
-        bool contains(const std::string &text, const char *part) { return text.find(part) != std::string::npos; }
-
-        // the words for an adb state (the keys tools/phone.py ADB_STATES knows; its own English `state_reason` is the fallback)
+        // the words for an adb state (the keys tools/phone.py ADB_STATES knows; its own English `state_reason` is the fallback
+        // for the launcher's languages not having a state yet)
         std::string stateProblem(const std::string &state, const std::string &toolReason)
         {
             if (state == "unauthorized")
-                return tr("Look at the phone's screen and tap Allow on the USB debugging question (tick Always allow).");
+                return tr("On the phone, tap Allow for USB debugging, then try again.");
             if (state == "offline")
-                return tr("The phone isn't answering. Unplug the cable, unlock the phone and plug it in again.");
+                return tr("Unplug the phone, unlock it and plug it in again.");
             if (state == "no permissions")
-                return tr("This computer may not use the phone. Check the cable and set the phone's USB mode to File transfer.");
+                return tr("Check the cable and choose File transfer on the phone.");
             if (state == "authorizing" || state == "connecting")
-                return tr("The phone is still connecting. Accept the question on its screen, or wait a moment, then look again.");
+                return tr("Accept the question on the phone, then look again.");
             if (state == "recovery" || state == "bootloader")
-                return tr("The phone is not started normally (recovery or bootloader). Restart it, then look again.");
+                return tr("Restart the phone normally, then look again.");
             if (!toolReason.empty())
                 return toolReason;
-            return trf("The phone says: {0}. Unplug it and plug it in again.", {state});
+            return trf("Unplug the phone, plug it in again and retry.", {state});
         }
 
         // one phone as tools/phone.py devices --json writes it: {serial, kind, state, state_reason, model, android, sdk, abi,
@@ -162,16 +142,12 @@ namespace mobile
         const Json &pending = dr["licences"]["pending"];
         f.licencesPending = dr["licences"]["known"].boolean() && !dr["licences"]["accepted"].boolean(true) ? int(pending.size()) : 0;
         const bool haveAdb = !st.isObject() || !st["adb"].str().empty();
-        f.adbMissing = st.isObject() && !haveAdb;
 
-        // ---- the app, the pack, the key ----
+        // ---- the app, the pack ----
         const Json &apk = st["apk"], &pk = st["pack"];
         f.appOk = apk["present"].boolean();
-        f.prebuilt = f.appOk && apk["prebuilt"].boolean();
-        f.packOk = pk["present"].boolean() || !in.packFile.empty();
-        f.packName = leafName(pk["present"].boolean() ? pk["path"].str() : in.packFile);
+        f.packOk = pk["present"].boolean();
         f.mismatch = st["abi_match"].type() == Json::Type::Bool && !st["abi_match"].boolean();
-        f.key = keyOf(in.key, dr);
 
         // ---- the phone ----
         f.phones = phonesOf(st, dr);
@@ -201,23 +177,23 @@ namespace mobile
             : f.toolsOk ? tr("Java, the Android SDK and NDK are installed")
             : list.empty() ? tr("Some of the Android tools are missing") : trf("Missing: {0}", {list}));
         add(Step::Disc, in.discOk, tr("Your disc"),
-            in.discOk ? tr("Chosen and checked") : tr("Not chosen yet. The game pack is made from your own disc."));
+            in.discOk ? tr("Chosen and checked") : tr("Not chosen yet."));
         add(Step::App, f.appOk, tr("The app"),
-            f.appOk ? (f.prebuilt ? trf("An APK you chose: {0}", {leafName(apk["path"].str())})
-                                  : trf("Built here: {0}", {leafName(apk["path"].str())}))
-                    : tr("Not built yet. Build it here, or use an APK you already have."));
+            f.appOk ? (apk["prebuilt"].boolean() ? trf("Ready-made APK: {0}", {core::leafName(apk["path"].str())})
+                                                 : trf("Built here: {0}", {core::leafName(apk["path"].str())}))
+                    : tr("Build the app or use a ready-made APK."));
         add(Step::Pack, f.packOk && !f.mismatch, tr("Game pack"),
             f.packOk ? (f.mismatch ? tr("Made for another version of the app. Prepare it again.")
-                                   : trf("Ready: {0}", {f.packName}))
+                                   : trf("Ready: {0}", {core::leafName(pk["path"].str())}))
                      : tr("Not made yet. This takes a while, once."));
         add(Step::Phone, f.phoneOk, tr("Phone"),
             f.phoneOk ? trf("Connected and allowed: {0}, Android {1}", {f.phoneName, use->android.empty() ? std::string("?") : use->android})
-            : f.ready > 1 ? tr("More than one phone is connected: choose the one to use.")
+            : f.ready > 1 ? tr("Several devices are connected. Choose one.")
             : !f.phones.empty() ? firstProblem(f.phones)
-            : !haveAdb ? tr("The tool that talks to the phone (adb) isn't installed yet.")
+            : !haveAdb ? tr("The phone tool (adb) isn't installed.")
                        : tr("No phone found. Connect it with a cable."));
         add(Step::Installed, f.installed, tr("Installed"),
-            f.installed ? tr("The app and the game pack are on the phone") : tr("Not installed from here yet"));
+            f.installed ? tr("The app and the pack are on the phone") : tr("Not installed from here yet"));
 
         // ---- the next step ----
         const bool needTools = !f.toolsOk && (!f.appOk || !f.packOk || f.mismatch);
@@ -227,15 +203,13 @@ namespace mobile
             f.next = Do::SetupTools;
             f.label = f.downloadMb > 0 ? trf("Set up the Android tools (about {0} MB)", {std::to_string(f.downloadMb)})
                                        : tr("Set up the Android tools");
-            f.why = tr("Building for Android needs Java, Google's Android SDK and NDK. This downloads what is missing into "
-                       "this program's own folder: no Android Studio, no administrator rights. You accept Google's licence first.");
+            f.why = tr("Downloads the missing Android build tools into this app's folder. You accept Google's licence first.");
         }
         else if (!f.appOk)
         {
             f.next = Do::BuildApp;
             f.label = tr("Build the app");
-            f.why = tr("Makes the Android app on this computer. It has no game in it. The first time takes longer than later ones; "
-                       "it carries on where it stopped if you cancel. Or skip this and use an APK you built yourself or were given.");
+            f.why = tr("Build the app here, or use a ready-made APK.");
         }
         else if (!f.packOk || f.mismatch)
         {
@@ -243,56 +217,55 @@ namespace mobile
             {
                 f.next = Do::ChooseDisc;
                 f.label = tr("Choose your disc");
-                f.why = tr("The game pack is made from your own PS2 disc (USA). Nothing is uploaded.");
+                f.why = tr("Made from your own disc. Nothing is uploaded.");
             }
             else
             {
                 f.next = Do::PreparePack;
                 f.label = f.mismatch ? tr("Prepare the game pack again") : tr("Prepare the game pack");
-                f.why = tr("Turns your disc into the game for the phone's processor. It takes a while, once, and "
-                           "carries on where it stopped. The pack is yours: never share it.");
+                f.why = tr("Made once from your disc. It takes a while. Never share it.");
             }
         }
         else if (!f.phoneOk)
         {
             f.next = Do::FindPhone;
             f.label = f.ready > 1 ? tr("Look again") : tr("Look for the phone");
-            f.why = f.ready > 1 ? tr("Choose the phone to use below.") : tr("Connect the phone with its cable, unlock it, and follow the steps below.");
+            f.why = f.ready > 1 ? tr("Choose the phone to use below.") : tr("Connect and unlock the phone, then follow these steps.");
             bool unsupported = false;
             for (const PhoneRow &p : f.phones)
                 unsupported |= p.unsupported;
-            f.hint = f.ready > 1 || unsupported ? std::string() : "usb"; // a key: the page draws the steps
+            f.hint = f.ready > 1 || unsupported ? std::string() : "usb"; // a key: the page draws the steps (tr() there)
         }
         else if (!f.installed)
         {
             f.next = Do::Install;
             f.label = trf("Install on {0}", {f.phoneName});
-            f.why = tr("Puts the app on the phone and copies the game pack to it. Your saves on the phone stay. You are asked once before it starts.");
+            f.why = tr("Installs the app and copies the game pack. Saves on the phone stay.");
         }
         else
         {
             f.next = Do::OpenApp;
             f.label = tr("Open the app on the phone");
-            f.why = tr("Starts the app. The first time it imports the pack, then asks for your disc image: copy it to the phone's Downloads folder first.");
+            f.why = tr("The app asks for your disc, so put the .iso in the phone's Downloads first.");
         }
 
-        // ---- why the install button can't act ----
+        // ---- why "Install app + pack" can't act ----
         auto blocked = [&f](Do fix, std::string why) {
             f.installFix = fix;
             f.installBlocked = std::move(why);
         };
         if (!f.appOk && !f.packOk)
             blocked(f.toolsOk ? Do::BuildApp : Do::SetupTools,
-                    tr("There is no app and no game pack yet. Both are installed together, so make them first."));
+                    tr("Make the app and the game pack first, using the main button."));
         else if (!f.appOk)
-            blocked(f.toolsOk ? Do::BuildApp : Do::SetupTools, tr("There is no app yet: build it, or choose an APK you already have."));
+            blocked(f.toolsOk ? Do::BuildApp : Do::SetupTools, tr("Build the app or use a ready-made APK."));
         else if (!f.packOk)
             blocked(in.discOk ? (f.toolsOk ? Do::PreparePack : Do::SetupTools) : Do::ChooseDisc,
-                    tr("There is no game pack yet. It is made from your disc."));
+                    tr("There is no game pack yet."));
         else if (f.mismatch)
-            blocked(Do::PreparePack, tr("The app and the pack are from different versions: prepare the pack again."));
+            blocked(Do::PreparePack, tr("Prepare the pack again: versions differ."));
         else if (f.ready > 1 && !f.phoneOk)
-            blocked(Do::FindPhone, tr("More than one phone is connected: choose the one to use."));
+            blocked(Do::FindPhone, tr("Several devices are connected. Choose one."));
         else if (!f.phoneOk)
             blocked(Do::FindPhone, f.phones.empty() ? tr("No phone is connected yet.") : firstProblem(f.phones));
         return f;
@@ -311,6 +284,8 @@ namespace mobile
                 }
             return w;
         }
+
+        using sa_util::contains; // text holds part (src/util/str.h)
 
         // the last line the tool said that is not a marker: what it stopped on
         std::string lastWords(const std::vector<std::string> &lines)
@@ -337,15 +312,12 @@ namespace mobile
         };
         // the tools are only asked for while something has to be built: with the app and the pack in hand they are not
         add("computer", tr("Your computer"), f.toolsOk || !f.toolsNeeded,
-            f.toolsOk ? detailOf(Step::Tools) : !f.toolsNeeded ? tr("Not needed now: you already have what has to be built") : detailOf(Step::Tools));
+            f.toolsOk ? detailOf(Step::Tools) : !f.toolsNeeded ? tr("Nothing to build") : detailOf(Step::Tools));
         add("disc", tr("Your disc"), discOk, detailOf(Step::Disc));
         add("app", tr("The app"), f.appOk, detailOf(Step::App));
-        add("pack", tr("Game pack"), f.packOk && !f.mismatch, detailOf(Step::Pack));
+        add("pack", tr("The game pack"), f.packOk && !f.mismatch, detailOf(Step::Pack));
         add("phone", tr("Your phone"), f.phoneOk, detailOf(Step::Phone));
-        add("install", tr("Key and install"), f.installed,
-            f.installed ? tr("The app and the game pack are on the phone")
-            : f.key.known && !f.key.present ? tr("Your signing key is made for you here, then the app is installed")
-                                            : detailOf(Step::Installed));
+        add("install", tr("Install"), f.installed, detailOf(Step::Installed));
         add("ready", tr("Ready"), f.installed, f.installed ? tr("Open the app on the phone") : tr("After the install"));
         return finish(std::move(w));
     }
@@ -354,13 +326,10 @@ namespace mobile
     IosFlow iosEvaluate(const IosInputs &in)
     {
         IosFlow f;
-        f.available = in.available;
         f.built = in.built;
         f.installed = in.installed;
-        f.discCopied = in.discCopied;
-        f.discVcs = in.discVcs;
-        f.discLcs = in.discLcs;
-        f.discOk = in.discVcs || in.discLcs;
+        f.discDone = in.discDone;
+        f.discOk = in.discOk;
         const Json &st = in.setup;
         f.checked = st.isObject();
         f.team = st["team"].str();
@@ -387,7 +356,7 @@ namespace mobile
             const std::string said = lastWords(in.lines);
             f.macProblems.push_back(contains(said, "Xcode not found") ? tr("Xcode isn't installed")
                                     : contains(said, "no iOS SDK")    ? tr("Xcode has no iOS platform")
-                                    : said.empty()                    ? tr("Xcode could not be checked.") : said);
+                                    : said.empty()               ? tr("Couldn't check Xcode.") : said);
         }
         for (size_t i = 0; i < st["problems"].size(); ++i)
         {
@@ -395,18 +364,18 @@ namespace mobile
             if (contains(p, "not paired"))
                 f.deviceProblems.push_back(p);
             else if (contains(p, "recompiled code"))
-                continue; // (old tools: the build makes it from the disc now)
+                f.codeMissing = true;
             else if (contains(p, "signing identity"))
-                f.signingProblems.push_back(tr("There is no signing identity yet. Add your Apple ID in Xcode > Settings > Accounts, then check again."));
+                f.signingProblems.push_back(tr("Add your Apple ID in Xcode > Settings > Accounts, then check again."));
             else if (contains(p, "team id"))
-                f.signingProblems.push_back(tr("The team could not be read from your signing certificate. Choose your team in Xcode > Settings > Accounts, then check again."));
+                f.signingProblems.push_back(tr("Choose your team in Xcode > Settings > Accounts, then check again."));
             else if (contains(p, "provisioning profile"))
             {
-                f.signingProblems.push_back(tr("The app has no provisioning profile yet: the permission to install it on your device. Xcode can make it."));
+                f.signingProblems.push_back(tr("Xcode still has to make the permission to install on your device."));
                 f.needProfile |= contains(p, "--provision");
             }
             else if (contains(p, "cmake not found") || contains(p, "ninja not found"))
-                f.macProblems.push_back(tr("CMake and Ninja build the app. Install them with Homebrew: brew install cmake ninja"));
+                f.macProblems.push_back(tr("Install CMake and Ninja: brew install cmake ninja"));
             else
                 f.macProblems.push_back(p);
         }
@@ -444,6 +413,16 @@ namespace mobile
         return f;
     }
 
+    Wizard iosFileWizard(bool discOk, const std::string &shell, const std::string &made)
+    {
+        Wizard w;
+        w.steps.push_back({"disc", tr("Your disc"), discOk ? tr("Taken care of") : tr("Not chosen yet."), discOk});
+        w.steps.push_back({"shell", tr("The app"), shell.empty() ? tr("Not chosen yet.") : shell, !shell.empty()});
+        w.steps.push_back({"file", tr("Your own app"), made.empty() ? tr("Not made yet.") : made, !made.empty()});
+        w.steps.push_back({"sideload", tr("Install"), tr("With a sideload tool and your Apple ID"), false});
+        return finish(std::move(w));
+    }
+
     Wizard iosWizard(const IosFlow &f)
     {
         Wizard w;
@@ -458,17 +437,12 @@ namespace mobile
             : f.signingProblems.empty() ? tr("Not checked yet") : f.signingProblems.front());
         add("device", tr("Your iPhone / iPad"), f.deviceOk,
             f.deviceOk ? trf("{0} is ready", {f.deviceName})
-            : f.usable > 1 ? tr("More than one iPhone or iPad is connected: choose the one to use.")
+            : f.usable > 1 ? tr("Several devices are connected. Choose one.")
             : f.devices.empty() ? tr("None found. Connect it with a cable.") : f.devices.front().problem);
-        add("disc", tr("Your disc(s)"), f.discOk,
-            f.discVcs && f.discLcs ? tr("Vice City Stories and Liberty City Stories")
-            : f.discVcs            ? tr("Vice City Stories (Liberty City Stories can be added)")
-            : f.discLcs            ? tr("Liberty City Stories (Vice City Stories can be added)")
-                                   : tr("Choose the disc of one game, or both"));
         add("build", tr("Build the app"), f.built, f.built ? tr("The app is built") : tr("Not built yet"));
         add("install", tr("Install"), f.installed, f.installed ? tr("Installed on the device") : tr("Not installed from here yet"));
-        add("ready", tr("Ready"), f.installed, f.installed ? tr("Open the app on the device") : tr("After the install"));
+        add("disc", tr("Your disc"), f.discDone, f.discDone ? tr("Taken care of") : tr("You choose it in the app, on the device"));
+        add("ready", tr("Ready"), f.installed && f.discDone, f.installed ? tr("Open the app on the device") : tr("After the install"));
         return finish(std::move(w));
     }
-}
 }

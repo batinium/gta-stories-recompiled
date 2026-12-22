@@ -1,7 +1,10 @@
 #pragma once
 
 #include <cstddef>
+#include <array>
 #include <cstdint>
+#include <cstring>
+#include <functional>
 #include <optional>
 #include <span>
 #include <string>
@@ -45,10 +48,27 @@ namespace ps2x::iop::detail
 
         [[nodiscard]] uint8_t read8(uint32_t address) const;
         [[nodiscard]] uint16_t read16(uint32_t address) const;
-        [[nodiscard]] uint32_t read32(uint32_t address) const;
+        [[nodiscard]] uint32_t read32(uint32_t address) const
+        {
+            const uint32_t phys = physicalAddress(address); // [sa] RAM inline: every instruction fetch comes here
+            if ((phys & 3u) == 0u && phys + 3u < RamSize)
+            {
+                uint32_t value;
+                std::memcpy(&value, m_ram.data() + phys, sizeof(value));
+                return value;
+            }
+            return read32Slow(address);
+        }
         void write8(uint32_t address, uint8_t value);
         void write16(uint32_t address, uint16_t value);
         void write32(uint32_t address, uint32_t value);
+
+        template <typename T>
+        void storeRam(uint32_t phys, T value) // [sa] write8 / 16 / 32 for an aligned RAM address, inline
+        {
+            std::memcpy(m_ram.data() + phys, &value, sizeof(value));
+            std::memset(m_owned.data() + phys, 1, sizeof(value));
+        }
 
         [[nodiscard]] bool readRam(uint32_t address, void *destination, size_t size) const;
         [[nodiscard]] bool writeRam(uint32_t address, const void *source, size_t size);
@@ -60,6 +80,7 @@ namespace ps2x::iop::detail
         [[nodiscard]] uint32_t allocate(uint32_t size, uint32_t alignment = 16u, std::optional<uint32_t> fixed = std::nullopt);
         [[nodiscard]] bool freeAllocation(uint32_t address);
         [[nodiscard]] uint32_t maxFreeMemory() const;
+        [[nodiscard]] uint32_t totalFreeMemory() const; // [sa]
         [[nodiscard]] std::optional<Allocation> allocationContaining(uint32_t address) const;
 
         [[nodiscard]] uint32_t interruptStatus() const noexcept { return m_interruptStatus; }
@@ -72,10 +93,27 @@ namespace ps2x::iop::detail
         [[nodiscard]] std::optional<DmaStart> takeDmaStart() noexcept;
         [[nodiscard]] std::span<const uint8_t> ram() const noexcept { return m_ram; }
 
-        [[nodiscard]] static uint32_t physicalAddress(uint32_t address) noexcept;
+        [[nodiscard]] static constexpr uint32_t physicalAddress(uint32_t address) noexcept { return address & 0x1FFFFFFFu; }
         void setSpu2(class IopSpu2 *spu2) noexcept { m_spu2 = spu2; } // [gta-recomp]
 
     private:
+        [[nodiscard]] uint32_t read32Slow(uint32_t address) const; // anything but aligned RAM
+        // [sa] the last value written to a hardware register (0: never). The page the sound driver polls (DMA, timers) is
+        // an array: the map's lookups were 1% of the game thread
+        [[nodiscard]] uint32_t storedHardware(uint32_t address) const
+        {
+            if (address - HardwareBase < kPageWords * 4u)
+                return m_hardwarePage[(address - HardwareBase) >> 2u];
+            const auto it = m_hardware.find(address);
+            return it != m_hardware.end() ? it->second : 0u;
+        }
+        void storeHardware(uint32_t address, uint32_t value)
+        {
+            if (address - HardwareBase < kPageWords * 4u)
+                m_hardwarePage[(address - HardwareBase) >> 2u] = value;
+            else
+                m_hardware[address] = value;
+        }
         [[nodiscard]] uint32_t readHardware32(uint32_t address) const;
         void writeHardware32(uint32_t address, uint32_t value);
         void markOwned(uint32_t address, size_t size);
@@ -83,8 +121,11 @@ namespace ps2x::iop::detail
         std::vector<uint8_t> m_ram;
         std::vector<uint8_t> m_owned;
         std::vector<uint8_t> m_scratch;
-        std::unordered_map<uint32_t, uint32_t> m_hardware;
+        static constexpr uint32_t kPageWords = 0x400u; // 0x1F801000..0x1F801FFF
+        std::array<uint32_t, kPageWords> m_hardwarePage{};
+        std::unordered_map<uint32_t, uint32_t> m_hardware; // the rest
         std::vector<Allocation> m_allocations;
+        void forEachGap(const std::function<void(uint32_t)> &gap) const; // [sa]
         uint32_t m_heapCursor = HeapBase;
         uint32_t m_interruptStatus = 0;
         uint32_t m_interruptMask = 0;

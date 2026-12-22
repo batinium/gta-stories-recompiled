@@ -4,6 +4,7 @@
 // the in-game settings channel, the PNG dump). Here the input is the window's back buffer as the presenter drew it
 // (the letterboxed picture and Dear ImGui), and the work goes into the frame's own command buffer.
 #include "rhi/vulkan/framegen.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include "platform/platform.h"
 
@@ -26,12 +27,6 @@ namespace rhi::lsfg
 {
     namespace
     {
-        int envInt(const char *name, int fallback)
-        {
-            const char *e = std::getenv(name);
-            return e && *e ? std::atoi(e) : fallback;
-        }
-
         double monoSeconds()
         {
             timespec t{};
@@ -88,10 +83,10 @@ namespace rhi::lsfg
     {
         static const Settings s = [] {
             Settings v;
-            v.on = envInt("VCS_LSFG", 0) != 0;
-            v.multiplier = std::clamp(envInt("VCS_LSFG_MULT", 2), 2, 4);
-            v.flow = std::clamp(envInt("VCS_LSFG_FLOW", 50), 25, 100);
-            if (const char *d = std::getenv("VCS_LSFG_DLL"))
+            v.on = sa_env::intOr("SA_LSFG", 0) != 0;
+            v.multiplier = std::clamp(sa_env::intOr("SA_LSFG_MULT", 2), 2, 4);
+            v.flow = std::clamp(sa_env::intOr("SA_LSFG_FLOW", 50), 25, 100);
+            if (const char *d = sa_env::rawValue("SA_LSFG_DLL"))
                 v.dll = d;
             return v;
         }();
@@ -176,7 +171,7 @@ namespace rhi::lsfg
 
     FrameGen *FrameGen::create(VkPhysicalDevice physical, VkDevice device, VkQueue queue, uint32_t family)
     {
-        // the DLL as it is now: VCS_LSFG_DLL at the start, or the copy the side panel named since (a DLL added in the
+        // the DLL as it is now: SA_LSFG_DLL at the start, or the copy the side panel named since (a DLL added in the
         // launcher while the game ran: fgCheckLive creates the frame generation then)
         Settings s = settings();
         s.dll = platform::frameGenDll();
@@ -201,7 +196,7 @@ namespace rhi::lsfg
         if (s.dll.empty())
         {
             std::fprintf(stderr, "[lsfg] frame generation unavailable: no Lossless.dll (pick it in the launcher's Frame generation card; "
-                                 "VCS_LSFG_DLL names it)\n");
+                                 "SA_LSFG_DLL names it)\n");
             return nullptr;
         }
         const auto t0 = std::chrono::steady_clock::now();

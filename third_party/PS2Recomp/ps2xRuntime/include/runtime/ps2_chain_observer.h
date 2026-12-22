@@ -54,6 +54,8 @@ namespace ps2chain
     // [gta-recomp] A chain image of these bytes (one reference, the walker's hash): an observer's recording hands a DIRECT
     // payload to the VIF1 interpreter as kVifChainImage + this pointer (retained per use) instead of copying the bytes
     GSImageBytes *newChainImage(const uint8_t *data, uint32_t size);
+    // [sa] the walker's content hash of these bytes (GSImageBytes::hash), for indexes of texture data (gsHwUploadHashes)
+    uint64_t chainImageHashOf(const uint8_t *data, uint32_t size);
 
     using TagObserver =uint32_t (*)(uint32_t tagAddr, uint32_t id, uint32_t tagTarget, uint32_t dataAddr, uint32_t qwc, uint64_t vifCodes,
                                      uint32_t flatOffset, bool chainStart);

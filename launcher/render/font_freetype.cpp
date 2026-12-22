@@ -1,13 +1,22 @@
 // Glyphs rasterised by FreeType from the fonts fontconfig finds: the Linux desktop's own fonts and rendering
 // (grayscale antialiasing, light hinting - vertical only, so the quarter-pixel horizontal positions font.cpp asks for
-// stay true, as with DirectWrite's natural symmetric mode). Both libraries are the system's; nothing is bundled.
+// stay true, as with DirectWrite's natural symmetric mode). Both libraries are the system's.
+//
+// Without fontconfig (Android has none: the build defines SA_LAUNCHER_NO_FONTCONFIG; or a desktop where it can't start)
+// the launcher's bundled UI font answers instead (core/bundled_font.h, opened with FT_New_Memory_Face): every request
+// for "Inter" or a generic family gets that one face, any other family is "not installed", as on a desktop without it.
+// A desktop with fontconfig never takes this path, so its pictures do not change.
 #include "font_raster.h"
+
+#include "core/bundled_font.h"
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
 #include FT_OUTLINE_H
 #include FT_TRUETYPE_TABLES_H
+#ifndef SA_LAUNCHER_NO_FONTCONFIG
 #include <fontconfig/fontconfig.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -27,6 +36,8 @@ namespace render::raster
             float sizePx = -1; // the size FT_Set_Char_Size was last given
         };
         std::vector<LoadedFace> g_faces;
+        bool g_fontconfig = false;  // FcInit worked: the system's fonts are asked for
+        int g_bundledFace = -1;     // the bundled font's face, once opened
 
         bool generic(const char *family)
         {
@@ -59,9 +70,13 @@ namespace render::raster
             error = "FreeType could not start";
             return false;
         }
-        if (!FcInit())
+#ifndef SA_LAUNCHER_NO_FONTCONFIG
+        g_fontconfig = FcInit();
+#endif
+        size_t bundledSize = 0;
+        if (!g_fontconfig && !core::bundledUiFont(bundledSize))
         {
-            error = "fontconfig could not read the system's fonts";
+            error = "fontconfig could not read the system's fonts, and this build carries no font of its own";
             return false;
         }
         return true;
@@ -72,6 +87,7 @@ namespace render::raster
         for (LoadedFace &f : g_faces)
             FT_Done_Face(f.face);
         g_faces.clear();
+        g_bundledFace = -1;
         if (g_library)
             FT_Done_FreeType(g_library);
         g_library = nullptr;
@@ -79,8 +95,32 @@ namespace render::raster
 
     const char *backendName() { return "FreeType"; }
 
+    namespace
+    {
+        // the bundled font for the first candidate it can stand for (Inter itself, or a generic family); -1 for the rest
+        int loadBundledFace(const std::vector<FaceRequest> &candidates)
+        {
+            for (const FaceRequest &request : candidates)
+                if (strcasecmp(request.family, "Inter") == 0 || generic(request.family))
+                {
+                    if (g_bundledFace >= 0)
+                        return g_bundledFace;
+                    size_t size = 0;
+                    const unsigned char *data = core::bundledUiFont(size);
+                    FT_Face ft = nullptr;
+                    if (data && FT_New_Memory_Face(g_library, data, FT_Long(size), 0, &ft) == 0)
+                        return g_bundledFace = addFace(ft);
+                    return -1;
+                }
+            return -1;
+        }
+    }
+
     int loadFace(const std::vector<FaceRequest> &candidates)
     {
+        if (!g_fontconfig)
+            return loadBundledFace(candidates);
+#ifndef SA_LAUNCHER_NO_FONTCONFIG
         for (const FaceRequest &request : candidates)
         {
             FcPattern *pattern = FcPatternCreate();
@@ -114,6 +154,7 @@ namespace render::raster
             if (face >= 0)
                 return face;
         }
+#endif
         return -1;
     }
 

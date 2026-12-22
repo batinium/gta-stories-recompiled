@@ -47,6 +47,10 @@ class PS2IopTransport;
 class EeScheduler;
 struct EeEvent;
 
+// [sa] VRNEXT writes the new R into ft (generated code; vu_translation_helpers.cpp). SA_VU0_RNEXT=0: it does not (the old
+// translation: a VRNEXT loop read one random value for every iteration)
+bool ps2Vu0RnextWrites();
+
 enum PS2Exception
 {
     EXCEPTION_TLB_REFILL = 0x02,          // TLB refill/load exception
@@ -239,7 +243,7 @@ inline uint8_t ps2PathWatchExtractByteFromWrite(uint32_t writeAddr, uint32_t wat
     return static_cast<uint8_t>((valueHi >> ((byteIndex - 8u) * 8u)) & 0xFFu);
 }
 
-// [gta-recomp] Debug write watchpoint (VCS_WATCH=lo,hi[,value] read by the game
+// [gta-recomp] Debug write watchpoint (SA_WATCH=lo,hi[,value] read by the game
 // launcher). One unsigned compare per guest store when compiled in.
 #ifndef PS2X_WRITE_WATCH
 #define PS2X_WRITE_WATCH 1
@@ -255,14 +259,14 @@ struct Ps2WriteWatch
 inline Ps2WriteWatch g_ps2WriteWatch{};
 // [gta-recomp] The generated code's loads / stores below these guest addresses go straight to RDRAM (one compare,
 // ps2_runtime_macros.h); the rest - and everything while a watch is armed (limit 0) - through the checked path.
-inline constexpr uint32_t PS2_FAST_RAM_LIMIT = 0x01FFFFF0u; // main RAM, room for a 16-byte access
+inline constexpr uint32_t PS2_FAST_RAM_LIMIT = PS2_RAM_SIZE - 16u; // main RAM, room for a 16-byte access ([sa] was 0x01FFFFF0)
 inline uint32_t g_ps2FastReadLimit = PS2_FAST_RAM_LIMIT;
 inline uint32_t g_ps2FastWriteLimit = PS2_FAST_RAM_LIMIT;
 void ps2WriteWatchHit(uint32_t guestAddr, uint32_t size, uint64_t value, const char *op, const R5900Context *ctx);
 // [gta-recomp] generated code entered mid-body at a pc with no resume label
 void ps2ReportUnlistedResume(const R5900Context *ctx, uint32_t functionStart);
 
-// [gta-recomp] Debug read watchpoint (VCS_RWATCH=lo,hi): each distinct reading pc is reported once.
+// [gta-recomp] Debug read watchpoint (SA_RWATCH=lo,hi): each distinct reading pc is reported once.
 struct Ps2ReadWatch
 {
     uint32_t lo = 0;
@@ -511,6 +515,19 @@ public:
     // bits the EE side keeps (FIELD, set at VBlank by the scheduler): those read CSR as it is.
     void addCsrReadWithoutFence(uint32_t guestPc) { m_csrNoFencePcs.push_back(guestPc); }
 
+    // [gta-recomp] Hardware status polls answered on the game thread. A GIF / VIF1 register access fences on the render
+    // worker; a game that polls for a state the worker reaches anyway, in the order the work was posted (PATH3 masked,
+    // the GIF FIFO filled, the channels idle), waits for everything queued at each poll - one frame of rendering in
+    // series with the game, several times a frame. A game layer names such guest loads (32-bit, at `guestPc` of
+    // `address`): they return `value` at once. And stores of a register that only keeps its value
+    // (PS2Memory::postIORegisterStore): stored by the worker in order, no wait. Register them before the game runs.
+    void addIoReadAtPc(uint32_t guestPc, uint32_t address, uint32_t value) { m_ioPcRules.push_back({guestPc, address, value, false}); }
+    void addIoStorePostedAtPc(uint32_t guestPc, uint32_t address)
+    {
+        m_memory.reserveIORegister(address);
+        m_ioPcRules.push_back({guestPc, address, 0u, true});
+    }
+
     void storeSlow8(uint8_t *rdram, R5900Context *ctx, uint32_t vaddr, uint8_t value);
     void storeSlow16(uint8_t *rdram, R5900Context *ctx, uint32_t vaddr, uint16_t value);
     void storeSlow32(uint8_t *rdram, R5900Context *ctx, uint32_t vaddr, uint32_t value);
@@ -613,6 +630,20 @@ private:
     uint32_t m_guestHeapEnd = 0x00100000u;
     uint32_t m_guestHeapLimit = PS2_RAM_SIZE;
     std::vector<uint32_t> m_csrNoFencePcs; // [gta-recomp] addCsrReadWithoutFence
+    struct IoPcRule // [gta-recomp] addIoReadAtPc / addIoStorePostedAtPc
+    {
+        uint32_t pc, address, value;
+        bool store;
+    };
+    std::vector<IoPcRule> m_ioPcRules;
+    const IoPcRule *ioPcRule(uint32_t pc, uint32_t vaddr, bool store) const
+    {
+        const uint32_t address = vaddr & 0x1FFFFFFFu;
+        for (const IoPcRule &r : m_ioPcRules)
+            if (r.pc == pc && r.address == address && r.store == store)
+                return &r;
+        return nullptr;
+    }
     uint32_t m_guestHeapSuggestedBase = 0x00100000u;
     bool m_guestHeapConfigured = false;
     static constexpr uint32_t kAsyncCallbackStackFloor = 0x00080000u; // [gta-recomp]

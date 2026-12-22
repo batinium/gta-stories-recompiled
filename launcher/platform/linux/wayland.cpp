@@ -20,7 +20,7 @@
 #include "xdg-activation-v1-client-protocol.h"
 #include "xdg-decoration-unstable-v1-client-protocol.h"
 #include "xdg-shell-client-protocol.h"
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
 #include "launcher_icon.h" // make_icon.py --header: 32, 64, 128 px
 #include "xdg-toplevel-icon-v1-client-protocol.h"
 #endif
@@ -49,7 +49,7 @@ namespace platform::linux_
     namespace
     {
         constexpr uint32_t kBtnLeft = 0x110, kBtnRight = 0x111, kBtnMiddle = 0x112; // linux/input-event-codes.h
-        constexpr const char *kAppId = "gta-stories-launcher";                          // the .desktop file's name
+        constexpr const char *kAppId = "gta-sa-launcher";                          // the .desktop file's name
 
         class Wayland final : public Backend
         {
@@ -150,7 +150,7 @@ namespace platform::linux_
                     wl_cursor_theme_destroy(m_cursorTheme);
                 if (m_decoration)
                     zxdg_toplevel_decoration_v1_destroy(m_decoration);
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
                 for (wl_buffer *b : m_iconBuffers)
                     wl_buffer_destroy(b);
                 if (m_iconManager)
@@ -264,6 +264,24 @@ namespace platform::linux_
                     xdg_toplevel_set_maximized(m_toplevel);
             }
 
+            void setIcon(const uint32_t *argb, int width, int height) override
+            {
+#ifdef SA_HAVE_TOPLEVEL_ICON
+                if (!m_iconManager || !m_shm || !argb || width <= 0 || height <= 0)
+                    return;
+                if (wl_buffer *buffer = makeIconBuffer(argb, width, height))
+                {
+                    xdg_toplevel_icon_v1 *icon = xdg_toplevel_icon_manager_v1_create_icon(m_iconManager);
+                    xdg_toplevel_icon_v1_add_buffer(icon, buffer, 1);
+                    m_iconBuffers.push_back(buffer); // kept until the end, as the first icon's
+                    xdg_toplevel_icon_manager_v1_set_icon(m_iconManager, m_toplevel, icon);
+                    xdg_toplevel_icon_v1_destroy(icon);
+                }
+#else
+                (void)argb, (void)width, (void)height;
+#endif
+            }
+
             void raise() override
             {
                 if (!m_activation)
@@ -282,46 +300,59 @@ namespace platform::linux_
 
             void setIcon()
             {
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
                 if (!m_iconManager || !m_shm)
                     return;
                 xdg_toplevel_icon_v1 *icon = xdg_toplevel_icon_manager_v1_create_icon(m_iconManager);
-                // g_launcher_icon: width, height, then ARGB pixels (straight alpha) per size; wl_shm wants premultiplied
+                // g_launcher_icon: width, height, then ARGB pixels (straight alpha) per size
                 for (size_t at = 0; at + 2 < std::size(g_launcher_icon);)
                 {
                     const int w = int(g_launcher_icon[at]), h = int(g_launcher_icon[at + 1]);
-                    const size_t bytes = size_t(w) * size_t(h) * 4;
-                    const int fd = memfd_create("vcs-icon", MFD_CLOEXEC);
-                    if (fd < 0 || ftruncate(fd, off_t(bytes)) != 0)
+                    const std::vector<uint32_t> argb(g_launcher_icon + at + 2, g_launcher_icon + at + 2 + size_t(w) * size_t(h));
+                    if (wl_buffer *buffer = makeIconBuffer(argb.data(), w, h))
                     {
-                        if (fd >= 0)
-                            close(fd);
-                        break;
-                    }
-                    void *map = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-                    if (map != MAP_FAILED)
-                    {
-                        auto *px = static_cast<uint32_t *>(map);
-                        for (size_t i = 0; i < size_t(w) * size_t(h); ++i)
-                        {
-                            const uint32_t c = uint32_t(g_launcher_icon[at + 2 + i]), a = c >> 24;
-                            auto mul = [a](uint32_t v) { return (v * a + 127) / 255; };
-                            px[i] = a << 24 | mul(c >> 16 & 255) << 16 | mul(c >> 8 & 255) << 8 | mul(c & 255);
-                        }
-                        munmap(map, bytes);
-                        wl_shm_pool *pool = wl_shm_create_pool(m_shm, fd, int32_t(bytes));
-                        wl_buffer *buffer = wl_shm_pool_create_buffer(pool, 0, w, h, w * 4, WL_SHM_FORMAT_ARGB8888);
-                        wl_shm_pool_destroy(pool);
                         xdg_toplevel_icon_v1_add_buffer(icon, buffer, 1);
                         m_iconBuffers.push_back(buffer); // kept until the end: the compositor may read them later
                     }
-                    close(fd);
                     at += 2 + size_t(w) * size_t(h);
                 }
                 xdg_toplevel_icon_manager_v1_set_icon(m_iconManager, m_toplevel, icon);
                 xdg_toplevel_icon_v1_destroy(icon);
 #endif
             }
+
+#ifdef SA_HAVE_TOPLEVEL_ICON
+            // One icon picture in a wl_shm buffer (straight-alpha ARGB in; wl_shm wants premultiplied); null on failure.
+            wl_buffer *makeIconBuffer(const uint32_t *argb, int width, int height)
+            {
+                const size_t count = size_t(width) * size_t(height), bytes = count * 4;
+                const int fd = memfd_create("sa-icon", MFD_CLOEXEC);
+                if (fd < 0 || ftruncate(fd, off_t(bytes)) != 0)
+                {
+                    if (fd >= 0)
+                        close(fd);
+                    return nullptr;
+                }
+                wl_buffer *buffer = nullptr;
+                void *map = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+                if (map != MAP_FAILED)
+                {
+                    auto *px = static_cast<uint32_t *>(map);
+                    for (size_t i = 0; i < count; ++i)
+                    {
+                        const uint32_t c = argb[i], a = c >> 24;
+                        auto mul = [a](uint32_t v) { return (v * a + 127) / 255; };
+                        px[i] = a << 24 | mul(c >> 16 & 255) << 16 | mul(c >> 8 & 255) << 8 | mul(c & 255);
+                    }
+                    munmap(map, bytes);
+                    wl_shm_pool *pool = wl_shm_create_pool(m_shm, fd, int32_t(bytes));
+                    buffer = wl_shm_pool_create_buffer(pool, 0, width, height, width * 4, WL_SHM_FORMAT_ARGB8888);
+                    wl_shm_pool_destroy(pool);
+                }
+                close(fd);
+                return buffer;
+            }
+#endif
 
             // ---- size and scale ------------------------------------------------------------------------------------
 
@@ -529,7 +560,7 @@ namespace platform::linux_
                     w->m_shapeManager = static_cast<wp_cursor_shape_manager_v1 *>(bind(&wp_cursor_shape_manager_v1_interface, 1));
                 else if (std::strcmp(interface, xdg_activation_v1_interface.name) == 0)
                     w->m_activation = static_cast<xdg_activation_v1 *>(bind(&xdg_activation_v1_interface, 1));
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
                 else if (std::strcmp(interface, xdg_toplevel_icon_manager_v1_interface.name) == 0)
                 {
                     w->m_iconManager = static_cast<xdg_toplevel_icon_manager_v1 *>(
@@ -541,7 +572,7 @@ namespace platform::linux_
             static void globalRemove(void *, wl_registry *, uint32_t) {}
             static constexpr wl_registry_listener kRegistry = {global, globalRemove};
 
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
             static void iconSize(void *, xdg_toplevel_icon_manager_v1 *, int32_t) {}
             static void iconDone(void *, xdg_toplevel_icon_manager_v1 *) {}
             static constexpr xdg_toplevel_icon_manager_v1_listener kIconManager = {iconSize, iconDone};
@@ -929,7 +960,7 @@ namespace platform::linux_
             wp_fractional_scale_manager_v1 *m_fractionalManager = nullptr;
             wp_cursor_shape_manager_v1 *m_shapeManager = nullptr;
             xdg_activation_v1 *m_activation = nullptr;
-#ifdef VCS_HAVE_TOPLEVEL_ICON
+#ifdef SA_HAVE_TOPLEVEL_ICON
             xdg_toplevel_icon_manager_v1 *m_iconManager = nullptr;
             std::vector<wl_buffer *> m_iconBuffers;
 #endif

@@ -5,11 +5,11 @@
 
 Runs in build/run/ (so files the game or the debug switches write land there), logs stdout+stderr to
 build/run/<logname>.log and stops the game after <seconds> (0 = until it exits). Environment variables
-(PS2X_*, VCS_*) pass through; nothing else is set for the renderer: vcs.exe runs as a double click starts it. Exit code 124 means the time ran out, as with `timeout`.
+(PS2X_*, SA_*) pass through; nothing else is set for the renderer: sa.exe runs as a double click starts it. Exit code 124 means the time ran out, as with `timeout`.
 
 The window is shown (a run started by hand). --hidden: no window on the desktop, the physical keyboard / mouse /
-gamepad ignored, sound on, the control channel open - what the test tools use (tools/rig.py passes it; the user's
-choice of 2026-10-24: test runs hidden); VCS_TEST_VISIBLE=1 shows those too. --control opens the control channel with
+gamepad ignored, sound off (virtual output device; PS2X_AUDIO_REAL=1 for sound), the control channel open - what the test tools use (tools/rig.py passes it; the user's
+choice of 2026-10-24: test runs hidden); SA_TEST_VISIBLE=1 shows those too. --control opens the control channel with
 the window shown. --visible is accepted and is the default.
 """
 import argparse
@@ -31,7 +31,7 @@ def main():
     ap.add_argument("--control", action="store_true", help="control channel on (tools/gamectl.py) with the window shown")
     a = ap.parse_args()
 
-    if not os.path.isfile(tc.VCS_EXE):
+    if not os.path.isfile(tc.SA_EXE):
         tc.fail("not built yet: python tools/build.py --recompile")
     iso = tc.find_iso(a.iso)
     rundir = os.path.join(tc.BUILD, "run")
@@ -40,11 +40,13 @@ def main():
     with open(log, "w", encoding="utf-8") as f:
         env = dict(os.environ)
         env.setdefault("PS2X_CAPTURE_SIZE", "960x672")  # control-channel screenshots independent of the window size
-        env.setdefault("VCS_SKIP_MOVIES", "1")  # test runs boot straight on (VCS_SKIP_MOVIES=0 plays the intro movies)
+        env.setdefault("SA_SKIP_MOVIES", "1")  # test runs boot straight on (SA_SKIP_MOVIES=0 plays the intro movies)
         tc.test_window(env, visible=not a.hidden)
+        if a.hidden and env.get("PS2X_AUDIO_REAL") != "1":
+            env.setdefault("PS2X_AUDIO_SIM", "1")  # [gta-recomp] hidden runs are silent (virtual output device)
         if a.control:
             env["PS2X_CONTROL"] = "1"
-        proc = subprocess.Popen([tc.VCS_EXE, iso], cwd=rundir, stdout=f, stderr=subprocess.STDOUT, env=env)
+        proc = subprocess.Popen([tc.SA_EXE, iso], cwd=rundir, stdout=f, stderr=subprocess.STDOUT, env=env)
         try:
             code = proc.wait(timeout=a.seconds if a.seconds > 0 else None)
         except subprocess.TimeoutExpired:

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The shader compilers of the macOS build: glslang (HLSL -> SPIR-V) and SPIRV-Cross (SPIR-V -> MSL), built once from
 the pinned sources in tools/shader_tools/CMakeLists.txt into build/build-tools/shader-tools (about a minute) - nothing
-to install (DECISIONS.md 2026-11-12). tools/toolchain.py calls ensure() before configuring the game or the launcher on
-macOS and passes the two programs to CMake (VCS_GLSLANG, VCS_SPIRV_CROSS).
+to install (docs/MACOS.md). tools/toolchain.py calls ensure() before configuring the game or the launcher on
+macOS and passes the two programs to CMake (SA_GLSLANG, SA_SPIRV_CROSS). The same on Windows when the Vulkan renderer is
+built in (SA_RHI_VULKAN=1: the launcher's Renderer choice, or DLSS; docs/LAUNCHER.md "Graphics"): the Vulkan shaders need glslang.
 
     python3 tools/shader_tools.py [--rebuild]     build them (or say where they are)
 
-VCS_GLSLANG / VCS_SPIRV_CROSS take other copies (e.g. Homebrew's glslang and spirv-cross).
+SA_GLSLANG / SA_SPIRV_CROSS take other copies (e.g. Homebrew's glslang and spirv-cross).
 """
 import argparse
 import hashlib
@@ -29,17 +30,18 @@ def _pins():
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def _programs():
-    bin_dir = os.path.join(OUT, "build", "bin")
+def _programs(out=OUT):
+    bin_dir = os.path.join(out, "build", "bin")
     return {"glslang": os.path.join(bin_dir, tc.exe("glslang")),
             "spirv_cross": os.path.join(bin_dir, tc.exe("spirv-cross"))}
 
 
-def current():
-    """The two programs when they are built from the current pins, else None."""
-    programs = _programs()
+def current(out=OUT):
+    """The two programs when they are built from the current pins, else None. `out`: another checkout's
+    build/build-tools/shader-tools (tools/shaderc.py looks in a worktree's main checkout too)."""
+    programs = _programs(out)
     try:
-        with open(STAMP, encoding="utf-8") as f:
+        with open(os.path.join(out, "stamp.json"), encoding="utf-8") as f:
             stamp = json.load(f)
     except (OSError, ValueError):
         return None
@@ -49,9 +51,9 @@ def current():
 
 
 def ensure(env, rebuild=False):
-    """{"glslang": path, "spirv_cross": path}: VCS_GLSLANG / VCS_SPIRV_CROSS when set, else the built ones (built
+    """{"glslang": path, "spirv_cross": path}: SA_GLSLANG / SA_SPIRV_CROSS when set, else the built ones (built
     now when missing or from other pins)."""
-    given = {"glslang": env.get("VCS_GLSLANG"), "spirv_cross": env.get("VCS_SPIRV_CROSS")}
+    given = {"glslang": env.get("SA_GLSLANG"), "spirv_cross": env.get("SA_SPIRV_CROSS")}
     if all(given.values()):
         return given
     programs = None if rebuild else current()
@@ -68,13 +70,17 @@ def ensure(env, rebuild=False):
            "-DCMAKE_MAKE_PROGRAM=" + tools["ninja"].replace(os.sep, "/")]
     if tc.IS_MACOS:
         cmd += tc.macos_compiler_defines()
-    cmd += tc.deps_defines()
+    elif tc.IS_WINDOWS:  # the compiler the game is built with (llvm-mingw / clang-cl), not whatever CMake finds first
+        cmd += tc.compiler_defines(env)
+    elif tc.bundled_tools():  # the AppImage's compiler and sysroot
+        cmd += tc.bundled_defines(tc.bundled_tools())
+    cmd += tc.deps_defines(vulkan=tc.IS_WINDOWS, build_dir=build)
     log = os.path.join(OUT, "configure.log")
     if tc.run_with_progress(cmd, log, "[shader-tools] configure", env=env) != 0:
         print(tc.tail(log, 30))
         tc.fail("configuring the shader compilers failed (full log: %s)" % tc.show(log), tc.configure_failure(log), log)
     log = os.path.join(OUT, "build.log")
-    if tc.run_with_progress(["cmake", "--build", build, "--target", "vcs_shader_tools"], log,
+    if tc.run_with_progress(["cmake", "--build", build, "--target", "sa_shader_tools"], log,
                             "[shader-tools] build", env=env) != 0:
         print(tc.tail(log, 30))
         tc.fail("building the shader compilers failed (full log: %s)" % tc.show(log), "build_failed", log)
@@ -89,10 +95,10 @@ def ensure(env, rebuild=False):
 
 
 def cmake_defines(env):
-    """-DVCS_GLSLANG / -DVCS_SPIRV_CROSS for a CMake configure."""
+    """-DSA_GLSLANG / -DSA_SPIRV_CROSS for a CMake configure."""
     programs = ensure(env)
-    return ["-DVCS_GLSLANG=" + programs["glslang"].replace(os.sep, "/"),
-            "-DVCS_SPIRV_CROSS=" + programs["spirv_cross"].replace(os.sep, "/")]
+    return ["-DSA_GLSLANG=" + programs["glslang"].replace(os.sep, "/"),
+            "-DSA_SPIRV_CROSS=" + programs["spirv_cross"].replace(os.sep, "/")]
 
 
 def main():

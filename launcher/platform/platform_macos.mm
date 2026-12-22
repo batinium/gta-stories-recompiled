@@ -10,6 +10,7 @@
 // Waiting is NSApp's event queue (wake() posts an application-defined event); while macOS runs a loop of its own - a
 // live resize, an open / save panel - a timer in those run loop modes keeps frames coming (setModalFrame).
 #include "platform.h"
+#include "core/game.h"
 
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h> // kVK_* key codes
@@ -97,6 +98,34 @@ namespace platform
             case kVK_F10: return 0x79;
             case kVK_F11: return 0x7A;
             case kVK_F12: return 0x7B;
+            // what a mod's key can be besides (src/core/input/vk.h has the same numbers)
+            case kVK_Help: return 0x2D; // Insert on a PC keyboard
+            case kVK_ANSI_Semicolon: return 0xBA;
+            case kVK_ANSI_Equal: return 0xBB;
+            case kVK_ANSI_Comma: return 0xBC;
+            case kVK_ANSI_Minus: return 0xBD;
+            case kVK_ANSI_Period: return 0xBE;
+            case kVK_ANSI_Slash: return 0xBF;
+            case kVK_ANSI_Grave: return 0xC0;
+            case kVK_ANSI_LeftBracket: return 0xDB;
+            case kVK_ANSI_Backslash: return 0xDC;
+            case kVK_ANSI_RightBracket: return 0xDD;
+            case kVK_ANSI_Quote: return 0xDE;
+            case kVK_ANSI_Keypad0: return 0x60;
+            case kVK_ANSI_Keypad1: return 0x61;
+            case kVK_ANSI_Keypad2: return 0x62;
+            case kVK_ANSI_Keypad3: return 0x63;
+            case kVK_ANSI_Keypad4: return 0x64;
+            case kVK_ANSI_Keypad5: return 0x65;
+            case kVK_ANSI_Keypad6: return 0x66;
+            case kVK_ANSI_Keypad7: return 0x67;
+            case kVK_ANSI_Keypad8: return 0x68;
+            case kVK_ANSI_Keypad9: return 0x69;
+            case kVK_ANSI_KeypadMultiply: return 0x6A;
+            case kVK_ANSI_KeypadPlus: return 0x6B;
+            case kVK_ANSI_KeypadMinus: return 0x6D;
+            case kVK_ANSI_KeypadDecimal: return 0x6E;
+            case kVK_ANSI_KeypadDivide: return 0x6F;
             case kVK_ANSI_A: return 'A';
             case kVK_ANSI_B: return 'B';
             case kVK_ANSI_C: return 'C';
@@ -726,14 +755,14 @@ namespace platform
 
     void errorBox(const std::string &text)
     {
-        std::fprintf(stderr, "GTA Stories Launcher: %s\n", text.c_str());
-        if (std::getenv("VCS_LAUNCHER_NO_DIALOGS"))
+        std::fprintf(stderr, "%s: %s\n", core::kGame.name, text.c_str());
+        if (std::getenv("SA_LAUNCHER_NO_DIALOGS"))
             return;
         @autoreleasepool
         {
             [NSApplication sharedApplication];
             NSAlert *alert = [NSAlert new];
-            [alert setMessageText:@"GTA Stories Launcher"];
+            [alert setMessageText:@(core::kGame.name)];
             [alert setInformativeText:[NSString stringWithUTF8String:text.c_str()]];
             [alert setAlertStyle:NSAlertStyleCritical];
             [alert runModal];
@@ -827,6 +856,36 @@ namespace platform
     void setDarkFrame(bool dark)
     {
         [g_window setAppearance:[NSAppearance appearanceNamed:dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]];
+    }
+
+    void setWindowIcon(const uint32_t *argb, int width, int height)
+    {
+        if (!argb || width <= 0 || height <= 0 || !NSApp)
+            return;
+        NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithBitmapDataPlanes:nullptr
+                                                                        pixelsWide:width
+                                                                        pixelsHigh:height
+                                                                     bitsPerSample:8
+                                                                   samplesPerPixel:4
+                                                                          hasAlpha:YES
+                                                                          isPlanar:NO
+                                                                    colorSpaceName:NSDeviceRGBColorSpace
+                                                                       bytesPerRow:width * 4
+                                                                      bitsPerPixel:32];
+        if (!rep)
+            return;
+        uint8_t *dst = [rep bitmapData];
+        for (int i = 0; i < width * height; ++i)
+        {
+            const uint32_t c = argb[i], a = c >> 24;
+            dst[i * 4 + 0] = uint8_t(c >> 16);
+            dst[i * 4 + 1] = uint8_t(c >> 8);
+            dst[i * 4 + 2] = uint8_t(c);
+            dst[i * 4 + 3] = uint8_t(a);
+        }
+        NSImage *image = [[NSImage alloc] initWithSize:NSMakeSize(width, height)];
+        [image addRepresentation:rep];
+        [NSApp setApplicationIconImage:image]; // the Dock tile while the launcher runs; the .app on disk is untouched
     }
 
     void releaseInput()

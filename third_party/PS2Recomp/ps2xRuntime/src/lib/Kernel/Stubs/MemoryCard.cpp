@@ -1,3 +1,4 @@
+#include <atomic>
 #include "Common.h"
 #include "MemoryCard.h"
 
@@ -17,8 +18,8 @@
 #elif defined(__linux__)
 #include <fcntl.h>    // AT_FDCWD
 #include <sys/stat.h> // statx: the birth time
-#elif defined(__APPLE__)
-#include <sys/stat.h> // st_birthtimespec (APFS keeps a creation time)
+#elif defined(__APPLE__) || defined(__FreeBSD__)
+#include <sys/stat.h> // st_birthtimespec (APFS, UFS2 and ZFS keep a creation time)
 #endif
 
 namespace ps2_stubs
@@ -393,14 +394,14 @@ namespace ps2_stubs
             {
                 return (static_cast<uint64_t>(data.ftCreationTime.dwHighDateTime) << 32) | data.ftCreationTime.dwLowDateTime;
             }
-#elif defined(__linux__)
+#elif defined(__linux__) && !(defined(__ANDROID__) && __ANDROID_API__ < 30) // [gta-recomp] [android] bionic declares statx() from API 30; below it the last write time below is used
             struct statx st{};
             if (statx(AT_FDCWD, entry.path().c_str(), 0, STATX_BTIME | STATX_MTIME, &st) == 0)
             {
                 const statx_timestamp &t = (st.stx_mask & STATX_BTIME) ? st.stx_btime : st.stx_mtime;
                 return static_cast<uint64_t>(t.tv_sec) * 1000000000ull + t.tv_nsec;
             }
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(__FreeBSD__)
             struct stat st{};
             if (stat(entry.path().c_str(), &st) == 0)
             {
@@ -711,7 +712,23 @@ namespace ps2_stubs
         void writeMcDateTime(SceMcStDateTime &out, std::time_t value)
         {
             std::tm tm{};
-            if (!localtimeSafeMc(&value, &tm))
+            // [sa] A memory card stores its times in JST (UTC+9) and games convert them with the console's time zone (the OSD
+            // time zone is the host's offset, Helpers/Runtime.h): host local time here showed saves 9 h minus the host offset
+            // early (GTA SA's save list, 6 h at UTC+3). PS2X_MC_TIME_LOCAL=1: host local time as before.
+            static const bool hostLocal = [] { const char *e = std::getenv("PS2X_MC_TIME_LOCAL"); return e && e[0] == '1'; }();
+            bool ok;
+            if (hostLocal)
+                ok = localtimeSafeMc(&value, &tm);
+            else
+            {
+                const std::time_t jst = value + 9 * 60 * 60;
+#ifdef _WIN32
+                ok = gmtime_s(&tm, &jst) == 0;
+#else
+                ok = gmtime_r(&jst, &tm) != nullptr;
+#endif
+            }
+            if (!ok)
             {
                 std::memset(&out, 0, sizeof(out));
                 return;
@@ -901,6 +918,50 @@ namespace ps2_stubs
             return std::fopen(hostPath.string().c_str(), mode);
         }
 
+        // [sa] Saves outlive the game's repair of their folder. When one of the folder's own files (icon.sys, the icons, the data file) is
+        // missing, GTA SA takes the folder for broken: it deletes every file, then the folder, and starts a new one, saves
+        // included. A single save somebody imported has none of those files. So what is deleted right before its folder is put back into it,
+        // except the files the game makes itself. Anything else in between (a listing, an open file) means a real delete.
+        // PS2X_MC_KEEP_SAVES=0: as on a real card.
+        struct McDeletedFile
+        {
+            std::filesystem::path path;
+            std::vector<char> data;
+            std::filesystem::file_time_type time;
+        };
+        std::vector<McDeletedFile> g_mcJustDeleted;
+
+        void rememberMcFileLocked(const std::filesystem::path &path)
+        {
+            static const bool on = [] { const char *e = std::getenv("PS2X_MC_KEEP_SAVES"); return !(e && e[0] == '0'); }();
+            const std::string name = path.filename().string(), ext = path.extension().string();
+            if (!on || name == "icon.sys" || ext == ".icn" || ext == ".ico" || name == path.parent_path().filename().string())
+                return;
+            std::error_code ec;
+            McDeletedFile f{path, {}, std::filesystem::last_write_time(path, ec)};
+            std::ifstream in(path, std::ios::binary);
+            f.data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            if (!ec && in && f.data.size() <= 8u * 1024u * 1024u) // a whole card
+                g_mcJustDeleted.push_back(std::move(f));
+        }
+
+        void restoreMcFilesLocked(const std::filesystem::path &folder)
+        {
+            for (const McDeletedFile &f : g_mcJustDeleted)
+            {
+                if (f.path.parent_path() != folder)
+                    continue;
+                std::error_code ec;
+                std::filesystem::create_directory(folder, ec);
+                std::ofstream out(f.path, std::ios::binary | std::ios::trunc);
+                out.write(f.data.data(), static_cast<std::streamsize>(f.data.size()));
+                out.close();
+                std::filesystem::last_write_time(f.path, f.time, ec);
+                std::fprintf(stderr, "[MC] %s '%s': the game cleared its save folder\n", out ? "kept" : "could NOT keep", f.path.filename().string().c_str());
+            }
+            g_mcJustDeleted.clear();
+        }
+
         // [gta-recomp] Automatic card backups. The game deletes a slot's file before it writes the new one, and when a
         // write fails it deletes its whole save folder (game-internals.md 10f): a crash or a host error in between loses
         // saves. Before the first change of a burst (a delete, a write to an existing file, a rename, a format) both
@@ -947,7 +1008,7 @@ namespace ps2_stubs
                 };
                 return {seconds(data.ftCreationTime), seconds(data.ftLastWriteTime)};
             }
-#elif defined(__linux__)
+#elif defined(__linux__) && !(defined(__ANDROID__) && __ANDROID_API__ < 30) // [gta-recomp] [android] bionic declares statx() from API 30; below it the last write time below is used
             struct statx st{};
             if (statx(AT_FDCWD, path.c_str(), 0, STATX_BTIME | STATX_MTIME, &st) == 0)
             {
@@ -955,7 +1016,7 @@ namespace ps2_stubs
                 const double b = (st.stx_mask & STATX_BTIME) ? static_cast<double>(st.stx_btime.tv_sec) + st.stx_btime.tv_nsec / 1e9 : m;
                 return {b, m};
             }
-#elif defined(__APPLE__)
+#elif defined(__APPLE__) || defined(__FreeBSD__)
             struct stat st{};
             if (stat(path.c_str(), &st) == 0)
             {
@@ -1233,6 +1294,28 @@ namespace ps2_stubs
         return snapshot;
     }
 
+
+    // [sa] The trainer's mission start (Experimental page) switches memory card writes off while a trainer mission runs, so a half
+    // state can never be saved: opening a file for writing, mkdir, delete and rename answer "denied". Reads are not affected.
+    namespace
+    {
+        std::atomic<bool> g_mcWriteBlock{false};
+        std::atomic<void (*)()> g_mcWriteBlockedCb{nullptr};
+        bool mcWriteBlocked()
+        {
+            if (!g_mcWriteBlock.load())
+                return false;
+            if (auto cb = g_mcWriteBlockedCb.load())
+                cb();
+            return true;
+        }
+    } // namespace
+    void setMemoryCardWriteBlock(bool block, void (*onBlocked)())
+    {
+        g_mcWriteBlockedCb.store(onBlocked);
+        g_mcWriteBlock.store(block);
+    }
+
     void sceMcChangeThreadPriority(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
         setReturnS32(ctx, 0);
@@ -1307,6 +1390,13 @@ namespace ps2_stubs
 
     void sceMcDelete(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        if (true && mcWriteBlocked())
+        {
+            std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            setMcCommandResultLocked(kMcCmdDelete, kMcResultDeniedPermit);
+            setReturnS32(ctx, 0);
+            return;
+        }
         const int32_t port = static_cast<int32_t>(getRegU32(ctx, 4));
         const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
         const std::string path = readPs2CStringBounded(rdram, getRegU32(ctx, 6), kMcMaxPathLen);
@@ -1334,6 +1424,7 @@ namespace ps2_stubs
                             if (!isDir)
                             {
                                 backupMcCardsLocked(); // [gta-recomp]
+                                rememberMcFileLocked(hostPath); // [sa]
                             }
                             if (isDir && !isMcDirEmpty(hostPath))
                             {
@@ -1343,6 +1434,10 @@ namespace ps2_stubs
                                      std::filesystem::remove(hostPath, ec) && !ec)
                             {
                                 updateMcOrderSlot(hostPath, {}); // [gta-recomp] slot freed
+                                if (isDir)
+                                {
+                                    restoreMcFilesLocked(hostPath); // [sa]
+                                }
                                 result = kMcResultSucceed;
                             }
                             else
@@ -1437,6 +1532,7 @@ namespace ps2_stubs
         int32_t result = kMcResultNoEntry;
         {
             std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            g_mcJustDeleted.clear(); // [sa] what was deleted before this was meant to go
             if (isValidMcPortSlot(port, slot))
             {
                 McPortState &state = g_mcPorts[static_cast<size_t>(port)];
@@ -1638,6 +1734,13 @@ namespace ps2_stubs
 
     void sceMcMkdir(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        if (true && mcWriteBlocked())
+        {
+            std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            setMcCommandResultLocked(kMcCmdMkdir, kMcResultDeniedPermit);
+            setReturnS32(ctx, 0);
+            return;
+        }
         const int32_t port = static_cast<int32_t>(getRegU32(ctx, 4));
         const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
         const std::string path = readPs2CStringBounded(rdram, getRegU32(ctx, 6), kMcMaxPathLen);
@@ -1683,6 +1786,13 @@ namespace ps2_stubs
 
     void sceMcOpen(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        if (((getRegU32(ctx, 7) & PS2_FIO_O_RDWR) != PS2_FIO_O_RDONLY || (getRegU32(ctx, 7) & (PS2_FIO_O_CREAT | PS2_FIO_O_TRUNC)) != 0u) && mcWriteBlocked())
+        {
+            std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            setMcCommandResultLocked(kMcCmdOpen, kMcResultDeniedPermit);
+            setReturnS32(ctx, 0);
+            return;
+        }
         const int32_t port = static_cast<int32_t>(getRegU32(ctx, 4));
         const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
         const std::string path = readPs2CStringBounded(rdram, getRegU32(ctx, 6), kMcMaxPathLen);
@@ -1691,6 +1801,7 @@ namespace ps2_stubs
         int32_t result = kMcResultNoEntry;
         {
             std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            g_mcJustDeleted.clear(); // [sa] what was deleted before this was meant to go
             if (isValidMcPortSlot(port, slot))
             {
                 McPortState &state = g_mcPorts[static_cast<size_t>(port)];
@@ -1794,6 +1905,13 @@ namespace ps2_stubs
 
     void sceMcRename(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
+        if (true && mcWriteBlocked())
+        {
+            std::lock_guard<std::mutex> lock(g_mcStateMutex);
+            setMcCommandResultLocked(kMcCmdRename, kMcResultDeniedPermit);
+            setReturnS32(ctx, 0);
+            return;
+        }
         const int32_t port = static_cast<int32_t>(getRegU32(ctx, 4));
         const int32_t slot = static_cast<int32_t>(getRegU32(ctx, 5));
         const std::string oldPath = readPs2CStringBounded(rdram, getRegU32(ctx, 6), kMcMaxPathLen);

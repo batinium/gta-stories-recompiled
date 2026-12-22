@@ -3,6 +3,7 @@
 // files dropped through XDND, the scale from Xft.dpi and the desktop's style from XSETTINGS (XFCE, MATE, Cinnamon
 // keep their theme, animation and double-click settings there).
 #include "backend.h"
+#include "core/game.h"
 
 #include "launcher_icon.h" // make_icon.py --header: 32, 64 and 128 px
 
@@ -89,7 +90,7 @@ namespace platform::linux_
                 }
 
                 // names, class (the .desktop file's StartupWMClass), protocols
-                XClassHint cls{const_cast<char *>("GTAStoriesLauncher"), const_cast<char *>("GTAStoriesLauncher")};
+                XClassHint cls{const_cast<char *>(core::kGame.launcher), const_cast<char *>(core::kGame.launcher)};
                 XSetClassHint(m_display, m_window, &cls);
                 XStoreName(m_display, m_window, title);
                 XChangeProperty(m_display, m_window, m_atoms.netWmName, m_atoms.utf8String, 8, PropModeReplace,
@@ -225,6 +226,23 @@ namespace platform::linux_
                 sendState(2 /* toggle */, m_atoms.netWmStateMaxVert, m_atoms.netWmStateMaxHorz);
             }
 
+            void setIcon(const uint32_t *argb, int width, int height) override
+            {
+                if (!m_display || !m_window || !argb)
+                    return;
+                // _NET_WM_ICON: width, height, then ARGB as 32-bit-format longs (unsigned long in memory on 64-bit)
+                std::vector<unsigned long> data;
+                data.reserve(size_t(width) * size_t(height) + 2);
+                data.push_back(static_cast<unsigned long>(width));
+                data.push_back(static_cast<unsigned long>(height));
+                for (size_t i = 0; i < size_t(width) * size_t(height); ++i)
+                    data.push_back(argb[i]);
+                Atom netWmIcon = XInternAtom(m_display, "_NET_WM_ICON", False);
+                XChangeProperty(m_display, m_window, netWmIcon, XA_CARDINAL, 32, PropModeReplace,
+                                reinterpret_cast<const unsigned char *>(data.data()), int(data.size()));
+                XFlush(m_display);
+            }
+
             void raise() override
             {
                 if (window.minimized)
@@ -269,7 +287,7 @@ namespace platform::linux_
                                        "_NET_WM_STATE_MAXIMIZED_HORZ", "_NET_WM_STATE_HIDDEN", "_NET_WM_MOVERESIZE",
                                        "_NET_ACTIVE_WINDOW", "XdndAware", "XdndEnter", "XdndPosition", "XdndStatus",
                                        "XdndLeave", "XdndDrop", "XdndFinished", "XdndSelection", "XdndActionCopy",
-                                       "text/uri-list", "VCS_DROP", selection, "_XSETTINGS_SETTINGS"};
+                                       "text/uri-list", "SA_DROP", selection, "_XSETTINGS_SETTINGS"};
                 static_assert(sizeof(Atoms) / sizeof(Atom) == sizeof(names) / sizeof(names[0]));
                 XInternAtoms(m_display, const_cast<char **>(names), int(std::size(names)), False,
                              reinterpret_cast<Atom *>(&m_atoms));
@@ -291,7 +309,7 @@ namespace platform::linux_
                         XrmDestroyDatabase(db);
                     }
                 }
-                if (const char *env = std::getenv("VCS_LAUNCHER_SCALE"); env && std::atof(env) > 0)
+                if (const char *env = std::getenv("SA_LAUNCHER_SCALE"); env && std::atof(env) > 0)
                     return float(std::atof(env));
                 return dpi > 0 ? std::clamp(dpi / 96.0f, 0.5f, 4.0f) : 1.0f;
             }

@@ -1,7 +1,7 @@
 // [android] LSFG frame generation in VulkanDevice's present (docs/ANDROID.md "Frame generation (LSFG)"; framegen.h).
 // Included inside the class in rhi_vulkan.cpp, so the backend's own code only calls these at a few marked places:
 // fgDeviceSetup / fgDeviceMade (createDevice), fgSwapchain / fgSwapchainMade (createSwapchain), framegenPresent and
-// framegenTimes (present). Without VCS_LSFG only the empty versions at the end are compiled.
+// framegenTimes (present). Without SA_LSFG only the empty versions at the end are compiled.
 //
 // present() with frame generation: the window's frame (the presenter's last pass) is in swapchain image A. The frame
 // generation copies A into its chain and records its passes into the frame's command buffer, which is submitted at once.
@@ -10,7 +10,7 @@
 // last by present() itself, with its time from framegenTimes(). FIFO: each image stays a refresh at least, and the
 // acquires make the game thread wait for the display (the pacing). Two images are held at once (A and B): the swapchain
 // gets one more image than the surface's minimum.
-#if defined(VCS_LSFG)
+#if defined(SA_LSFG)
             std::unique_ptr<lsfg::FrameGen> m_fg;
             lsfg::Needs m_fgNeeds;
             bool m_fgWanted = false;      // a Lossless.dll and the device has the features (they are enabled)
@@ -45,13 +45,10 @@
             // createDevice, before vkCreateDevice: the shaders' features and the extensions, whenever the GPU has them - with
             // or without a Lossless.dll, on or off: the side panel switches it on while playing, also with a DLL the
             // launcher got after the game started (fgCheckLive). The features change nothing for the game's own drawing.
-            // VCS_LSFG_FEATURES=0: only with a DLL at the start (before 2026-11-18; a DLL added later then waits for a restart)
+            // SA_LSFG_FEATURES=0: only with a DLL at the start (before 2026-11-18; a DLL added later then waits for a restart)
             void fgDeviceSetup(VkPhysicalDeviceFeatures2 &f2, VkPhysicalDeviceVulkan12Features &f12, std::vector<const char *> &extensions)
             {
-                static const bool always = [] {
-                    const char *e = std::getenv("VCS_LSFG_FEATURES");
-                    return !(e && e[0] == '0');
-                }();
+                static const bool always = sa_env::defaultOn("SA_LSFG_FEATURES");
                 if ((!always && platform::frameGenDll().empty()) || m_offscreen)
                     return;
                 if (!lsfg::requestFeatures(m_core->physical, f2, f12, m_fgNeeds))
@@ -157,11 +154,14 @@
             void fgFrameRate()
             {
                 // snapped up to a standard panel rate: the measured rate wanders (74, 81, 88...) and each new value made
-                // the system pick another mode, so the panel often sat at 60 Hz and the generated frames had no slot
+                // the system pick another mode, so the panel often sat at 60 Hz and the generated frames had no slot.
+                // No 90: FIFO at 90 Hz has a slot for a generated frame only while the game holds 22 ms or more, so a
+                // game around 45 fps flipped the panel between 90 and 120 Hz and half the generated frames were lost
+                // (measured on a 120 Hz phone). A few fps over a step stay on it (x2 of a 61 fps burst is not 144).
                 int rate = m_fg->outputRate();
                 if (rate)
-                    for (int r : {30, 60, 90, 120, 144, 165, 240})
-                        if (r >= rate - 2) { rate = r; break; }
+                    for (int r : {60, 120, 144, 165, 240})
+                        if (r >= rate - 6) { rate = r; break; }
                 if (!rate || rate == m_frameRateSet || !m_setFrameRate)
                     return;
                 m_frameRateSet = rate;
@@ -337,9 +337,8 @@
 #else
             void fgDeviceSetup(VkPhysicalDeviceFeatures2 &, VkPhysicalDeviceVulkan12Features &, std::vector<const char *> &)
             {
-                const char *e = std::getenv("VCS_LSFG");
-                if (e && *e && *e != '0')
-                    std::fprintf(stderr, "[lsfg] frame generation unavailable: not in this build (built with VCS_LSFG off)\n");
+                if (sa_env::nonZero("SA_LSFG"))
+                    std::fprintf(stderr, "[lsfg] frame generation unavailable: not in this build (built with SA_LSFG off)\n");
             }
             void fgDeviceMade() {}
             void fgSwapchain(const VkSurfaceCapabilitiesKHR &, VkSwapchainCreateInfoKHR &, VkPresentModeKHR &) {}

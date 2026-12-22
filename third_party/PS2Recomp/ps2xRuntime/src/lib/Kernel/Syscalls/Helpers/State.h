@@ -162,6 +162,9 @@ struct RpcServerState
 struct RpcClientState
 {
     bool busy = false;
+    bool onIop = false;  // [sa] given to the IOP thread, not done
+    bool polled = false; // [sa] the game asks sceSifCheckStatRpc about it: it can wait for a call's end
+    bool known = false;  // [sa] its server has answered before
     uint32_t last_rpc = 0;
     uint32_t sid = 0;
 };
@@ -243,10 +246,10 @@ inline std::filesystem::path g_cdrom_cwd;
 inline std::string g_ps2_cwd_device = "host0";
 
 // [gta-recomp] The runtime's pools in guest RAM (RPC packets, RPC server descriptors, TLS, boot-mode entries) sit in
-// one block, at 0x1F00000-0x1F31000 by default - free in VCS, whose heap ends below it. A game whose own heap reaches
-// there moves the block with ps2_syscalls::setRuntimePoolBase (Liberty City Stories: its CMemoryHeap runs up to the
+// one block, at 0x1F00000-0x1F31000 by default. A game whose own heap reaches there moves the block with
+// ps2_syscalls::setRuntimePoolBase (Liberty City Stories, and Vice City Stories too: their CMemoryHeap runs up to the
 // stack, and every SIF RPC call wrote a server descriptor - and the send data, to the descriptor's stale "buf" - into
-// the game's models). Not constexpr for that.
+// the game's models; San Andreas and Bully move it as well). Not constexpr for that.
 static constexpr uint32_t kRuntimePoolDefaultBase = 0x01F00000;
 static constexpr uint32_t kRuntimePoolBytes = 0x00031000;
 static constexpr uint32_t kRpcPacketSize = 64;

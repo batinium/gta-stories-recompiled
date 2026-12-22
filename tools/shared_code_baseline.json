@@ -1,0 +1,178 @@
+{
+ "version": 1,
+ "note": "generated 2026-12-21",
+ "doc": "docs/SHARED_CODE.md",
+ "clones": [
+  {
+   "tokens": 116,
+   "copies": 4,
+   "files": [
+    "games/bully/trainer_data.h",
+    "launcher/platform/linux/wayland.cpp",
+    "launcher/platform/linux/x11.cpp",
+    "src/core/text/gxt.h"
+   ],
+   "where": [
+    "games/bully/trainer_data.h:181-189",
+    "launcher/platform/linux/wayland.cpp:416-422",
+    "launcher/platform/linux/x11.cpp:440-446",
+    "src/core/text/gxt.h:27-32"
+   ],
+   "keys": [
+    "0c013146b9b0017",
+    "0fc09259356b89d",
+    "13ec5b41c5fd2d0",
+    "1af2129f32d5c0e",
+    "1af212ada0ef6e1",
+    "8a49e336f02e86a",
+    "b08f3ceb1a69ab2",
+    "b16b6c99da19cd1"
+   ],
+   "reason": "a table of different data (Bully's outfit names, the X11 cursor names): same shape, nothing copied"
+  }
+ ],
+ "same_name": {
+  "addAction": {
+   "files": [
+    "games/bully/trainer.cpp",
+    "src/core/settings/profiles_page.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "afterSetupHeap": {
+   "files": [
+    "games/bully/overrides.cpp",
+    "src/game/sa_overrides.cpp"
+   ],
+   "reason": "the same runtime hook name in each game's overrides: two different games' heap set-ups"
+  },
+  "airResistance": {
+   "files": [
+    "games/bully/timing_physics.cpp",
+    "src/game/sa_timing_physics.cpp"
+   ],
+   "reason": "game-specific timing fixes that happen to have the same name: different code for different games"
+  },
+  "buildPage": {
+   "files": [
+    "games/bully/trainer.cpp",
+    "src/game/sa_modplaces.cpp",
+    "src/game/sa_trainer_quest.inc",
+    "src/game/sa_trainer_world.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "dataDirectory": {
+   "files": [
+    "games/bully/main.cpp",
+    "src/main.cpp"
+   ],
+   "reason": "each game keeps its own data-folder rule (decided 12-21): San Andreas absolute HOME/XDG paths and ANSI paths on Windows, Bully its own; merging the two could move a player's folder"
+  },
+  "drawPicture": {
+   "files": [
+    "games/bully/prompts.cpp",
+    "src/game/sa_modmgr_ui.cpp",
+    "src/render/presenter.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "endMission": {
+   "files": [
+    "games/bully/trainer.cpp",
+    "src/game/sa_trainer_quest.inc"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "keyFor": {
+   "files": [
+    "games/bully/prompts.cpp",
+    "src/game/sa_glyphs.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "keyOf": {
+   "files": [
+    "games/bully/controls.cpp",
+    "games/bully/prompts.cpp",
+    "launcher/model/mobile_flow.cpp",
+    "src/settings/profiles.cpp"
+   ],
+   "reason": "later: needs a hand play test of both games' keys (a shared key-binding registry, src/core/input/keybind, waits for a real keyboard / mouse play test by the user)"
+  },
+  "listKeys": {
+   "files": [
+    "games/bully/controls.cpp",
+    "launcher/screens/file_picker.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "readFile": {
+   "files": [
+    "games/bully/options.cpp",
+    "src/game/sa_carlogic_ctl.cpp",
+    "src/game/sa_lua.cpp",
+    "src/game/sa_sfxmod.cpp",
+    "src/game/sa_texmod.cpp",
+    "src/util/file_io.h"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "readLights": {
+   "files": [
+    "games/bully/native_people.cpp",
+    "games/bully/native_props.cpp",
+    "src/game/sa_hle_vehicles.cpp"
+   ],
+   "reason": "different code: Bully's native drawing reads its own light format, San Andreas' its own"
+  },
+  "readText": {
+   "files": [
+    "games/bully/trainer_game.cpp",
+    "src/game/sa_cleo_plus.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "setFrameRate": {
+   "files": [
+    "games/bully/pacing.cpp",
+    "src/platform/platform_sdl3.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "spotOf": {
+   "files": [
+    "games/bully/trainer.cpp",
+    "src/game/sa_net_watch.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "timerUpdate": {
+   "files": [
+    "games/bully/pacing.cpp",
+    "src/game/sa_timing.cpp"
+   ],
+   "reason": "different code under a common name: each game hooks its own timer (CTimer::Update, Bully's 0x210300); the RenderWare part both call is src/core/rw/flip_pacing (step 4, checked by hand 2026-12-21)"
+  },
+  "whyNot": {
+   "files": [
+    "games/bully/trainer.cpp",
+    "src/render/upscaler.cpp"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  },
+  "writeFile": {
+   "files": [
+    "games/bully/options.cpp",
+    "src/settings/profiles.cpp",
+    "src/util/file_io.h"
+   ],
+   "reason": "different code under a common name (checked by hand 2026-12-21); not a copy"
+  }
+ },
+ "same_body": {},
+ "game_uses_sa": {},
+ "shared_uses_game": {},
+ "game_checks": {},
+ "addresses": {}
+}

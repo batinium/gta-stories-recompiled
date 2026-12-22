@@ -7,71 +7,15 @@
 // (the game thread reads the pad).
 #pragma once
 
+#include "key_codes.h" // relative: the launcher has a platform/ folder of its own
+
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace platform
 {
-    // Key codes: the values raylib / GLFW use, so existing call sites and the control channel keep their numbers.
-    enum Key : int
-    {
-        KEY_NULL = 0,
-        KEY_SPACE = 32,
-        KEY_APOSTROPHE = 39,
-        KEY_COMMA = 44,
-        KEY_MINUS = 45,
-        KEY_PERIOD = 46,
-        KEY_SLASH = 47,
-        KEY_ZERO = 48, KEY_ONE, KEY_TWO, KEY_THREE, KEY_FOUR, KEY_FIVE, KEY_SIX, KEY_SEVEN, KEY_EIGHT, KEY_NINE,
-        KEY_SEMICOLON = 59,
-        KEY_EQUAL = 61,
-        KEY_A = 65, KEY_B, KEY_C, KEY_D, KEY_E, KEY_F, KEY_G, KEY_H, KEY_I, KEY_J, KEY_K, KEY_L, KEY_M, KEY_N, KEY_O,
-        KEY_P, KEY_Q, KEY_R, KEY_S, KEY_T, KEY_U, KEY_V, KEY_W, KEY_X, KEY_Y, KEY_Z,
-        KEY_LEFT_BRACKET = 91,
-        KEY_BACKSLASH = 92,
-        KEY_RIGHT_BRACKET = 93,
-        KEY_GRAVE = 96,
-        KEY_ESCAPE = 256,
-        KEY_ENTER = 257,
-        KEY_TAB = 258,
-        KEY_BACKSPACE = 259,
-        KEY_INSERT = 260,
-        KEY_DELETE = 261,
-        KEY_RIGHT = 262,
-        KEY_LEFT = 263,
-        KEY_DOWN = 264,
-        KEY_UP = 265,
-        KEY_PAGE_UP = 266,
-        KEY_PAGE_DOWN = 267,
-        KEY_HOME = 268,
-        KEY_END = 269,
-        KEY_CAPS_LOCK = 280,
-        KEY_F1 = 290, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12,
-        KEY_KP_0 = 320, KEY_KP_1, KEY_KP_2, KEY_KP_3, KEY_KP_4, KEY_KP_5, KEY_KP_6, KEY_KP_7, KEY_KP_8, KEY_KP_9,
-        KEY_KP_DECIMAL = 330,
-        KEY_KP_DIVIDE = 331,
-        KEY_KP_MULTIPLY = 332,
-        KEY_KP_SUBTRACT = 333,
-        KEY_KP_ADD = 334,
-        KEY_KP_ENTER = 335,
-        KEY_LEFT_SHIFT = 340,
-        KEY_LEFT_CONTROL = 341,
-        KEY_LEFT_ALT = 342,
-        KEY_RIGHT_SHIFT = 344,
-        KEY_RIGHT_CONTROL = 345,
-        KEY_RIGHT_ALT = 346,
-        // Mouse buttons and wheel notches as keys, so a control binding can be either (keyDown works for them; a wheel
-        // notch is a short press: down 50 ms, then up 50 ms before the next one).
-        KEY_MOUSE_LEFT = 400,
-        KEY_MOUSE_RIGHT = 401,
-        KEY_MOUSE_MIDDLE = 402,
-        KEY_MOUSE_X1 = 403,
-        KEY_MOUSE_X2 = 404,
-        KEY_WHEEL_UP = 405,
-        KEY_WHEEL_DOWN = 406,
-        KEY_COUNT = 512,
-    };
+    using Key = KeyCode; // platform/key_codes.h
 
     enum MouseButton : int
     {
@@ -122,7 +66,7 @@ namespace platform
         bool vulkan = false; // for a Vulkan renderer (the surface comes from vulkanCreateSurface)
     };
 
-    // Where the window was on the desktop, to open it there again (main.cpp keeps it in vcs.ini as window.*).
+    // Where the window was on the desktop, to open it there again (main.cpp keeps it in sa.ini as window.*).
     // x / y / width / height: the restored (not maximized) client area, in screen coordinates relative to the
     // top-left of the monitor it is on. The monitor is found again by name, and by its desktop origin between two of
     // the same model; when it is gone the window opens at the default place.
@@ -147,6 +91,10 @@ namespace platform
     void setFullscreen(bool on);
     bool fullscreen();
 
+    // The operating system's first preferred language as a code ("en", "pt-BR", "de"); "en" when it cannot tell. The menus'
+    // language when neither the launcher nor the player chose one (ui/gametext.h).
+    std::string systemLanguage();
+
     // Main thread. Creates the window (no graphics API attached: the renderer makes its swapchain on
     // nativeWindow()) and the Dear ImGui context with its input backend; the ImGui renderer belongs to the RHI.
     bool init(const WindowDesc &desc);
@@ -155,6 +103,7 @@ namespace platform
     void *nativeWindow(); // HWND on Windows, null elsewhere
 
     bool windowHidden(); // made with WindowDesc::hidden (or hidden by setWindowShown)
+    bool windowMinimized(); // [sa] main thread; false for a hidden window
     // [stories] the window is a child of the one-process host's frame (stories.exe, platform/stories_child.h)
     bool hosted();
     // [dualworld] Main thread: the window hidden, or shown and raised to the front with the keyboard focus - at x, y
@@ -171,9 +120,6 @@ namespace platform
     // For the Vulkan renderer (rhi::VulkanWindow), on a window made with WindowDesc::vulkan. Main thread.
     const char *const *vulkanInstanceExtensions(uint32_t *count); // the instance extensions the surface needs
     bool vulkanCreateSurface(void *instance, uint64_t *surface);  // VkInstance -> VkSurfaceKHR
-    // [android] The window's ANativeWindow (SDL's window property), or null (in the background; elsewhere): the Vulkan
-    // backend makes the surface on it itself when a custom GPU driver is loaded (src/android/gpu_driver.h). Main thread.
-    void *androidNativeWindow();
     // [android] Counts the returns to the foreground (SDL_EVENT_DID_ENTER_FOREGROUND, seen by pumpEvents). On Android the
     // window's native surface is destroyed while the activity is in the background, so a Vulkan renderer must make its
     // surface again (rhi::Device::recreateSurface) when this changes. Stays 0 on the desktop. Main thread.
@@ -185,11 +131,11 @@ namespace platform
     void setWindowFrameRate(float fps);
     // Fast forward: the sound rendered `speed` (1..8) times faster and squeezed into real time (pitched up). Any thread.
     void setAudioSpeed(int speed);
-    // [android] Frame generation's switch, multiplier (2..4) and flow (%) while playing: from VCS_LSFG / VCS_LSFG_MULT /
-    // VCS_LSFG_FLOW at the start, then the side panel's (setFrameGen). Any thread. Returns the switch.
+    // [android] Frame generation's switch, multiplier (2..4) and flow (%) while playing: from SA_LSFG / SA_LSFG_MULT /
+    // SA_LSFG_FLOW at the start, then the side panel's (setFrameGen). Any thread. Returns the switch.
     bool frameGen(int *multiplier = nullptr, int *flow = nullptr);
     void setFrameGen(bool on, int multiplier, int flow);
-    // [android] The player's Lossless.dll: VCS_LSFG_DLL at the start, or the copy the side panel names when frame
+    // [android] The player's Lossless.dll: SA_LSFG_DLL at the start, or the copy the side panel names when frame
     // generation is switched on (a DLL added in the launcher after the game started). "" = none. Any thread.
     std::string frameGenDll();
     void setFrameGenDll(const std::string &path);
@@ -208,34 +154,54 @@ namespace platform
     // delay (any thread).
     int64_t inputSnapshotNs();
     bool quitRequested(); // window closed
-    void requestQuit(const char *why); // [fork] the same as closing the window (the settings menu's Quit game)
+    void requestQuit(const char *why); // [exit] the same as the window's close button (the loop ends, the normal shutdown runs)
     // [launcherfix] Shutdown guard: the first call (the window's close request, the control port's quit, the runtime
     // being told to stop) starts a thread that ends the process outright (logging why) if it is still here
-    // VCS_QUIT_WATCHDOG_MS (default 3000) later - a join on a stuck GPU / audio / guest thread, a driver's exit, anything
+    // SA_QUIT_WATCHDOG_MS (default 3000) later - a join on a stuck GPU / audio / guest thread, a driver's exit, anything
     // that made a closed window leave a game running. 0 turns it off. Desktop only (Android's process is the OS's).
     void quitWatchdog(const char *why);
+    // [sa] called (once, on the guard's thread) before the guard ends the process: the run log's "ended normally" marker.
+    void setQuitHook(void (*hook)());
+    // [sa] called by exitNow after the output is flushed (Windows: the run log's pipes run empty, sa_diag.cpp)
+    void setExitHook(void (*hook)());
     // The process ends now, without the loader's DLL detach (ExitProcess can hang in a driver's): output flushed first.
     [[noreturn]] void exitNow(int code);
     void beginFrame();
     void endUiFrame();
     void waitNextFrame();
     // Frame lead (main thread): waitNextFrame wakes `leadNs` before the next host frame and calls `atLead` (an input
-    // refresh and the start of the game's next frame, so it is ready by then: docs/PERFORMANCE.md 19); 0 = none.
+    // refresh and the start of the game's next frame, so it is ready by then: upstream performance notes); 0 = none.
     // frameLeadRan(): whether the last waitNextFrame did (then the frame start need not start the game's frame).
     using FrameLead = void (*)();
     void setFrameLead(uint64_t leadNs, FrameLead atLead);
     bool frameLeadRan();
     bool frameSlept(); // the last waitNextFrame waited for its time (false: the host frame took the whole period or more)
-    void setFrameRate(double hz); // host frames per second for waitNextFrame (any thread; 60 by default)
+    // Host frames per second for waitNextFrame (any thread; 60 by default). keepGrid: after a late host frame the next ones stay at
+    // the times they would have had (a frame limit of half this rate: its pictures stay evenly spaced); else they start from now.
+    void setFrameRate(double hz, bool keepGrid = false);
+    void displaySize(int &width, int &height); // [sa] the window's monitor in pixels (0, 0 when unknown)
     double displayRefreshHz();    // the window's monitor's refresh rate (60 when unknown)
+    // A phone or tablet (Android, iOS): the game's first start picks a performance profile for it (game/sa_profile.h)
+    bool handheld();
+    uint64_t systemRamMb(); // the device's memory in MB (0 when unknown)
     void delayPrecise(uint64_t ns); // sleep with sub-millisecond precision (any thread)
-    // [lcs] The process's CPU priority (any thread): 1 above normal (the game being played: background work such as a
-    // compile or a browser no longer takes time slices from its threads mid-frame), 0 normal, -1 below normal (Stories:
-    // the city drawn in the background). Windows only; elsewhere nothing (raising needs privileges there).
+    // The process's CPU priority (any thread): 1 above normal, 0 normal, -1 below normal. Windows only; elsewhere nothing.
     void setProcessPriority(int level);
 
     void windowSize(int &width, int &height); // drawable pixels
     bool windowFocused(); // the window has the keyboard focus (main thread; false for a hidden window)
+
+    // The screen as the overlay UI sizes itself on it (main thread; updated by pumpEvents). UI coordinates are Dear
+    // ImGui's (points on macOS / iOS, pixels on Android and most desktops).
+    struct UiScreen
+    {
+        float dpi = 160.0f;      // UI coordinates per inch (from the OS's content scale: 160 per unit of scale)
+        bool touchDevice = false; // a phone or tablet
+        float insetL = 0.0f, insetT = 0.0f, insetR = 0.0f, insetB = 0.0f; // the safe area (cutouts, rounded corners)
+    };
+    // Tests: SA_UI_DPI=<UI coordinates per inch> stands for the screen's density, SA_UI_TOUCH=1 for a phone or tablet,
+    // SA_UI_INSETS=l,t,r,b for a notch (UI coordinates).
+    UiScreen uiScreen();
 
     // Input (any thread; snapshot from the last pumpEvents).
     bool keyDown(int key);
@@ -244,13 +210,73 @@ namespace platform
     // The cursor in drawable pixels from the window's top-left (windowSize's units); false while it is not over the
     // window, the mouse is captured or the window is hidden.
     bool mousePosition(float &x, float &y);
-    // [android] The on-screen controls are a gamepad too (src/android/touch_controls.h): merged with a real one (a button
-    // held on either, the stick tilted further), connected while they are shown; their camera drags come as mouse motion
-    // (takeMouseMotion), whether or not the mouse is captured.
+    // A synthetic touch on the window as SDL_EVENT_FINGER_* (tests: the control channel's `touch` command), read by the
+    // next pumpEvents like a real touchscreen's. phase 0 down, 1 move, 2 up, 3 cancel; fx / fy 0..1 of the window. Any
+    // thread.
+    void injectTouch(int phase, uint64_t finger, float fx, float fy);
+    // [sa] A synthetic SDL_EVENT_MOUSE_WHEEL (tests: the control channel's `wheel x y [flipped] [shift]`), decoded by the
+    // next pumpEvents like a real one (platform/wheel_decode.h) with Shift = shiftHeld. Its notches play as pulses of their
+    // own: injectedWheelDown(KEY_WHEEL_UP / KEY_WHEEL_DOWN) (ps2control::keyDown counts them like injected keys).
+    void injectWheel(float x, float y, bool flipped, bool shiftHeld);
+    bool injectedWheelDown(int key);
+    // Tests (the control channel's `touch viewport`, SA_TEST_VIEWPORT_SCRIPT): the window (hidden or not) resized to
+    // width x height at the next pumpEvents, like a phone turned or a foldable opened. Any thread.
+    void requestWindowSize(int width, int height);
+    // The on-screen touch controls (src/platform/touch, every platform) are a gamepad too (platform/input_router.h):
+    // merged with a real one (a button held on either, the stick tilted further), connected while they are shown; their
+    // camera drags come as mouse motion (takeMouseMotion).
     bool gamepadConnected();
     bool gamepadButton(GamepadButton button);
+    // [sa] PADMAP: player 1's real pad alone (no touch controls merged in): what the button remap reads. Triggers are axes AXIS_LEFT/RIGHT_TRIGGER.
+    bool realGamepadButton(GamepadButton button);
+    float realGamepadAxis(int axis);
     float gamepadAxis(GamepadAxis axis);
     const char *gamepadName(); // "" without a gamepad (main thread)
+    // [sa] The second controller (any thread): a pad besides the one above, as it is (no on-screen controls, no panel
+    // blocking); player 2 of the game's two-player mode.
+    // Which pad plays which player (any thread; 0 default: the first pad is player 1, the next player 2; 1: the first pad
+    // is player 2 and player 1 has the keyboard / mouse only (Android: only with a single pad); 2: the pads
+    // swapped). Read at the next pumpEvents.
+    void setGamepadRoles(int mode);
+    // Android's seats (padassign::phoneOptions): `game` while a two-player game runs or player 1 stands in a two-player
+    // marker, `menu` while one of our menus is open (either seated pad then works it). Nothing on other platforms.
+    void setGamepadSeatHold(bool game, bool menu);
+    bool gamepad2Connected();
+    bool gamepad2Button(GamepadButton button);
+    float gamepad2Axis(GamepadAxis axis);
+    // [sa] Pads plugged in or pulled out since the last call (main thread; pads found at start-up come as plugged in): the
+    // game's "controller connected" prompt.
+    struct GamepadChange
+    {
+        bool added = false;
+        std::string name;
+    };
+    std::vector<GamepadChange> takeGamepadChanges();
+    int gamepadCount();                  // pads present, at most two (any thread; a test pad counts)
+    std::string gamepadNameAt(int index); // main thread: the first (0) / second (1) pad's name, "" none
+    // When the keyboard / mouse and the first pad were last used (std::chrono::steady_clock ns; 0 never). Any thread.
+    int64_t lastKeyboardMouseNs();
+    int64_t lastGamepadUseNs();
+    int64_t lastTouchPadNs(); // the same for a button or the stick of the on-screen controls (Android; else 0)
+    // A stand-in pad for test runs without a real one (hidden runs see no pads): it takes the next free place (first or
+    // second pad) and is read like a real one. buttons: GamepadButton bits; axes: AXIS_COUNT values -1..1 (null: centred).
+    void setTestGamepad(bool on, const std::string &name, uint32_t buttons, const float *axes);
+    bool testGamepadOn();
+    // [sa] PADASSIGN: which connected controller plays player 1 / player 2, and which are ignored (platform/pad_assign.h,
+    // docs/CONTROLS.md "Which controller is which player"). Every controller SDL reports is listed (the test pad too);
+    // the choices are kept by a stable id (vendor:product and name), as padassign::Rules text. Any thread; applied at
+    // the next pumpEvents.
+    struct GamepadDevice
+    {
+        std::string id, name;
+        uint16_t vendor = 0, product = 0;
+        int player = 0;  // 1 / 2: plays that player now, 0: not read
+        int rule = 0;    // padassign::Role: 0 auto, 1 player 1, 2 player 2, 3 ignored
+        bool usable = true;
+    };
+    std::vector<GamepadDevice> gamepadDevices(); // as of the last pumpEvents, in connection order
+    bool setGamepadChoices(const std::string &rulesText); // false (and nothing changes) when the text is not valid
+    std::string gamepadChoices();                          // the current text ("1" when nothing is chosen)
     // What kind of gamepad it is, from its maker's layout (any thread; None without one): the button prompts' glyphs.
     enum class GamepadFamily : int
     {
@@ -274,10 +300,16 @@ namespace platform
     void setRawMouseInput(bool on);
     // Mouse motion since the last call, in mouse counts (any thread; one consumer).
     void takeMouseMotion(float &dx, float &dy);
-    // [android] The part of the last takeMouseMotion that came from a real mouse (|dx| + |dy|): the on-screen controls'
-    // camera drags are a touch, not the keyboard and mouse (vcs_input.cpp's device for the button prompts). The whole
-    // motion elsewhere.
-    float lastRealMouseMotion();
+    // [sa] GYRO: gyro aiming (gyro_aim.h). setGyroWanted: the sensors run only while this is on (player 1's pad when it has a gyroscope,
+    // else on a phone its own; switched at the next pumpEvents). takeGyro: the camera turn in radians since the last call (yaw left
+    // positive, pitch up positive; drift dead zone applied, summed from the samples' timestamps so the poll rate does not matter).
+    // Any thread; one consumer.
+    void setGyroWanted(bool on);
+    void takeGyro(float &yawRad, float &pitchRad);
+    // [sa] Real mouse use (|dx| + |dy| counts, a button press adds 8) since the last call, whether or not the mouse is captured
+    // and whether or not anything took the motion (fingers' mouse events are not counted). One consumer: the button prompts.
+    float takeRealMouseActivity();
+    void noteRealMouseActivity(float counts); // tests: as if the mouse had moved that much
 
     // A key's name for menus ("A", "F2", "Left Shift", "Mouse 4", "Wheel up"); "?" for codes without one.
     const char *keyName(int key);
@@ -291,7 +323,39 @@ namespace platform
     // PNG (8-bit RGB, rows top-down) - screenshots.
     bool writePng(const char *path, const uint8_t *rgb, int width, int height);
 
+    // [sa] Files dropped on the window (SDL drop events), oldest first; takes them. injectDroppedPath() queues one as if it had
+    // been dropped (the control channel's `mods drop`).
+    std::vector<std::string> takeDroppedPaths();
+    void injectDroppedPath(const std::string &path);
+    // [sa] "Restart now" in the Mod Bay: starts the game again with the same arguments once this process has exited and asks
+    // the loop to quit. false where it cannot (phones and tablets: close and reopen the app; Windows: UNTESTED / not done).
+    // rememberArgs() is called once from main. SA_RELAUNCH=0: never.
+    void rememberArgs(int argc, char *argv[]);
+    bool relaunchSelf();
+    // [exit] "Exit to launcher" of the overlay menus (docs/CONTROLS.md "Leaving the game"). exitKind(): what leaving the game
+    // does on this platform - Launcher: the launcher comes back (Android: LauncherActivity; a desktop game that the launcher
+    // started, SA_LAUNCHER_EXE), Quit: the game just ends (iOS, whose launcher shares the process and cannot be re-entered;
+    // a desktop game started by hand). exitGame() asks the main loop to end as the window's close button does (saves and
+    // settings flushed by the normal shutdown) and remembers that the launcher is wanted; exitGameRequested() tells; and
+    // afterShutdown() runs once, last, before the process ends (a desktop launcher that quit when the game started comes back).
+    enum class ExitKind { Quit, Launcher };
+    ExitKind exitKind();
+    void exitGame(const char *why);
+    bool exitGameRequested();
+    void afterShutdown();
+    // [sa] Android only (UNTESTED): asks the activity to open the system folder chooser for the mods inbox (Storage Access
+    // Framework, android/.../ModsFolder.java copies new items into the game's inbox). false on every other platform.
+    bool requestExternalModsFolder();
+    // The system's file chooser (SDL's: the Storage Access Framework on Android, a native dialog on a computer). `done` gets
+    // the file's path or document address ("" when cancelled), from any thread, later. `extension`: a filter ("dll"), "" for
+    // any file. false when this platform has no chooser (nothing is shown, `done` is not called).
+    bool pickFile(const char *title, const char *extension, void (*done)(const std::string &path));
+    // The whole content of a path or document address (content:// on Android) as bytes; false when it can't be read.
+    bool readPicked(const std::string &path, std::string &bytes);
+
     // [mods] zlib's inflate: `raw` deflate (a .zip entry) or a zlib stream (a .vcm entry) into `out`; false when the
     // data is damaged, truncated or unpacks to more than `limit` bytes
     bool inflate(const uint8_t *data, size_t size, bool raw, size_t limit, std::vector<uint8_t> &out);
+    // [sa] zlib's raw deflate of `size` bytes into `out` (a .zip entry: src/debug/bundle.h); false when it fails
+    bool deflateRaw(const uint8_t *data, size_t size, std::vector<uint8_t> &out);
 }

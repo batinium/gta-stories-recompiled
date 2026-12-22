@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // [android] Lossless Scaling frame generation (LSFG) in the Vulkan backend's present (docs/ANDROID.md "Frame generation
 // (LSFG)"): the port of the earlier port's vka_framegen.c over the chain in lsfg/ (GPL-3.0-or-later, lsfg/LICENSE.md).
-// Built with VCS_LSFG only (CMake option, default ON on Android). The Vulkan backend (rhi_vulkan.cpp, framegen_present.inl)
+// Built with SA_LSFG only (CMake option, default ON on Android). The Vulkan backend (rhi_vulkan.cpp, framegen_present.inl)
 // hands each finished window frame here before it is presented; the generated frames between the previous frame and this
-// one are written to images of their own, which it presents before the frame itself. Off unless VCS_LSFG=1.
+// one are written to images of their own, which it presents before the frame itself. Off unless SA_LSFG=1.
 //
-// Settings, read at the device's creation (VCSActivity sets them from the launcher's "Frame generation" card); on, the
-// multiplier and the flow then change live (setLive: the side panel's Frame generation section):
-//   VCS_LSFG=1           on
-//   VCS_LSFG_MULT=2..4   images shown per game frame (2: one generated frame between two of the game's)
-//   VCS_LSFG_FLOW=25..100  the optical flow's resolution in % of the frame (default 50; lower is cheaper, less exact)
-//   VCS_LSFG_DLL=<path>  the user's own Lossless.dll (the launcher keeps a copy in files/lsfg/Lossless.dll); also named
+// Settings, read at the device's creation (or updated live via setLive):
+//   SA_LSFG=1           on
+//   SA_LSFG_MULT=2..4   images shown per game frame (2: one generated frame between two of the game's)
+//   SA_LSFG_FLOW=25..100  the optical flow's resolution in % of the frame (default 50; lower is cheaper, less exact)
+//   SA_LSFG_DLL=<path>  the user's own Lossless.dll (the launcher keeps a copy in files/lsfg/Lossless.dll); also named
 //                        live (platform::setFrameGenDll), so a DLL added after the start is read when switched on: the
-//                        device asks for the features whenever the GPU has them (VCS_LSFG_FEATURES=0: only with a DLL)
+//                        device asks for the features whenever the GPU has them (SA_LSFG_FEATURES=0: only with a DLL)
 #pragma once
 
 #include <volk.h>

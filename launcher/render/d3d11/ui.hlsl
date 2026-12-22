@@ -7,12 +7,12 @@
 //
 // Keep Instance in sync with render::Instance in render/draw.h.
 //
-// One source for every backend: fxc compiles it for Direct3D 11, glslang (tools/hlsl_spirv.py, VCS_SPIRV) for Vulkan,
+// One source for every backend: fxc compiles it for Direct3D 11, glslang (tools/hlsl_spirv.py, SA_SPIRV) for Vulkan,
 // where the frame constants are push constants and the viewport is flipped (render/vulkan/renderer_vulkan.cpp), and
-// glslang + SPIRV-Cross (tools/hlsl_msl.py, VCS_MSL) for Metal, as D3D11: the constants at buffer 0, no flip
+// glslang + SPIRV-Cross (tools/hlsl_msl.py, SA_MSL) for Metal, as D3D11: the constants at buffer 0, no flip
 // (render/metal/renderer_metal.mm).
 
-#if defined(VCS_SPIRV) && !defined(VCS_MSL)
+#if defined(SA_SPIRV) && !defined(SA_MSL)
 [[vk::push_constant]] cbuffer Frame // no register: a push constant block has no binding
 #else
 cbuffer Frame : register(b0)
@@ -31,11 +31,12 @@ static const uint KIND_SHADOW = 2;
 static const uint KIND_LINE = 3;
 static const uint KIND_ARC = 4;
 static const uint KIND_QUAD = 5;
+static const uint KIND_IMAGE = 6;
 
 struct Instance
 {
     float4 rect : RECT;          // x0 y0 x1 y1
-    float4 uv : UV;              // glyph: atlas texels; line: endpoints; arc: start, sweep, radius, thickness; quad: 2 corners
+    float4 uv : UV;              // glyph, image: atlas texels; line: endpoints; arc: start, sweep, radius, thickness; quad: 2 corners
     float4 radii : RADII;        // tl tr br bl; quad: the other 2 corners
     float4 clip : CLIP;          // x0 y0 x1 y1
     float4 color0 : COLOR0;      // fill (gradient start), glyph, shadow, line, arc
@@ -268,6 +269,20 @@ float4 shade(VSOut i)
         float a = rounded_box_shadow(p, half_size, min(i.radii.x, min(half_size.x, half_size.y)), sigma) * i.color0.a;
         a = saturate(a + dither(i.pixel));
         return float4(i.color0.rgb * a, a);
+    }
+
+    if (i.kind == KIND_IMAGE)
+    {
+        // a picture (render/image.cpp): its red, green and blue planes lie in the R8 atlas one under the other, params.z
+        // texels apart, the red plane at the texel rect in data. Filtered bilinearly within the plane (a sample never
+        // reaches the next one), opaque inside the rounded rectangle, times color0's alpha (fades).
+        float2 texel = clamp(i.uv / atlas_inv_size, i.data.xy + 0.5, i.data.zw - 0.5);
+        float2 plane = float2(0.0, i.params.z) * atlas_inv_size;
+        float2 at = texel * atlas_inv_size;
+        float3 c = float3(glyph_atlas.SampleLevel(atlas_sampler, at, 0), glyph_atlas.SampleLevel(atlas_sampler, at + plane, 0),
+                          glyph_atlas.SampleLevel(atlas_sampler, at + 2.0 * plane, 0));
+        float a = saturate(0.5 - sd_round_box(p, half_size, i.radii)) * i.color0.a;
+        return float4(c * a, a);
     }
 
     // rounded rectangle: a gradient fill inside a border; half a pixel either side of the edge is the AA band

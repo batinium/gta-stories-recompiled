@@ -9,5 +9,7 @@ namespace core
 {
     bool writePng(const std::filesystem::path &path, int width, int height, const uint8_t *rgba);
     // The Saves sheet's pictures: 8-bit grey / RGB / palette / RGBA, not interlaced; rgba is width * height * 4, top-down.
+    // the same from bytes in memory (a badge the network brought)
+    bool readPngBytes(const std::vector<uint8_t> &bytes, int &width, int &height, std::vector<uint8_t> &rgba);
     bool readPng(const std::filesystem::path &path, int &width, int &height, std::vector<uint8_t> &rgba);
 }

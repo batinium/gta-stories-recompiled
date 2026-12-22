@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- [android] On top of the app's manifest for a game whose pack is made on a computer only (no "phone_build" in tools/games/<game>.json):
+     without the service that builds it on the phone, and without the permissions only that needs -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <application>
+        <service android:name="io.github.batinium.sarecomp.BuildService" tools:node="remove" />
+    </application>
+</manifest>

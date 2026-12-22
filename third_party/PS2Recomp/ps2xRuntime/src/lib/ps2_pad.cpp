@@ -30,9 +30,11 @@ namespace
 {
     PSPadBackend::Reader g_reader = nullptr;             // [gta-recomp] setReader
     PSPadBackend::ActuatorSink g_actuatorSink = nullptr; // [gta-recomp] setActuatorSink
+    PSPadBackend::KeyboardMapper g_keyboardMapper = nullptr; // [sa] setKeyboardMapper
 }
 
 void PSPadBackend::setReader(Reader reader) { g_reader = reader; }
+void PSPadBackend::setKeyboardMapper(KeyboardMapper mapper) { g_keyboardMapper = mapper; } // [sa]
 
 // [gta-recomp] lastInputNs
 static std::atomic<int64_t> g_padInputNs{0};
@@ -48,10 +50,63 @@ void PSPadBackend::actuators(uint8_t small, uint8_t large)
 // [gta-recomp] Keyboard, mouse and gamepad all feed one DualShock 2. Keyboard layout (see docs/CONTROLS.md):
 //   WASD left stick, IJKL right stick, arrows D-pad, Shift Cross, Space Square, F Triangle, Ctrl/LMB Circle,
 //   RMB/E R1, Q L1, 1/Z L2, 3/X R2, C L3, V R3, Enter Start, Backspace Select.
-bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t size)
+bool PSPadBackend::readState(int port, int /*slot*/, uint8_t *data, size_t size)
 {
     if (!data || size < 32)
         return false;
+
+    if (port == 1) // [sa] player 2: the second controller only (no keyboard, no mouse, no bindings); not there: no pad
+    {
+        // [sa] a stand-in test pad (platform::setTestGamepad) is read in hidden runs too
+        if (!platform::gamepad2Connected() || !(ps2control::physicalInputOn() || platform::testGamepadOn()))
+            return false;
+        uint16_t b = 0xFFFFu;
+        auto hold = [&b](bool down, uint16_t mask)
+        {
+            if (down)
+                b &= ~mask;
+        };
+        hold(platform::gamepad2Button(platform::GAMEPAD_DPAD_UP), PAD_UP);
+        hold(platform::gamepad2Button(platform::GAMEPAD_DPAD_DOWN), PAD_DOWN);
+        hold(platform::gamepad2Button(platform::GAMEPAD_DPAD_LEFT), PAD_LEFT);
+        hold(platform::gamepad2Button(platform::GAMEPAD_DPAD_RIGHT), PAD_RIGHT);
+        hold(platform::gamepad2Button(platform::GAMEPAD_SOUTH), PAD_CROSS);
+        hold(platform::gamepad2Button(platform::GAMEPAD_EAST), PAD_CIRCLE);
+        hold(platform::gamepad2Button(platform::GAMEPAD_WEST), PAD_SQUARE);
+        hold(platform::gamepad2Button(platform::GAMEPAD_NORTH), PAD_TRIANGLE);
+        hold(platform::gamepad2Button(platform::GAMEPAD_LEFT_SHOULDER), PAD_L1);
+        hold(platform::gamepad2Button(platform::GAMEPAD_RIGHT_SHOULDER), PAD_R1);
+        hold(platform::gamepad2Axis(platform::AXIS_LEFT_TRIGGER) > 0.3f, PAD_L2);
+        hold(platform::gamepad2Axis(platform::AXIS_RIGHT_TRIGGER) > 0.3f, PAD_R2);
+        hold(platform::gamepad2Button(platform::GAMEPAD_START), PAD_START);
+        hold(platform::gamepad2Button(platform::GAMEPAD_BACK), PAD_SELECT);
+        hold(platform::gamepad2Button(platform::GAMEPAD_LEFT_STICK), PAD_L3);
+        hold(platform::gamepad2Button(platform::GAMEPAD_RIGHT_STICK), PAD_R3);
+        auto dz = [](float &x, float &y)
+        {
+            if (x * x + y * y < 0.2f * 0.2f)
+                x = y = 0.0f;
+        };
+        float lx = platform::gamepad2Axis(platform::AXIS_LEFT_X), ly = platform::gamepad2Axis(platform::AXIS_LEFT_Y);
+        float rx = platform::gamepad2Axis(platform::AXIS_RIGHT_X), ry = platform::gamepad2Axis(platform::AXIS_RIGHT_Y);
+        dz(lx, ly);
+        dz(rx, ry);
+        auto toB = [](float v)
+        {
+            v = v < -1.0f ? -1.0f : (v > 1.0f ? 1.0f : v);
+            return static_cast<uint8_t>(v < 0.0f ? 128.0f + v * 128.0f : 128.0f + v * 127.0f);
+        };
+        std::memset(data, 0, 32);
+        data[0] = 0x01;
+        data[1] = kPadAnalogMarker;
+        data[2] = static_cast<uint8_t>(b & 0xFF);
+        data[3] = static_cast<uint8_t>(b >> 8);
+        data[4] = toB(rx);
+        data[5] = toB(ry);
+        data[6] = toB(lx);
+        data[7] = toB(ly);
+        return true;
+    }
 
     g_padInputNs.store(platform::inputSnapshotNs(), std::memory_order_relaxed); // [gta-recomp] lastInputNs
     std::memset(data, 0, 32);
@@ -74,7 +129,7 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
     float lx = 0.0f, ly = 0.0f, rx = 0.0f, ry = 0.0f;
 
     const bool physical = ps2control::physicalInputOn(); // [gta-recomp] off in hidden test runs
-    if (physical && platform::gamepadConnected())
+    if ((physical || (platform::testGamepadOn() && !ps2control::gameInputBlocked())) && platform::gamepadConnected()) // [sa] + the test pad, kept out by an open menu like a real one
     {
         press(platform::gamepadButton(platform::GAMEPAD_DPAD_UP), PAD_UP);
         press(platform::gamepadButton(platform::GAMEPAD_DPAD_DOWN), PAD_DOWN);
@@ -107,6 +162,10 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
         deadzone(rx, ry);
     }
 
+    // [sa] the game layer's per-context keyboard / mouse mapping, when set and willing; otherwise the built-in one
+    const bool mapped = g_keyboardMapper && g_keyboardMapper(btns, lx, ly, rx, ry);
+    if (!mapped)
+    {
     // [gta-recomp] an in-game UI with the input (settings / trainer menu) takes injected keys from the game too
     const bool blocked = ps2control::gameInputBlocked();
     auto key = [blocked](int k)
@@ -140,6 +199,7 @@ bool PSPadBackend::readState(int /*port*/, int /*slot*/, uint8_t *data, size_t s
     ly = axis(ly, key(platform::KEY_W), key(platform::KEY_S));
     rx = axis(rx, key(platform::KEY_J), key(platform::KEY_L));
     ry = axis(ry, key(platform::KEY_I), key(platform::KEY_K));
+    } // [sa] !mapped
 
     auto toByte = [](float v)
     {

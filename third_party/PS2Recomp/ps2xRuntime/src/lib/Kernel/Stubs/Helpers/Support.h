@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "runtime/ps2_side_executor.h" // [sa]
 #include "runtime/ps2_disc_image.h"
 #include <cctype>
 
@@ -1440,7 +1441,10 @@ namespace
         {
             std::lock_guard<std::mutex> lock(g_dmaStubMutex);
             g_dmaPendingPolls[channelBase] = 1;
-            if (g_dmaStubLogCount < kMaxDmaStubLogs)
+            // [sa] off by default (PS2X_DMA_LOG=1: the first sends): with runtime logs on, the boot movie's 64 sends
+            // and their tags filled the run log / ring log (and each translation unit had its own count)
+            static const bool s_dmaLog = [] { const char *e = std::getenv("PS2X_DMA_LOG"); return e && e[0] == '1'; }();
+            if (s_dmaLog && g_dmaStubLogCount < kMaxDmaStubLogs)
             {
                 RUNTIME_LOG("[sceDmaSend] ch=0x" << std::hex << channelBase
                                                  << " madr=0x" << madr
@@ -1921,7 +1925,7 @@ namespace
     {
         if (!runtime || !runtime->syncCoreSubsystems())
             return;
-        auto &regs = runtime->memory().gs();
+        auto &regs = ps2MainOf(runtime)->memory().gs(); // [sa] ps2_side_executor.h
         regs.pmode = env.pmode;
         regs.smode2 = env.smode2;
         regs.dispfb1 = env.dispfb;
@@ -1937,7 +1941,7 @@ namespace
             return;
         for (size_t i = 0; i < pairCount; ++i)
         {
-            runtime->gs().writeRegister(static_cast<uint8_t>(pairs[i].reg & 0xFFu), pairs[i].value);
+            ps2MainOf(runtime)->gs().writeRegister(static_cast<uint8_t>(pairs[i].reg & 0xFFu), pairs[i].value);
         }
     }
 

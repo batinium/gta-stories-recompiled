@@ -172,7 +172,9 @@ namespace ps2_render_worker
                         g.pause();
                     if (busySince)
                     {
-                        ps2perf::addGsStageTime(nowNs() - busySince);
+                        const uint64_t busyNs = nowNs() - busySince;
+                        ps2perf::addGsStageTime(busyNs > t_idleNs ? busyNs - t_idleNs : 0u); // [sa] (noteIdle: the frame queue's wait)
+                        t_idleNs = 0u;
                         busySince = 0;
                     }
                     if (g.drainWaiters.load(std::memory_order_seq_cst))
@@ -203,6 +205,10 @@ namespace ps2_render_worker
                 GsCommand c;
                 std::memcpy(&c, record, sizeof(c));
                 const uint64_t size = kGsHeaderBytes + ((c.bytes + kGsAlign - 1u) & ~(kGsAlign - 1u));
+                // [sa] the next record is still in the producer's cache: on its way while this one runs
+                // (a native draw: 600 bytes before its vertices)
+                for (uint64_t ahead = 0; ahead < 640u; ahead += 64u)
+                    __builtin_prefetch(g.ring + ((head + size + ahead) & (kGsRingBytes - 1u)));
                 if (c.type != kGsSkip)
                 {
                     if (ps2x::fpControl() != c.csr)
@@ -252,6 +258,15 @@ namespace ps2_render_worker
         template <typename Ready>
         void gsWaitProducer(GsStage &g, Ready ready, bool frameBound = false)
         {
+            if (ready())
+                return;
+            // [sa] the wait for the other stage is no work of this thread: out of worker_ms (it counted as busy time, so the
+            // worker read as long as the GS stage whenever that one was the slower)
+            struct Idle
+            {
+                uint64_t start = nowNs();
+                ~Idle() { t_idleNs += nowNs() - start; }
+            } idle;
             for (int i = 0; i < 2000; ++i)
             {
                 if (ready())
@@ -559,7 +574,13 @@ namespace ps2_render_worker
         {
             GsStage &g;
             uint64_t start;
-            ~Account() { g.drainWaitNs.fetch_add(nowNs() - start, std::memory_order_relaxed); }
+            ~Account()
+            {
+                const uint64_t ns = nowNs() - start;
+                g.drainWaitNs.fetch_add(ns, std::memory_order_relaxed);
+                if (t_onWorker) // [sa] (gsWaitProducer)
+                    t_idleNs += ns;
+            }
         } account{g, start};
         for (int i = 0; i < 4000; ++i)
         {

@@ -1,66 +1,61 @@
-// [android] The Mobile page, step by step: building the Android app on this computer and installing it on a phone over a
-// cable (and, on a Mac, the iPhone / iPad app). A rail of numbered steps that turn green as they are done, one card for the
-// step you are on (what it does in a sentence, where it stands, the one button that does it), Back and Next, and a "Show
-// details" fold with the commands. The steps already green are skipped when the page opens; any step can be looked at again
-// from the rail. It replaces "Prepare for Android" as the way in (the game pack is its step 4; the old one-page sheet is
-// still there, android_pack.cpp).
+// The Mobile page, step by step. It is built like Setup, the first-run pages: a rail of numbered steps that turn green as
+// they are done, one card for the step you are on (what it does in a sentence, where it stands, the one button that does
+// it), Back and Next, and a "Show details" fold with the commands and the log. One walk for Android and one for iPhone /
+// iPad, chosen by the switch at the top; each remembers its step. The walk starts at the first step when the page is
+// opened: a step that is already green says so and waits for Next, nothing moves on by itself, and the rail goes
+// straight to any step. "Overview" is the old checklist page, one scroll, for
+// people who like to see everything at once (sheets.cpp draws it).
 //
 // What each step knows comes from model/mobile_flow.cpp (the tools' real answers); this file only draws it and starts the
-// tasks (model/tasks_mobile.cpp). A long task takes the window; when it is over screens.cpp opens this page again, on the
-// step that started it.
-//
-// Adapted from gta-sa-ps2-recomp (launcher/screens/mobile.cpp, same author, GPL-3.0) to this launcher's widgets.
+// tasks. A task started here takes the window; when it ends, screens.cpp brings this page back at the step that started
+// it (shell.returnPos), with the result on the card (shell.outcome) and the next step offered.
 #include "shell.h"
 
+#include "core/i18n.h"
+#include "core/text.h"
 #include "model/mobile_flow.h"
 #include "model/os.h"
+#include "model/phone_hooks.h"
 #include "model/system.h"
 #include "platform/platform.h"
 
-#include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <functional>
 
 namespace screens
 {
     using namespace render;
+    using core::mix;
     using core::withAlpha;
     using ui::ButtonStyle;
-    namespace mob = launcher::mobile;
-    using mob::tr;
-    using mob::trf;
 
     namespace
     {
+        namespace mob = launcher::mobile;
         enum Platform
         {
             kAndroid,
             kIos
         };
 
+        // what the page remembers while the program runs (the step of each platform, the open question)
         struct Page
         {
             int platform = kAndroid;
-            int step[2] = {-1, -1};  // -1: not chosen yet; the first step that isn't done is where it opens
-            bool details = false;    // the "Show details" fold of the step shown
-            bool advanced = false;   // iPhone: copying the disc over the cable
-            bool discAck = false;    // iPhone: the person has read that the disc is chosen in the app
-            std::string confirm;     // a question asked inside the card: "licence", "install", "provision", "disc"
-            std::string wantStep;    // a fixture asked for this step (its id)
-            bool advanceAfter = false; // back from a task that went well: on to the next step once this one is done
-            bool opened = false;     // the page has been drawn since the sheet opened
-            int counter = 0;         // ids of the small widgets of one frame
+            int step[2] = {-1, -1};     // -1: not chosen yet, it opens at the first step
+            bool overview = false, wantOverview = false;
+            bool details = false;       // the "Show details" fold of the step shown
+            bool advanced = false;      // iOS, the disc step: copying the disc over the cable
+            bool iosFile = false;       // iOS on a Mac: the way without Xcode was chosen (elsewhere it is the only one)
+            bool ask = false;           // a fold was just opened: bring it into view
+            bool discAck = false;       // iOS: the person has read that the disc is chosen in the app
+            std::string confirm;        // a question asked inside the card: "licence", "install", "provision", "disc"
+            std::string wantStep;       // a fixture asked for this step (its id)
+            int outcomeAt = -1;         // platform * 100 + step: the step the last task's result belongs to
+            uint64_t arrivedFrame = 0, lastFrame = 0;
         } g;
 
         // ---- small drawing helpers --------------------------------------------------------------------------------
-        float body() { return px(theme::kBody); }
-        float small() { return px(theme::kSmall); }
-
-        void para(Rect r, float &y, std::string_view text, Color color = theme::kDim)
-        {
-            y += ui::paragraph(kFontBody, body(), {r.x, y, r.w, 0}, color, text) + px(8);
-        }
 
         void smallHeading(Rect r, float &y, std::string_view text)
         {
@@ -70,11 +65,11 @@ namespace screens
         }
 
         // a box that asks for a look: green for a result that went well, amber for something to do, red for what went wrong
-        void notice(Rect r, float &y, Color color, std::string_view title, std::string_view text)
+        void notice(Rect r, float &y, Color color, std::string_view title, std::string_view body)
         {
             const float tx = px(44), textW = r.w - tx - px(14);
             const float titleH = title.empty() ? 0 : px(24);
-            const float h = px(14) + titleH + ui::paragraphHeight(kFontBody, body(), textW, text) + px(14);
+            const float h = px(14) + titleH + ui::paragraphHeight(kFontBody, px(theme::bodyText()), textW, body) + px(14);
             const Rect box{r.x, y, r.w, h};
             rectEx(box, withAlpha(color, 0.08f), withAlpha(color, 0.05f), px(10), withAlpha(color, 0.25f), ui::hairline());
             drawIcon(kFontIcons, px(15), box.x + px(24), box.y + px(26), color,
@@ -82,68 +77,33 @@ namespace screens
             float ty = box.y + px(14);
             if (!title.empty())
             {
-                ui::label(kFontSemibold, body(), {box.x + tx, ty, textW, px(22)}, theme::kText, title);
+                ui::label(kFontSemibold, px(theme::bodyText()), {box.x + tx, ty, textW, px(22)}, theme::kText, title);
                 ty += titleH;
             }
-            ui::paragraph(kFontBody, body(), {box.x + tx, ty, textW, 0}, theme::kDim, text);
+            ui::paragraph(kFontBody, px(theme::bodyText()), {box.x + tx, ty, textW, 0}, theme::kDim, body);
             y += h + px(12);
         }
 
-        // a line: a round mark (green: fine, grey: still to do), what it is and where it stands
-        void statusRow(Rect r, float &y, bool ok, std::string_view name, std::string_view detail)
+        bool inlineButton(Rect r, float &y, const std::string &label, ButtonStyle style, char32_t icon = 0, bool enabled = true,
+                          std::string_view idSuffix = {})
         {
-            const float nameW = px(130);
-            ui::statusBadge(ui::id("#msr", g.counter++), r.x + px(10), y + px(12), px(9), ok ? ui::Status::Good : ui::Status::Missing);
-            ui::label(kFontSemibold, small(), {r.x + px(28), y, nameW, px(24)}, theme::kText, name);
-            const float x = r.x + px(28) + nameW;
-            const float h = ui::paragraph(kFontBody, small(), {x, y + px(2), r.w - (x - r.x), 0}, theme::kDim, detail);
-            y += std::max(px(26), h + px(6));
-        }
-
-        struct Btn
-        {
-            std::string label;
-            ButtonStyle style;
-            char32_t icon;
-            bool enabled;
-        };
-        // buttons side by side (wrapping); the number of the one pressed, or -1
-        int buttonRow(Rect r, float &y, const std::vector<Btn> &buttons, std::string_view idSuffix = {})
-        {
-            int pressed = -1;
-            float x = r.x;
-            const float h = px(36);
-            for (size_t i = 0; i < buttons.size(); ++i)
-            {
-                const Btn &b = buttons[i];
-                const float w = ui::buttonWidth(b.label, b.icon);
-                if (x > r.x && x + w > r.right())
-                {
-                    x = r.x;
-                    y += h + px(8);
-                }
-                const std::string shown = b.label + "##" + std::string(idSuffix) + std::to_string(i);
-                if (ui::button(shown, {x, y, w, h}, b.style, b.icon, b.enabled))
-                    pressed = int(i);
-                x += w + px(8);
-            }
-            y += h + px(10);
-            return pressed;
-        }
-
-        bool inlineButton(Rect r, float &y, const std::string &label, ButtonStyle style, char32_t icon, bool enabled, std::string_view id)
-        {
-            return buttonRow(r, y, {{label, style, icon, enabled}}, id) == 0;
+            const std::string shown = idSuffix.empty() ? label : label + "##" + std::string(idSuffix);
+            const bool clicked = ui::button(shown, {r.x, y, ui::buttonWidth(label, icon), px(theme::tap(36))}, style, icon, enabled);
+            y += px(theme::tap(36) + 10);
+            return clicked;
         }
 
         // why a step can't go on (an amber note) and the button that goes where it is cleared; true when pressed
-        bool blockedBy(Rect r, float &y, std::string_view why, const std::string &label, bool enabled, std::string_view id)
+        bool blockedBy(Rect r, float &y, std::string_view why, const std::string &label, char32_t icon, bool enabled, std::string_view idSuffix)
         {
             notice(r, y, theme::kAmber, {}, why);
-            return inlineButton(r, y, label, ButtonStyle::Secondary, theme::icon::kChevronRight, enabled, id);
+            return inlineButton(r, y, label, ButtonStyle::Secondary, icon, enabled, idSuffix);
         }
 
         // ---- what a step offers: the buttons of its footer --------------------------------------------------------
+        // Each step draws its card body and, in the same pass, says what its footer holds. `main` is the step's own action: the
+        // primary button while the step is open; once the step is done the primary is "Next" and the action steps back to a
+        // quiet button (with its `again` words, or none).
         struct Act
         {
             std::string label;
@@ -159,9 +119,7 @@ namespace screens
             bool keepPrimary = false; // the last step: its own action stays the primary one
             std::vector<Act> side;
         } g_footer;
-        // the buttons sit under the step's first sentence (the action is never below the fold of the sheet): their place is
-        // kept here and filled after the step has said what it offers; the height is last frame's (it wraps on a narrow window)
-        float g_footerY = 0, g_footerH = 0;
+        float g_footerH = 0; // the footer's height: one row, or two when the buttons don't fit (a longer language), a frame behind
 
         void offer(std::string label, std::string again, char32_t icon, bool enabled, std::function<void()> run)
         {
@@ -182,26 +140,52 @@ namespace screens
             bool free = true;
             int platform = kAndroid, step = 0;
             const mob::Wizard *wiz = nullptr;
+            ui::Id scroll = 0;
             bool done() const { return wiz->steps[size_t(step)].done; }
             Rect r() const { return {body.x, y, body.w, 0}; }
             const mob::WStep &ws() const { return wiz->steps[size_t(step)]; }
         };
 
-        void cardText(Ctx &c, std::string_view text, Color color = theme::kDim) { para(c.r(), c.y, text, color); }
+        // a paragraph of the step's card (a long line kept readable on a wide window)
+        void cardText(Ctx &c, std::string_view text, Color color = theme::kDim) { para(c.r(), c.y, text, color, 680); }
+
+        // the last step's way to help: the Logs page (checks, task logs, a report)
+        void logsHint(Ctx &c)
+        {
+            cardText(c, tr("If something fails, make a report from the Logs page."));
+            if (launcher::caps().hasReport && inlineButton(c.r(), c.y, tr("Open the Logs page"), ButtonStyle::Ghost, theme::icon::kDocument, true, "logs"))
+                openSheet(Sheet::Logs);
+        }
 
         void go(Ctx &c, int step)
         {
             g.step[c.platform] = std::clamp(step, 0, int(c.wiz->steps.size()) - 1);
             g.confirm.clear();
-            g.details = g.advanced = false;
+            g.details = g.advanced = g.ask = false;
+            g.outcomeAt = -1;
         }
 
-        // starts something from the page: when its long task is over the page is opened again here
-        void run(launcher::App &app, const std::function<void()> &start)
+        // a fold that was just opened: the card scrolls so that it is seen (the next frame)
+        void showFold(Ctx &c, float top)
         {
-            start();
-            if (app.busy())
-                app.mobileReturn = true;
+            if (!g.ask)
+                return;
+            ui::scrollIntoView(c.scroll, top, c.y);
+            g.ask = false;
+        }
+
+        // what the task that sent us here said (its end, on the step that started it)
+        void outcomeBanner(Ctx &c)
+        {
+            if (!shell.outcome.valid || g.outcomeAt != c.platform * 100 + c.step)
+                return;
+            const Shell::Outcome &o = shell.outcome;
+            if (o.ok)
+                notice(c.r(), c.y, theme::kTeal, {}, o.text);
+            else if (o.cancelled)
+                notice(c.r(), c.y, theme::kAmber, {}, o.text);
+            else
+                notice(c.r(), c.y, theme::kRed, o.title, o.text);
         }
 
         // the card's top: where you are, what the step is, and what it does in a sentence
@@ -209,39 +193,60 @@ namespace screens
         {
             ui::eyebrow(c.body.x, c.y, theme::kPink, trf("STEP {0} OF {1}", {std::to_string(c.step + 1), std::to_string(c.wiz->steps.size())}));
             c.y += px(20);
-            ui::label(kFontSemibold, px(21), {c.body.x, c.y, c.body.w - px(40), px(30)}, theme::kText, c.ws().title);
-            c.y += px(34);
-            if (!c.app.mobileNote.empty())
-                notice(c.r(), c.y, theme::kTeal, {}, c.app.mobileNote);
-            c.y += ui::paragraph(kFontBody, body(), {c.body.x, c.y, c.body.w, 0}, theme::kDim, sentence) + px(12);
-            g_footerY = c.y;
-            c.y += (g_footerH > 0 ? g_footerH : px(48)) + px(6);
+            ui::label(kFontSemibold, px(theme::type(21)), {c.body.x, c.y, c.body.w - px(60), px(30)}, theme::kText, c.ws().title);
+            c.y += px(32);
+            outcomeBanner(c); // what the task that sent us here said comes before anything else
+            c.y += ui::paragraph(kFontBody, px(theme::bodyText()), {c.body.x, c.y, std::min(c.body.w - px(60), px(780)), 0}, theme::kDim, sentence) + px(12);
+        }
+
+        // "x.py" as this game runs it: its own tool when it has one of that name, else the shared one (tasks_internal.h toolPath)
+        std::string toolShown(const std::filesystem::path &root, const std::string &name)
+        {
+            std::error_code ec;
+            const std::filesystem::path own = std::filesystem::path(core::kGame.toolsFolder) / name;
+            return std::filesystem::is_regular_file(root / own, ec) ? launcher::pathText(own) : "tools/" + name;
         }
 
         // the fold under every step: the commands it runs and where the logs are
         void detailsFold(Ctx &c, const std::vector<std::string> &commands)
         {
-            const std::string label = g.details ? tr("Hide details") : tr("Show details");
+            const std::string closed = tr("Show details"), open = tr("Hide details");
+            const std::string &label = g.details ? open : closed;
             const char32_t icon = g.details ? theme::icon::kChevronDown : theme::icon::kChevronRight;
-            if (ui::button(label + "##wdetails", {c.body.x, c.y, ui::buttonWidth(label, icon), px(34)}, ButtonStyle::Ghost, icon))
+            if (ui::button(label + "##wdetails", {c.body.x, c.y, ui::buttonWidth(label, icon), px(theme::tap(34))}, ButtonStyle::Ghost, icon))
+            {
                 g.details = !g.details;
-            c.y += px(42);
+                g.ask = g.details;
+            }
+            const float top = c.y;
+            c.y += px(theme::tap(34) + 8);
             if (!g.details)
                 return;
-            ui::label(kFontSemibold, small(), {c.body.x, c.y, c.body.w, px(20)}, theme::kFaint, tr("It runs"));
+            ui::label(kFontSemibold, px(theme::smallText()), {c.body.x, c.y, c.body.w, px(20)}, theme::kFaint, tr("It runs"));
             c.y += px(22);
-            for (const std::string &cmd : commands)
+            for (std::string cmd : commands)
             {
-                const float h = ui::paragraphHeight(kFontMono, small(), c.body.w - px(24), cmd) + px(14);
+                if (const size_t at = cmd.find("tools/"), end = cmd.find(".py", at); at != std::string::npos && end != std::string::npos)
+                {
+                    std::string shown = toolShown(c.app.root, cmd.substr(at + 6, end + 3 - at - 6));
+                    if (core::kTitleCount == 1 && std::string_view(core::kGame.toolsFolder) != "tools" && shown.rfind("tools/", 0) == 0)
+                        shown += std::string(" --game ") + core::kGame.id; // a shared tool: the launcher says it with RECOMP_GAME
+                    cmd.replace(at, end + 3 - at, shown);
+                }
+                const float h = ui::paragraphHeight(kFontMono, px(theme::smallText()), c.body.w - px(24), cmd) + px(14);
                 rect({c.body.x, c.y, c.body.w, h}, theme::kLogFill, px(8));
-                ui::paragraph(kFontMono, small(), {c.body.x + px(12), c.y + px(7), c.body.w - px(24), 0}, theme::kDim, cmd);
+                ui::paragraph(kFontMono, px(theme::smallText()), {c.body.x + px(12), c.y + px(7), c.body.w - px(24), 0}, theme::kDim, cmd);
                 c.y += h + px(6);
             }
-            cardText(c, tr("Each task keeps its output in a log: Help > Logs has them, and Make a report packs them for help."), theme::kFaint);
+            cardText(c, tr("The newest task logs are on the Logs page."), theme::kFaint);
+            if (launcher::caps().hasFileManager && inlineButton(c.r(), c.y, tr("Show the log files"), ButtonStyle::Ghost, theme::icon::kFolder, true, "tasklogs"))
+                launcher::openFolder(c.app.taskLogsFolder());
+            showFold(c, top);
         }
 
         // ---- the rail ---------------------------------------------------------------------------------------------
-        // numbered circles on a line that fills in green; the step shown has a pink ring and its name on a pink plate
+        // numbered circles on a line that fills in green; the step shown has a pink ring and its name on a pink plate, the
+        // first one that is not done (where to go next) a fainter ring
         int drawRail(Rect r, const mob::Wizard &w, int platform, int shown)
         {
             const int n = int(w.steps.size());
@@ -250,6 +255,7 @@ namespace screens
             int done = 0;
             while (done < n && w.steps[size_t(done)].done)
                 ++done;
+            // the line between the circles, green as far as the steps are done in a row
             for (int i = 0; i + 1 < n; ++i)
             {
                 const float a = r.x + slot * (float(i) + 0.5f) + radius + px(4), b = r.x + slot * (float(i) + 1.5f) - radius - px(4);
@@ -270,12 +276,11 @@ namespace screens
                     arc(cx, cy, radius + px(3), px(2), 0, 2 * core::kPi, theme::kPink);
                 else if (next)
                     arc(cx, cy, radius + px(3), px(1.5f), 0, 2 * core::kPi, withAlpha(theme::kPink, 0.55f));
-                const float size = px(11.5f), plateW = std::min(slot - px(2), measure(kFontSemibold, size, s.title) + px(12));
+                const float size = px(12), plateW = std::min(slot - px(4), measure(kFontSemibold, size, s.title) + px(14));
                 if (current)
                     rect({cx - plateW * 0.5f, cy + px(21), plateW, px(20)}, theme::kPink, px(10));
-                ui::label(current ? kFontSemibold : kFontBody, size, {cx - slot * 0.5f + px(1), cy + px(21), slot - px(2), px(20)},
-                          current ? theme::kOnPink : in.w->hover > 0.01f ? theme::kText : (s.done || next) ? theme::kDim : theme::kFaint,
-                          s.title, ui::Align::Centre);
+                ui::label(current ? kFontSemibold : kFontBody, size, {cx - slot * 0.5f + px(2), cy + px(21), slot - px(4), px(20)}, current ? theme::kOnPink
+                          : in.w->hover > 0.01f ? theme::kText : (s.done || next) ? theme::kDim : theme::kFaint, s.title, ui::Align::Centre);
                 ui::tooltip(ui::id("#mrailtip", platform * 10 + i), hit, s.detail);
                 if (in.w->focus > 0.01f)
                     outline(hit.inset(-px(2), 0), withAlpha(theme::kText, in.w->focus), px(2), px(6));
@@ -283,111 +288,107 @@ namespace screens
             return clicked;
         }
 
-        // ---- the footer: Back, then the step's buttons, the one to press first ---------------------------------------
-        void drawFooter(Ctx &c, bool last)
+        // ---- the footer: Back, then the step's buttons, the one to press on the right --------------------------------
+        void drawFooter(Ctx &c, Rect footer, bool last)
         {
-            std::vector<Btn> row;
-            std::vector<std::function<void()>> runs;
-            auto push = [&](const std::string &label, ButtonStyle style, char32_t icon, bool enabled, std::function<void()> fn) {
-                row.push_back({label, style, icon, enabled});
-                runs.push_back(std::move(fn));
+            struct B
+            {
+                std::string label;
+                ButtonStyle style;
+                char32_t icon;
+                bool enabled;
+                std::function<void()> run;
             };
+            std::vector<B> acts; // the first is the primary one (rightmost)
             const bool done = c.done();
-            if (c.step > 0)
-                push(tr("Back"), ButtonStyle::Ghost, theme::icon::kBack, true, [&c] { go(c, c.step - 1); });
             if (done && !last)
-                push(tr("Next"), ButtonStyle::Primary, theme::icon::kChevronRight, true, [&c] { go(c, c.step + 1); });
+                acts.push_back({tr("Next"), ButtonStyle::Primary, theme::icon::kChevronRight, true, [&c] { go(c, c.step + 1); }});
             if (g_footer.hasMain)
             {
                 if (!done || g_footer.keepPrimary)
-                    push(g_footer.main.label, ButtonStyle::Primary, g_footer.main.icon, g_footer.main.enabled, g_footer.main.run);
+                    acts.push_back({g_footer.main.label, ButtonStyle::Primary, g_footer.main.icon, g_footer.main.enabled, g_footer.main.run});
                 else if (!g_footer.againLabel.empty())
-                    push(g_footer.againLabel, ButtonStyle::Secondary, g_footer.main.icon, g_footer.main.enabled, g_footer.main.run);
+                    acts.push_back({g_footer.againLabel, ButtonStyle::Secondary, g_footer.main.icon, g_footer.main.enabled, g_footer.main.run});
             }
             for (const Act &a : g_footer.side)
-                push(a.label, ButtonStyle::Secondary, a.icon, a.enabled, a.run);
+                acts.push_back({a.label, ButtonStyle::Secondary, a.icon, a.enabled, a.run});
             if (!done && !last)
-                push(tr("Next"), ButtonStyle::Ghost, theme::icon::kChevronRight, true, [&c] { go(c, c.step + 1); });
-            float y = g_footerY;
-            const int pressed = buttonRow({c.body.x, y, c.body.w, 0}, y, row, "foot");
-            const float h = y - g_footerY;
-            if (std::abs(h - g_footerH) > 0.5f)
+                acts.push_back({tr("Next"), ButtonStyle::Ghost, theme::icon::kChevronRight, true, [&c] { go(c, c.step + 1); }});
+
+            const float h = px(theme::tap(40)), gap = px(8);
+            const std::string backLabel = tr("Back");
+            const float backW = ui::buttonWidth(backLabel, theme::icon::kBack);
+            float need = c.step > 0 ? backW + gap : 0;
+            for (const B &b : acts)
+                need += ui::buttonWidth(b.label, b.icon) + gap;
+            const bool twoRows = need > footer.w;
+            float y1 = footer.y + (twoRows ? px(10) : (footer.h - h) * 0.5f), y2 = y1;
+            g_footerH = twoRows ? px(theme::tap(40)) * 2 + px(34) : px(theme::touchFirst ? 80 : 72);
+            if (twoRows)
+                y2 = y1 + h + px(10);
+            if (c.step > 0 && ui::button(backLabel, {footer.x, twoRows ? y2 : y1, backW, h}, ButtonStyle::Ghost, theme::icon::kBack))
+                go(c, c.step - 1);
+            float rx = footer.right();
+            float lx = footer.x;
+            for (size_t i = 0; i < acts.size(); ++i)
             {
-                g_footerH = h;
-                ui::keepAnimating();
+                const B &b = acts[i];
+                const char32_t icon = ui::buttonWidth(b.label, b.icon) > footer.w ? 0 : b.icon; // a narrow page: the words matter more
+                const float w = std::min(ui::buttonWidth(b.label, icon), footer.w);
+                bool clicked = false;
+                if (twoRows && i > 0)
+                {
+                    if (lx > footer.x && lx + w > footer.right())
+                        continue; // (more than two rows of them: the rest is on the rail)
+                    clicked = ui::button(b.label, {lx, y1, w, h}, b.style, icon, b.enabled);
+                    lx += w + gap;
+                }
+                else
+                {
+                    rx -= w;
+                    clicked = ui::button(b.label, {rx, twoRows ? y2 : y1, w, h}, b.style, icon, b.enabled);
+                    rx -= gap;
+                    // Enter does the primary thing (unless the keyboard is walking the controls)
+                    if (i == 0 && b.enabled && ui::inputAllowed() && !ui::state.focusVisible && platform::input.key(platform::kKeyEnter))
+                        clicked = true;
+                }
+                if (clicked && b.run)
+                    b.run();
             }
-            rect({c.body.x, y - px(4), c.body.w, 1}, theme::ink(0.05f));
-            if (pressed >= 0 && runs[size_t(pressed)])
-                runs[size_t(pressed)]();
         }
 
-        // ---- the USB debugging walk-through ------------------------------------------------------------------------
-        std::vector<std::string> usbSteps()
-        {
-            return {tr("1. On the phone open Settings > About phone and tap Build number seven times. A message says you are a developer."),
-                    tr("2. Go back to Settings > System > Developer options and turn on USB debugging."),
-                    tr("3. Connect the phone to this computer with a data cable (some cables only charge). If the phone asks "
-                       "how to use the USB connection, choose File transfer."),
-                    tr("4. The phone asks 'Allow USB debugging?'. Tick Always allow and tap Allow. If you don't see the question, "
-                       "unplug the cable and plug it in again."),
-                    tr("5. Choose Look again. No cable? Wireless debugging works too (Developer options > Wireless debugging, "
-                       "Android 11 or newer): once the phone is paired it appears here like a cabled one.")};
-        }
+        // ---- the USB debugging walk-through (also the overview's) ----------------------------------------------------
 
-        void chooseDisc()
+        // phone.py's own words for what stops an install, as steps of this page
+        struct Block
         {
-            shell.pending = [] {
-                std::filesystem::path picked;
-                if (platform::openFileDialog(picked, "Choose your PS2 disc image (Vice City Stories or Liberty City Stories, USA)",
-                                             {{"PS2 disc image (*.iso)", "*.iso"}, {"All files", "*"}}))
-                {
-                    shell.app->chooseDisc(picked);
-                    if (!shell.app->disc.ok)
-                        toast("That isn't a disc the game can use: " + shell.app->disc.message, theme::kAmber);
-                    else
-                        shell.app->phoneAsked = false;
-                }
-            };
-        }
+            std::string text, label;
+            int target = -1;
+        };
 
-        // [ios] A disc for the one iPhone / iPad app: checked first, filed under the game it is (the app holds both games)
-        void chooseIosDisc(launcher::App &app, const std::string &wantGame)
+        Block installBlock(const mob::Flow &f, bool discOk)
         {
-            shell.pending = [&app, wantGame] {
-                std::filesystem::path picked;
-                const std::string title = std::string("Choose your ") + launcher::gameTitle(wantGame) + " disc image (PS2, USA)";
-                if (!platform::openFileDialog(picked, title.c_str(),
-                                              {{"PS2 disc image (*.iso)", "*.iso"}, {"All files", "*"}}))
-                    return;
-                const launcher::DiscResult r = app.chooseIosDisc(picked);
-                if (!r.ok)
-                    toast("That isn't a disc the game can use: " + r.message, theme::kAmber);
-                else if (r.game != wantGame)
-                    toast(std::string("That is ") + launcher::gameTitle(r.game) + "'s disc: it was added for that game.", theme::kAmber);
-            };
-        }
-
-        void chooseApk(launcher::App &app)
-        {
-            shell.pending = [&app] {
-                std::filesystem::path picked;
-                if (platform::openFileDialog(picked, "Choose an Android app (APK) you built yourself or were given",
-                                             {{"Android app (*.apk)", "*.apk"}, {"All files", "*"}}))
-                {
-                    app.apkPath = launcher::pathText(picked);
-                    app.phoneInstalledRun = false;
-                    app.startPhoneStatus();
-                }
-            };
-        }
-
-        void chooseFolder(const char *title, std::function<void(const std::filesystem::path &)> then)
-        {
-            shell.pending = [title, then] {
-                std::filesystem::path picked;
-                if (platform::openFolderDialog(picked, title, launcher::knownFolder(launcher::Folder::Documents)))
-                    then(picked);
-            };
+            if (!f.appOk)
+                return {tr("Build the app or use a ready-made APK."), tr("Build the app"), 2};
+            if (!f.packOk)
+                return {tr("There is no game pack yet."), discOk ? tr("Prepare the game pack") : tr("Choose your disc"),
+                        discOk ? 3 : 1};
+            if (f.mismatch)
+                return {tr("Prepare the pack again: versions differ."), tr("Prepare the game pack"), 3};
+            if (f.ready > 1 && !f.phoneOk)
+                return {tr("Several devices are connected. Choose one."), tr("Look for the phone"), 4};
+            if (!f.phoneOk)
+            {
+                std::string why = tr("No phone is connected yet.");
+                for (const mob::PhoneRow &p : f.phones)
+                    if (!p.problem.empty())
+                    {
+                        why = p.problem;
+                        break;
+                    }
+                return {why, tr("Look for the phone"), 4};
+            }
+            return {};
         }
 
         // ---- the Android steps ---------------------------------------------------------------------------------------
@@ -398,21 +399,18 @@ namespace screens
             const launcher::Json &apk = p["apk"], &pk = p["pack"];
             const bool free = c.free;
             std::vector<std::string> commands;
-            const std::string game = app.disc.ok && !app.disc.game.empty() ? app.disc.game : app.gameId;
             switch (c.step)
             {
             case 0: // your computer
             {
-                stepHeader(c, tr("Java, Google's Android SDK and NDK and CMake build the app on this computer. This step installs what is "
-                                 "missing into this program's own folder: no Android Studio, no administrator rights."));
+                stepHeader(c, tr("This installs Google's Android tools into this app's folder. It means accepting Google's licences."));
                 if (g.confirm == "licence" && !f.toolsOk)
                 {
-                    cardText(c, tr("The Android tools are Google's. Installing them means accepting Google's Android SDK licence and the "
-                                   "NDK's (developer.android.com/studio/terms). Read it first. Everything goes into this program's own "
-                                   "folder; nothing is installed on the whole computer. Nothing is accepted for you."), theme::kText);
+                    c.y += px(4);
+                    cardText(c, tr("This installs Google's Android tools into this app's folder. It means accepting Google's licences."), theme::kText);
                     if (f.licencesPending > 0)
-                        cardText(c, trf("Google's licences to accept: {0}. They cover the SDK, its platform and build tools and the NDK.",
-                                        {std::to_string(f.licencesPending)}), theme::kFaint);
+                        cardText(c, trf("Google's licences to accept: {0}. They cover the Android SDK and NDK.",
+                                             {std::to_string(f.licencesPending)}), theme::kFaint);
                     if (!f.missingTools.empty())
                     {
                         std::string list;
@@ -420,27 +418,35 @@ namespace screens
                             list += (list.empty() ? "" : ", ") + m;
                         cardText(c, trf("To install: {0}", {list}), theme::kFaint);
                     }
-                    const int pressed = buttonRow(c.r(), c.y, {{tr("I accept: install"), ButtonStyle::Primary, theme::icon::kDownload, free},
+                    const int pressed = ui::buttonRow(c.r(), c.y, {{tr("I accept: install"), ButtonStyle::Primary, theme::icon::kDownload, free},
                                                                {tr("Read the licence"), ButtonStyle::Ghost, theme::icon::kOpen, true},
-                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, "lic");
+                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, 36);
                     if (pressed == 0)
                     {
                         g.confirm.clear();
-                        run(app, [&app] { app.startAndroidSetup(true); });
+                        app.startAndroidLicences();
                     }
                     else if (pressed == 1)
                         launcher::openUrl("https://developer.android.com/studio/terms");
                     else if (pressed == 2)
                         g.confirm.clear();
                 }
-                statusRow(c.r(), c.y, f.toolsOk || !f.toolsNeeded, tr("Computer"), c.ws().detail);
+                statusRow(c.r(), c.y, f.toolsOk || !f.toolsNeeded, tr("Computer"),
+                          f.toolsOk || !f.toolsNeeded ? c.ws().detail : tr("Some of the Android tools are missing"));
                 if (g.details || !f.toolsOk)
                 {
                     statusRow(c.r(), c.y, p["java"]["ok"].boolean(), "JDK 17+", p["java"]["ok"].boolean() ? tr("installed") : tr("missing"));
                     statusRow(c.r(), c.y, !p["sdk"].str().empty(), "Android SDK", p["sdk"].str().empty() ? tr("missing") : p["sdk"].str());
                     statusRow(c.r(), c.y, p["ndk"].boolean(), "NDK 28.2", p["ndk"].boolean() ? tr("installed") : tr("missing"));
                     statusRow(c.r(), c.y, p["cmake"].boolean(), "CMake 3.31.5", p["cmake"].boolean() ? tr("installed") : tr("missing"));
-                    statusRow(c.r(), c.y, !p["adb"].str().empty(), "adb", p["adb"].str().empty() ? tr("missing") : tr("installed"));
+                    for (size_t i = 0; i < app.mobileDoctor["items"].size(); ++i)
+                    {
+                        const launcher::Json &it = app.mobileDoctor["items"][i];
+                        const std::string id = it["id"].str();
+                        if (id == "licences" || id == "gradle" || id == "deps")
+                            statusRow(c.r(), c.y, it["ok"].boolean(), id == "licences" ? tr("Google's licences") : id == "gradle" ? "Gradle" : tr("Source libraries"),
+                                      it["ok"].boolean() ? tr("ready") : it["detail"].str());
+                    }
                 }
                 if (!f.toolsOk)
                 {
@@ -448,92 +454,74 @@ namespace screens
                                                                : tr("Set up the Android tools");
                     offer(label, {}, theme::icon::kDownload, free && g.confirm != "licence", [] { g.confirm = "licence"; });
                 }
-                // a blocked download (antivirus, proxy, company network): the files by hand
-                notice(c.r(), c.y, theme::kAmber, tr("Downloads blocked?"),
-                       tr("If the setup stops on a download, a certificate or the network, get the files yourself: Manual setup lists each "
-                          "one with its link and the exact folder to put it in. Then come back and choose Check again."));
-                offerSide(tr("Manual setup"), theme::icon::kFolder, true, [] {
-                    showManualPhone();
-                    openSheet(Sheet::Manual);
-                });
-                offerSide(tr("Check again"), theme::icon::kRefresh, free, [&app] {
-                    app.mobileDoctorAsked = false;
-                    app.startPhoneStatus();
-                });
-                commands = {"python3 tools/android.py doctor --json",
-                            "python3 tools/android.py setup --accept-licences --json --progress json"};
+                commands = {"python3 tools/android.py doctor --json", "python3 tools/android.py setup --accept-licences --json --progress json"};
                 break;
             }
             case 1: // your disc
             {
-                stepHeader(c, tr("The game pack is made from your own PS2 disc (USA): Vice City Stories or Liberty City Stories. "
-                                 "Nothing is uploaded."));
+                stepHeader(c, tr("Made from your own disc. Nothing is uploaded."));
                 if (app.disc.ok)
-                    statusRow(c.r(), c.y, true, tr("Your disc"), std::string(launcher::gameTitle(game)) + ": " + launcher::pathText(app.iso.filename()));
+                    statusRow(c.r(), c.y, true, tr("Your disc"), launcher::pathText(app.iso.filename()));
                 else if (app.discChecked && !app.disc.message.empty())
                     notice(c.r(), c.y, theme::kAmber, {}, app.disc.message);
                 else
-                    statusRow(c.r(), c.y, false, tr("Your disc"), tr("Not chosen yet. The game pack is made from your own disc."));
-                offer(tr("Choose your disc"), tr("Choose another"), theme::icon::kOpenFile, free, [] { chooseDisc(); });
-                commands = {"python3 tools/vcs_disc.py check <your .iso>"};
+                    statusRow(c.r(), c.y, false, tr("Your disc"), tr("Not chosen yet."));
+                offer(tr("Choose your disc"), tr("Choose another"), theme::icon::kOpenFile, free, [] { chooseIso(); });
+                if (launcher::caps().hasDataHome) // (a game without sa_disc.py: the launcher reads the disc itself)
+                    commands = {"python3 tools/sa_disc.py check <your .iso>"};
                 break;
             }
             case 2: // the app
             {
-                stepHeader(c, tr("Makes the Android app on this computer. It has no game in it. The first time takes longer than later ones; "
-                                 "it carries on where it stopped if you cancel."));
+                stepHeader(c, tr("A ready-made APK from a release skips the build."));
                 statusRow(c.r(), c.y, f.appOk, tr("The app"), c.ws().detail);
-                if (apk["present"].boolean() && apk["size"].num() > 0)
-                    statusRow(c.r(), c.y, true, tr("Size"), mob::sizeText(apk["size"].num()));
+                if (apk["present"].boolean())
+                    statusRow(c.r(), c.y, true, tr("Size"), core::sizeText(apk["size"].num()));
                 if (!f.appOk && !f.toolsOk)
                 {
-                    if (blockedBy(c.r(), c.y, tr("The Android tools are missing. Set them up first."), tr("Set up the Android tools"), true, "togo"))
+                    if (blockedBy(c.r(), c.y, tr("The Android tools are missing. Set them up first."), tr("Set up the Android tools"), theme::icon::kChevronRight, true, "togo"))
                         go(c, 0);
                 }
-                smallHeading(c.r(), c.y, tr("BUILD IT, OR USE THE PROJECT'S APP"));
-                cardText(c, tr("Each release also has the app ready-made (GTA-Stories-Recompiled-<version>-android.apk, with its "
-                               ".sha256): signed by the project, with no game in it. Download it, check its sha256, then use it "
-                               "with the button below instead of building. Play Protect may warn about an app from outside the "
-                               "Play Store; installing it anyway is your choice."));
-                cardText(c, tr("The one you build here is signed with your own key. The two can't update each other: to switch, "
-                               "uninstall the app first (its saves go with it, so back them up)."), theme::kFaint);
-                offer(tr("Build the app"), tr("Build again"), theme::icon::kChip, free && f.toolsOk, [&app] { run(app, [&app] { app.startAndroidBuild(); }); });
-                offerSide(tr("Use an APK I already have"), theme::icon::kOpenFile, free, [&app] { chooseApk(app); });
+                offer(tr("Build the app"), tr("Build again"), theme::icon::kChip, free && f.toolsOk, [&app] { app.startAndroidBuild(false); });
+                offerSide(tr("Use a ready-made APK"), theme::icon::kOpenFile, free, [&app] { chooseApk(app); });
                 commands = {"python3 tools/android.py build --progress json"};
                 break;
             }
             case 3: // the game pack
             {
-                stepHeader(c, tr("Turns your disc into the game for the phone's processor. It takes a while, once, and carries on where it "
-                                 "stopped. The pack is yours: never share it."));
+                stepHeader(c, tr("Made once from your disc. It takes a while. Never share it."));
                 statusRow(c.r(), c.y, f.packOk && !f.mismatch, tr("Game pack"), c.ws().detail);
-                if (pk["present"].boolean() && pk["size"].num() > 0)
-                    statusRow(c.r(), c.y, true, tr("Size"), mob::sizeText(pk["size"].num()));
-                if (f.mismatch)
-                    cardText(c, tr("The app and the pack are from different versions. Prepare the pack again (or build the app again) before installing."), theme::kAmber);
+                if (pk["present"].boolean())
+                    statusRow(c.r(), c.y, true, tr("Size"), core::sizeText(pk["size"].num()));
+                if (p["abi_match"].type() == launcher::Json::Type::Bool && !p["abi_match"].boolean())
+                    cardText(c, tr("Versions differ. Prepare the pack or rebuild the app."), theme::kAmber);
                 if (!app.disc.ok)
                 {
-                    if (blockedBy(c.r(), c.y, tr("Choose your disc first. The pack is made from it."), tr("Your disc"), true, "togo"))
+                    if (blockedBy(c.r(), c.y, tr("Choose your disc first."), tr("Choose your disc"), theme::icon::kChevronRight, true, "togo"))
                         go(c, 1);
                 }
-                cardText(c, tr("The pack holds your game's code. Keep it to yourself."), theme::kFaint);
+                else if (!f.toolsOk)
+                {
+                    if (blockedBy(c.r(), c.y, tr("The Android tools are missing. Set them up first."), tr("Set up the Android tools"), theme::icon::kChevronRight, true, "togo"))
+                        go(c, 0);
+                }
                 offer(f.mismatch ? tr("Prepare the game pack again") : tr("Prepare the game pack"), tr("Prepare the game pack again"), theme::icon::kChip,
-                      free && app.disc.ok && !app.gameRunning, [&app] { run(app, [&app] { app.startAndroidPack(); }); });
-                offerSide(tr("The one-page sheet"), theme::icon::kList, true, [] { openSheet(Sheet::Android); });
-                commands = {"python3 tools/android_pack.py --game " + game + " <your .iso>"};
+                      free && app.disc.ok && f.toolsOk, [&app] { app.startAndroidPack(); });
+                commands = {"python3 tools/android.py pack --recompile-if-needed <your .iso> --progress json"};
                 break;
             }
             case 4: // your phone
             {
-                stepHeader(c, tr("Connect the phone with its cable, unlock it, and follow the steps below."));
+                stepHeader(c, tr("Connect and unlock the phone, then follow these steps."));
                 for (const mob::PhoneRow &ph : f.phones)
                     statusRow(c.r(), c.y, ph.ready, ph.ready ? tr("Phone") : ph.unsupported ? tr("Phone (can't run the game)") : tr("Phone (not allowed)"),
                               ph.ready ? ph.name : ph.name + ": " + ph.problem);
                 if (f.phones.empty())
-                    cardText(c, f.adbMissing ? tr("adb is missing. It comes with the Android tools (step 1).") : tr("No phone found. Connect it with a cable."), theme::kFaint);
+                    cardText(c, p["adb"].str().empty() ? tr("adb is missing. It comes with the Android SDK's platform-tools.")
+                                                             : tr("No phone found. Connect it with a cable."), theme::kFaint);
                 if (f.ready > 1)
                 {
-                    cardText(c, tr("More than one phone is connected: choose the one to use."), theme::kAmber);
+                    cardText(c, tr("Several devices are connected. Choose one."), theme::kAmber);
                     for (const mob::PhoneRow &ph : f.phones)
                     {
                         if (!ph.ready)
@@ -541,7 +529,7 @@ namespace screens
                         const bool chosen = ph.serial == f.phoneSerial;
                         if (inlineButton(c.r(), c.y, chosen ? trf("Using {0}", {ph.name}) : trf("Use {0}", {ph.name}),
                                          chosen ? ButtonStyle::Primary : ButtonStyle::Ghost, theme::icon::kCheck, free && !chosen, ph.serial))
-                            run(app, [&app, &ph] { app.startPhoneSelect(ph.serial); });
+                            app.startPhoneSelect(ph.serial);
                     }
                 }
                 bool unsupported = false;
@@ -561,83 +549,135 @@ namespace screens
                 commands = {"python3 tools/phone.py status --json", "python3 tools/phone.py select --platform android --id <serial>"};
                 break;
             }
-            case 5: // key and install
+            case 5: // install
             {
-                stepHeader(c, tr("Puts the app on the phone and copies the game pack to it. Your saves on the phone stay. You are asked once before it starts."));
-                const mob::Key &key = f.key;
-                if (g.confirm == "install" && f.installBlocked.empty())
+                stepHeader(c, tr("Your saves on the phone stay."));
+                const Block block = installBlock(f, app.disc.ok);
+                if (g.confirm == "install" && block.text.empty())
                 {
-                    cardText(c, trf("Install the app on {0} and copy the game pack to it? Your saves in the app stay. The app imports the "
-                                    "pack when it starts.{1}", {f.phoneName, key.known && !key.present
-                                        ? tr(" Your signing key is made first (see below).") : std::string()}), theme::kText);
-                    const int pressed = buttonRow(c.r(), c.y, {{trf("Yes, install on {0}", {f.phoneName}), ButtonStyle::Primary, theme::icon::kDownload, free},
-                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, "inst");
+                    cardText(c, trf("Install the app and pack on {0}? Your saves stay.", {f.phoneName}), theme::kText);
+                    const int pressed = ui::buttonRow(c.r(), c.y, {{trf("Yes, install on {0}", {f.phoneName}), ButtonStyle::Primary, theme::icon::kDownload, free},
+                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, 36);
                     if (pressed == 0)
                     {
                         g.confirm.clear();
-                        run(app, [&app] { app.startMobileInstall(); });
+                        app.startPhoneInstall();
                     }
                     else if (pressed == 1)
                         g.confirm.clear();
                 }
-                statusRow(c.r(), c.y, f.appOk, tr("The app"), f.appOk ? mob::leafName(apk["path"].str()) : tr("Not built yet. Build it here, or use an APK you already have."));
-                statusRow(c.r(), c.y, f.packOk && !f.mismatch, tr("Game pack"), f.packOk ? f.packName : tr("Not made yet. This takes a while, once."));
+                statusRow(c.r(), c.y, f.appOk, tr("The app"), f.appOk ? core::leafName(apk["path"].str()) : tr("Build the app or use a ready-made APK."));
+                statusRow(c.r(), c.y, f.packOk && !f.mismatch, tr("Game pack"), f.packOk ? core::leafName(pk["path"].str()) : tr("Not made yet."));
                 statusRow(c.r(), c.y, f.phoneOk, tr("Phone"), f.phoneOk ? f.phoneName : tr("No phone is connected yet."));
-                if (key.known)
-                    statusRow(c.r(), c.y, key.present, tr("Signing key"),
-                              key.present ? (key.fingerprint.empty() ? tr("Yours, on this computer") : trf("Yours, on this computer ({0})", {key.fingerprint}))
-                                          : tr("Not made yet: made for you at the install"));
-                if (!f.installBlocked.empty())
+                if (!block.text.empty())
                 {
-                    int target = 4;
-                    std::string label = tr("Your phone");
-                    if (!f.appOk) { target = 2; label = tr("The app"); }
-                    else if (!f.packOk || f.mismatch) { target = app.disc.ok ? 3 : 1; label = app.disc.ok ? tr("Game pack") : tr("Your disc"); }
-                    if (blockedBy(c.r(), c.y, f.installBlocked, label, true, "togo"))
-                        go(c, target);
+                    if (blockedBy(c.r(), c.y, block.text, block.label, theme::icon::kChevronRight, true, "togo"))
+                        go(c, block.target);
                 }
-                smallHeading(c.r(), c.y, tr("YOUR SIGNING KEY"));
-                cardText(c, tr("Android only installs apps that are signed. The key is made for you here, on this computer, the first time "
-                               "you install: nothing to type, nothing uploaded. An update of the app has to be signed with the same key, "
-                               "so back it up (a USB stick or a cloud drive you trust) and keep it private. Without it, nobody can update "
-                               "your app: the old one has to be uninstalled first, and its saves go with it."));
-                if (key.present)
-                {
-                    if (inlineButton(c.r(), c.y, tr("Back up the key"), ButtonStyle::Secondary, theme::icon::kSave, free, "keybackup"))
-                        chooseFolder("Back up the signing key to", [&app](const std::filesystem::path &folder) {
-                            run(app, [&app, &folder] { app.startKeyBackup(folder); });
-                        });
-                }
-                cardText(c, tr("No USB? Copy the app and the game pack to a folder, move them to the phone any way you like, install the "
-                               "APK and import the pack in the app (Disc > Import game library)."), theme::kFaint);
+                cardText(c, tr("No USB? Copy both files to the phone and import the pack in the app."), theme::kFaint);
                 offer(f.phoneName.empty() ? tr("Install on the phone") : trf("Install on {0}", {f.phoneName}), tr("Install again"), theme::icon::kDownload,
-                      free && f.installBlocked.empty() && g.confirm != "install", [] { g.confirm = "install"; });
-                offerSide(tr("Copy to a folder"), theme::icon::kFolder, free && (apk["present"].boolean() || f.packOk), [&app] {
-                    chooseFolder("Copy the app and the game pack to", [&app](const std::filesystem::path &folder) {
-                        run(app, [&app, &folder] { app.startPhoneCopy(folder); });
-                    });
+                      free && block.text.empty() && g.confirm != "install", [] { g.confirm = "install"; });
+                offerSide(tr("Copy to a folder"), theme::icon::kFolder, free && (apk["present"].boolean() || pk["present"].boolean()), [&app] {
+                    pickFolder(tr("Copy the app and the pack to"), launcher::knownFolder(launcher::Folder::Documents), [&app](const std::filesystem::path &folder) { app.startPhoneCopy(folder); });
                 });
-                commands = {"python3 tools/android.py keygen --auto --json   (only when there is no key)",
-                            "python3 tools/phone.py install [--serial <serial>]   (adb install --user 0: your own user, never a work profile)",
-                            "python3 tools/phone.py copy-to <folder>"};
+                commands = {"python3 tools/phone.py install [--serial <serial>]", "python3 tools/phone.py copy-to <folder>"};
                 break;
             }
             default: // ready
             {
-                stepHeader(c, f.installed ? tr("The app and the game pack are on the phone. The rest happens on the phone.")
+                stepHeader(c, f.installed ? tr("Done here. Continue on the phone.")
                                           : tr("Nothing to open yet: install the app first."));
                 if (f.installed)
-                    cardText(c, tr("Starts the app. The first time it imports the pack, then asks for your disc image: copy it to the phone's Downloads folder first."), theme::kText);
-                cardText(c, tr("If something doesn't work, the phone's log says why. Help > Logs has the launcher's own."), theme::kFaint);
-                offer(tr("Open the app on the phone"), tr("Open the app on the phone"), theme::icon::kPlay, free && f.installed, [&app] { run(app, [&app] { app.startPhoneOpen(); }); });
+                    cardText(c, tr("The app asks for your disc, so put the .iso in the phone's Downloads first."), theme::kText);
+                if (f.installed && pk["import_in_app"].boolean())
+                    cardText(c, tr("In the app, choose Disc > Import game library. The file is in the phone's Downloads."), theme::kText);
+                logsHint(c);
+                offer(tr("Open the app on the phone"), tr("Open the app on the phone"), theme::icon::kPlay, free && f.installed, [&app] { app.startPhoneOpen(); });
                 g_footer.keepPrimary = true;
-                offerSide(tr("Phone log"), theme::icon::kDocument, free && f.ready >= 1, [&app] {
-                    shell.showLog = true;
-                    run(app, [&app] { app.startPhoneLog(); });
-                });
+                offerSide(tr("Phone log"), theme::icon::kDocument, free && f.ready >= 1, [&app] { app.startPhoneLog(); });
                 commands = {"python3 tools/phone.py open", "python3 tools/phone.py log"};
                 break;
             }
+            }
+            detailsFold(c, commands);
+        }
+
+        // ---- iPhone / iPad without Xcode: the release's app + the player's own pack = an .ipa for a sideload tool --------------
+        bool iosFileWay() { return core::kGame.iosShell && (!launcher::os::kMac || g.iosFile); }
+
+        void switchIosWay(bool file)
+        {
+            g.iosFile = file;
+            g.step[kIos] = 0;
+            g.outcomeAt = -1;
+        }
+
+        void chooseIosShell(launcher::App &app)
+        {
+            shell.pending = [&app] {
+                std::filesystem::path picked;
+                if (platform::openFileDialog(picked, tr("Choose the iPhone app (.ipa)").c_str(), {{tr("iPhone app (*.ipa)").c_str(), "*.ipa"}}))
+                {
+                    app.iosShellFile = picked;
+                    app.iosOwnFile.clear();
+                }
+            };
+        }
+
+        void iosFileStep(Ctx &c)
+        {
+            launcher::App &app = c.app;
+            const bool free = c.free;
+            const auto showFile = [&app] { launcher::revealFile(app.iosOwnFile); };
+            std::vector<std::string> commands = {"python3 tools/ios.py insert --shell <the app>.ipa <your .iso>"};
+            switch (c.step)
+            {
+            case 0: // your disc
+                stepHeader(c, tr("Made from your own disc. Nothing is uploaded."));
+                statusRow(c.r(), c.y, app.disc.ok, tr("Your disc"), app.disc.ok ? launcher::pathText(app.iso.filename()) : tr("Not chosen yet."));
+                offer(tr("Choose your disc"), tr("Choose another"), theme::icon::kOpenFile, free, [] { chooseIso(); });
+                if (launcher::os::kMac)
+                    offerSide(tr("Use Xcode instead"), theme::icon::kChip, free, [] { switchIosWay(false); });
+                break;
+            case 1: // the app without a game
+                stepHeader(c, tr("Download the iPhone app (.ipa) from the release page, then choose it here. It has no game in it yet."));
+                statusRow(c.r(), c.y, c.done(), tr("The app"), c.ws().detail);
+                offer(tr("Choose the app (.ipa)"), tr("Choose another"), theme::icon::kOpenFile, free, [&app] { chooseIosShell(app); });
+                break;
+            case 2: // the two put together
+            {
+                stepHeader(c, tr("Puts your game into the app and saves it as a new file. You don't need a Mac for this."));
+                statusRow(c.r(), c.y, c.done(), tr("Your own app"), c.ws().detail);
+                bool blocked = false;
+                if (!app.disc.ok)
+                {
+                    blocked = true;
+                    if (blockedBy(c.r(), c.y, tr("Choose your disc first."), tr("Choose your disc"), theme::icon::kOpenFile, free, "disc"))
+                        chooseIso();
+                }
+                else if (app.iosShellFile.empty())
+                {
+                    blocked = true;
+                    if (blockedBy(c.r(), c.y, tr("Choose the iPhone app first."), tr("Choose the app (.ipa)"), theme::icon::kOpenFile, free, "shell"))
+                        chooseIosShell(app);
+                }
+                cardText(c, tr("Your game is in this file, so don't share it."), theme::kFaint);
+                offer(tr("Make my iPhone app"), tr("Make it again"), theme::icon::kChip, free && !blocked, [&app] { app.startIosFile(); });
+                if (c.done())
+                    offerSide(tr("Show the file"), theme::icon::kFolder, true, showFile);
+                break;
+            }
+            default: // on the device
+                stepHeader(c, tr("Connect your iPhone or iPad, open a sideload tool such as iloader, sign in with your Apple ID and install your file."));
+                smallHeading(c.r(), c.y, tr("THEN, ON THE DEVICE"));
+                cardText(c, tr("1. In Settings > General > VPN & Device Management, trust your Apple ID."), theme::kText);
+                cardText(c, tr("2. Turn on Developer Mode in Settings > Privacy & Security."), theme::kText);
+                cardText(c, tr("3. Open the app. It asks for your disc: choose the .iso in Files."), theme::kText);
+                cardText(c, tr("A free Apple ID's app stops after 7 days. Install it again; saves stay."), theme::kFaint);
+                logsHint(c);
+                if (!app.iosOwnFile.empty())
+                    offerSide(tr("Show the file"), theme::icon::kFolder, true, showFile);
+                break;
             }
             detailsFold(c, commands);
         }
@@ -652,36 +692,35 @@ namespace screens
             {
             case 0: // your Mac
             {
-                stepHeader(c, tr("The iPhone / iPad app is built on this Mac with Xcode, so Xcode and its command line tools have to be installed."));
+                stepHeader(c, tr("Install Xcode and its command line tools on this Mac."));
                 statusRow(c.r(), c.y, f.xcodeOk, tr("Xcode"), c.ws().detail);
                 if (!f.xcodeOk)
                 {
                     for (const std::string &m : f.macProblems)
                         cardText(c, m, theme::kAmber);
-                    cardText(c, tr("Install Xcode from the App Store, open it once so it finishes installing, then check again."));
-                    cardText(c, tr("The command line tools come with it. If they are missing, run xcode-select --install in Terminal."), theme::kFaint);
+                    cardText(c, tr("Install Xcode from the App Store and open it once."));
+                    cardText(c, tr("Missing tools? Run xcode-select --install."), theme::kFaint);
                 }
                 smallHeading(c.r(), c.y, tr("DEVELOPER MODE"));
-                cardText(c, tr("Developer Mode is a switch on the iPhone or iPad that lets it run apps you build yourself. You turn it on "
-                               "later, on the device: Settings > Privacy & Security > Developer Mode. It restarts the device once."), theme::kFaint);
+                cardText(c, tr("Turn on Developer Mode on the device later: Settings > Privacy & Security."), theme::kFaint);
                 offer(tr("Check again"), tr("Check again"), theme::icon::kRefresh, free, [&app] { app.startIosStatus(); });
+                if (core::kGame.iosShell)
+                    offerSide(tr("No Xcode? Make a file"), theme::icon::kDocument, free, [] { switchIosWay(true); });
                 commands = {"python3 tools/ios.py setup --progress json"};
                 break;
             }
             case 1: // your Apple ID
             {
-                stepHeader(c, tr("iOS only runs apps signed by a developer. Your Apple ID is enough: add it in Xcode > Settings > Accounts. "
-                                 "A free Apple ID works, but the app then stops opening after 7 days."));
+                stepHeader(c, tr("Add your Apple ID in Xcode. With a free one, the app stops after 7 days."));
                 if (g.confirm == "provision")
                 {
-                    cardText(c, tr("Xcode registers this app and your connected device with your Apple ID's team and makes a "
-                                   "provisioning profile: the permission to install the app on your device. Nothing else is sent."), theme::kText);
-                    const int pressed = buttonRow(c.r(), c.y, {{tr("Yes, create the profile"), ButtonStyle::Primary, theme::icon::kCheck, free},
-                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, "prov");
+                    cardText(c, tr("Xcode creates the permission to install the app on your device."), theme::kText);
+                    const int pressed = ui::buttonRow(c.r(), c.y, {{tr("Yes, create the profile"), ButtonStyle::Primary, theme::icon::kCheck, free},
+                                                               {tr("Not now"), ButtonStyle::Ghost, 0, true}}, 36);
                     if (pressed == 0)
                     {
                         g.confirm.clear();
-                        run(app, [&app] { app.startIosProvision(); });
+                        app.startIosProvision();
                     }
                     else if (pressed == 1)
                         g.confirm.clear();
@@ -690,10 +729,10 @@ namespace screens
                 for (size_t i = 1; i < f.signingProblems.size(); ++i)
                     cardText(c, f.signingProblems[i], theme::kAmber);
                 if (f.freeAccount)
-                    cardText(c, tr("This is a free Apple ID: the app stops opening after 7 days. Build and install it again then; your saves stay."), theme::kFaint);
+                    cardText(c, tr("A free Apple ID's app stops after 7 days. Install it again; saves stay."), theme::kFaint);
                 if (f.needProfile)
-                    offer(tr("Create the provisioning profile..."), tr("Create the provisioning profile..."), theme::icon::kCheck,
-                          free && g.confirm != "provision", [] { g.confirm = "provision"; });
+                    offer(tr("Create the provisioning profile..."), tr("Create the provisioning profile..."), theme::icon::kCheck, free && g.confirm != "provision",
+                          [] { g.confirm = "provision"; });
                 else
                     offer(tr("Check again"), tr("Check again"), theme::icon::kRefresh, free, [&app] { app.startIosStatus(); });
                 if (f.needProfile && !f.signingOk)
@@ -703,20 +742,19 @@ namespace screens
             }
             case 2: // your iPhone / iPad
             {
-                stepHeader(c, tr("Choose the iPhone or iPad to put the app on. Simulators are not offered: the app is for a real device."));
+                stepHeader(c, tr("Choose a real iPhone or iPad for the app."));
                 for (const mob::IosDevice &d : f.devices)
                 {
-                    std::string detail = d.model + "  \xC2\xB7  iOS " + d.os;
+                    std::string detail = trf("{0}  \xC2\xB7  iOS {1}", {d.model, d.os});
                     if (!d.usable)
                         detail += "  \xC2\xB7  " + d.problem;
                     statusRow(c.r(), c.y, d.usable, d.name.empty() ? tr("Device") : d.name, detail);
                 }
                 if (f.devices.empty())
-                    cardText(c, tr("No iPhone or iPad found. Connect it with a cable, unlock it, tap Trust and turn on Developer Mode "
-                                   "(Settings > Privacy & Security)."), theme::kFaint);
+                    cardText(c, tr("Connect and unlock your iPhone or iPad, tap Trust and turn on Developer Mode."), theme::kFaint);
                 if (f.usable > 1)
                 {
-                    cardText(c, tr("More than one iPhone or iPad is connected: choose the one to use."), theme::kAmber);
+                    cardText(c, tr("Several devices are connected. Choose one."), theme::kAmber);
                     for (const mob::IosDevice &d : f.devices)
                     {
                         if (!d.usable)
@@ -724,210 +762,191 @@ namespace screens
                         const bool chosen = d.id == f.deviceId && f.deviceOk;
                         if (inlineButton(c.r(), c.y, chosen ? trf("Using {0}", {d.name}) : trf("Use {0}", {d.name}),
                                          chosen ? ButtonStyle::Primary : ButtonStyle::Ghost, theme::icon::kCheck, free && !chosen, d.id))
-                            run(app, [&app, &d] { app.startIosSelect(d.id, d.name); });
+                            app.startIosSelect(d.id, d.name);
                     }
                 }
                 offer(tr("Look again"), tr("Look again"), theme::icon::kRefresh, free, [&app] { app.startIosStatus(); });
                 commands = {"python3 tools/ios.py devices --progress json", "python3 tools/phone.py select --platform ios --id <id>"};
                 break;
             }
-            case 3: // your disc(s)
+            case 3: // build the app
             {
-                stepHeader(c, tr("One app holds both games. Its game code is made on this Mac from your own PS2 disc (USA), one disc for each game "
-                                 "you want in it: Vice City Stories, Liberty City Stories, or both. Nothing is uploaded and no disc is put in the app."));
-                app.prefillIosDiscs();
-                for (const char *game : {"vcs", "lcs"})
-                {
-                    const auto it = app.iosDiscs.find(game);
-                    const bool have = it != app.iosDiscs.end();
-                    statusRow(c.r(), c.y, have, launcher::gameTitle(game),
-                              have ? launcher::pathText(it->second.filename()) : tr("No disc: this game will not be in the app"));
-                    const std::string id = std::string("iosdisc-") + game;
-                    float x = c.body.x;
-                    const std::string chooseLabel = have ? tr("Choose another") : tr("Choose the disc");
-                    if (ui::button(chooseLabel + "##" + id, {x, c.y, ui::buttonWidth(chooseLabel, theme::icon::kOpenFile), px(34)},
-                                   ButtonStyle::Secondary, theme::icon::kOpenFile) && free)
-                        chooseIosDisc(app, game);
-                    x += ui::buttonWidth(chooseLabel, theme::icon::kOpenFile) + px(10);
-                    if (have)
-                    {
-                        const std::string leave = tr("Leave it out");
-                        if (ui::button(leave + "##x" + id, {x, c.y, ui::buttonWidth(leave, 0), px(34)}, ButtonStyle::Ghost, 0) && free)
-                            app.forgetIosDisc(game);
-                    }
-                    c.y += px(46);
-                }
-                if (!f.discOk)
-                    cardText(c, tr("Choose at least one disc. A game you leave out can be added later: choose its disc and build again."), theme::kAmber);
-                else
-                    cardText(c, tr("Each game takes a few minutes to recompile the first time. Games already recompiled are reused."), theme::kFaint);
-                commands = {"python3 tools/vcs_disc.py check <your .iso>"};
-                break;
-            }
-            case 4: // build the app
-            {
-                stepHeader(c, tr("Builds the one app on this Mac: the runtime, and a game library for each disc you chose, made from your disc and "
-                                 "signed with your Apple ID. The first build takes a while; later ones are quicker and carry on where they stopped."));
+                stepHeader(c, tr("Builds the app from your disc and signs it with your Apple ID."));
                 statusRow(c.r(), c.y, f.built, tr("The app"), c.ws().detail);
                 const bool quick = app.iosOpt == "quick";
-                const float cw = std::min(c.body.w, px(620));
-                if (ui::choiceRow("#iosopt-lto", {c.body.x, c.y, cw, px(54)}, tr("Optimised (recommended)"),
-                                  tr("Takes longer to build. The game runs best: use this for playing."), !quick, free))
+                if (ui::choiceRow("#iosopt-lto", {c.body.x, c.y, std::min(c.body.w, px(620)), px(54)}, tr("Optimised (recommended)"),
+                                  tr("Slower to build, best for playing."), !quick, free))
                     app.iosOpt = "lto";
                 c.y += px(58);
-                if (ui::choiceRow("#iosopt-quick", {c.body.x, c.y, cw, px(54)}, tr("Quick"),
-                                  tr("A much shorter build, for trying changes. The game runs a little slower."), quick, free))
+                if (ui::choiceRow("#iosopt-quick", {c.body.x, c.y, std::min(c.body.w, px(620)), px(54)}, tr("Quick"),
+                                  tr("Builds much faster, but the game runs a bit slower."), quick, free))
                     app.iosOpt = "quick";
                 c.y += px(66);
                 bool blocked = false;
                 if (!f.xcodeOk || !f.signingOk)
                 {
                     blocked = true;
-                    if (blockedBy(c.r(), c.y, !f.xcodeOk ? tr("Xcode needs a look first.") : tr("Signing isn't set up yet"),
-                                  !f.xcodeOk ? tr("Your Mac") : tr("Your Apple ID"), true, "togo"))
+                    if (blockedBy(c.r(), c.y, !f.xcodeOk ? tr("Xcode needs a look first.") : tr("Signing isn't set up yet"), !f.xcodeOk ? tr("Your Mac") : tr("Your Apple ID"), theme::icon::kChevronRight, true, "togo"))
                         go(c, !f.xcodeOk ? 0 : 1);
                 }
                 else if (!f.discOk)
                 {
                     blocked = true;
-                    if (blockedBy(c.r(), c.y, tr("The app is built from your disc(s): the game code is made on this Mac. Choose a disc first."),
-                                  tr("Your disc(s)"), true, "togo"))
-                        go(c, 3);
+                    if (blockedBy(c.r(), c.y, tr("Choose your disc first."), tr("Choose your disc"), theme::icon::kOpenFile, free, "disc"))
+                        chooseIso();
                 }
-                offer(tr("Build for iPhone / iPad"), tr("Build again"), theme::icon::kChip, free && !blocked, [&app] { run(app, [&app] { app.startIosBuild(); }); });
-                std::string cmd = "python3 tools/ios.py build";
-                for (const char *game : {"vcs", "lcs"})
-                    if (app.iosDiscs.count(game))
-                        cmd += std::string(" <") + game + " .iso>";
-                commands = {cmd + " --opt " + (quick ? "quick" : "lto") + " --progress json"};
+                else if (f.codeMissing)
+                {
+                    blocked = true;
+                    if (blockedBy(c.r(), c.y, tr("Build the game in Setup first, then come back."), tr("Open Setup"), theme::icon::kChevronRight, true, "setup"))
+                        openSetup(kStepGame);
+                }
+                offer(tr("Build for iPhone / iPad"), tr("Build again"), theme::icon::kChip, free && !blocked, [&app] { app.startIosBuild(); });
+                commands = {std::string("python3 tools/ios.py build --opt ") + (quick ? "quick" : "lto") + " --progress json"};
                 break;
             }
-            case 5: // install
+            case 4: // install
             {
-                stepHeader(c, tr("Installs the app on the device and starts it. Keep the device unlocked and plugged in."));
+                stepHeader(c, tr("Keep the device unlocked and plugged in."));
                 statusRow(c.r(), c.y, f.built, tr("The app"), f.built ? tr("The app is built") : tr("Not built yet"));
                 statusRow(c.r(), c.y, f.deviceOk, tr("Device"), f.deviceOk ? f.deviceName : c.wiz->steps[2].detail);
                 bool blocked = false;
                 if (!f.built)
                 {
                     blocked = true;
-                    if (blockedBy(c.r(), c.y, tr("The app isn't built yet"), tr("Build the app"), true, "togo"))
-                        go(c, 4);
+                    if (blockedBy(c.r(), c.y, tr("The app isn't built yet"), tr("Build the app"), theme::icon::kChevronRight, true, "togo"))
+                        go(c, 3);
                 }
                 else if (!f.deviceOk)
                 {
                     blocked = true;
-                    if (blockedBy(c.r(), c.y, c.wiz->steps[2].detail, tr("Your iPhone / iPad"), true, "togo"))
+                    if (blockedBy(c.r(), c.y, c.wiz->steps[2].detail, tr("Your iPhone / iPad"), theme::icon::kChevronRight, true, "togo"))
                         go(c, 2);
                 }
-                cardText(c, tr("The first time the device may ask you to trust your developer certificate, and Developer Mode must be on. The last step says how."), theme::kFaint);
-                offer(tr("Install and open"), tr("Install again"), theme::icon::kDownload, free && !blocked, [&app] { run(app, [&app] { app.startIosInstall(); }); });
-                offerSide(tr("Show log"), theme::icon::kDocument, free && f.deviceOk, [&app] {
-                    shell.showLog = true;
-                    run(app, [&app] { app.startIosLog(); });
-                });
+                cardText(c, tr("You may need to trust your certificate on the device. The last step shows how."),
+                     theme::kFaint);
+                offer(tr("Install and open"), tr("Install again"), theme::icon::kDownload, free && !blocked, [&app] { app.startIosInstall(); });
+                offerSide(tr("Show log"), theme::icon::kDocument, free && f.deviceOk, [&app] { app.startIosLog(); });
                 commands = {"python3 tools/ios.py install --opt <quick|lto> --progress json", "python3 tools/ios.py run --progress json"};
+                break;
+            }
+            case 5: // your disc
+            {
+                stepHeader(c, tr("Put your .iso on the device (AirDrop, iCloud Drive or Files). The app asks for it."));
+                const std::string foldLabel = g.advanced ? tr("Hide") : tr("Copy the disc to the device over the cable (advanced)");
+                const char32_t foldIcon = g.advanced ? theme::icon::kChevronDown : theme::icon::kChevronRight;
+                if (ui::button(foldLabel + "##iosadv", {c.body.x, c.y, ui::buttonWidth(foldLabel, foldIcon), px(theme::tap(34))}, ButtonStyle::Ghost, foldIcon))
+                {
+                    g.advanced = !g.advanced;
+                    g.ask = g.advanced;
+                }
+                const float foldTop = c.y;
+                c.y += px(theme::tap(34) + 8);
+                if (g.advanced)
+                {
+                    std::error_code ec;
+                    const std::uintmax_t onDisk = app.disc.ok ? std::filesystem::file_size(app.iso, ec) : 0;
+                    const double discSize = ec || onDisk == 0 ? 4.5 * double(1 << 30) : double(onDisk); // (not readable here: the usual size)
+                    notice(c.r(), c.y, theme::kAmber, tr("This takes a while"),
+                           tr("If you stop halfway, the game can't read the disc until you copy it again."));
+                    if (g.confirm == "disc")
+                    {
+                        cardText(c, trf("Copies your disc ({0}) to the device. It needs that much free space.", {core::sizeText(discSize)}), theme::kText);
+                        const int pressed = ui::buttonRow(c.r(), c.y, {{tr("Copy the disc now"), ButtonStyle::Primary, theme::icon::kDisc, free && f.deviceOk},
+                                                                   {tr("Not now"), ButtonStyle::Ghost, 0, true}}, 36);
+                        if (pressed == 0)
+                        {
+                            g.confirm.clear();
+                            app.startIosPushDisc();
+                        }
+                        else if (pressed == 1)
+                            g.confirm.clear();
+                    }
+                    else if (inlineButton(c.r(), c.y, tr("Copy disc to device"), ButtonStyle::Secondary, theme::icon::kDisc, free && f.deviceOk && app.disc.ok, "iosdisc"))
+                        g.confirm = "disc";
+                    if (!app.disc.ok)
+                        cardText(c, tr("Choose your disc first."), theme::kAmber);
+                    else if (!f.deviceOk)
+                        cardText(c, tr("Connect and choose your iPhone or iPad first."), theme::kAmber);
+                    showFold(c, foldTop);
+                }
+                offer(tr("Got it"), {}, theme::icon::kCheck, true, [&c] {
+                    g.discAck = true;
+                    go(c, c.step + 1);
+                });
+                commands = {"python3 tools/ios.py push-disc <your .iso> --progress json"};
                 break;
             }
             default: // ready
             {
-                stepHeader(c, f.installed ? tr("The app is on the device. A few things on the device itself, once.")
+                stepHeader(c, f.installed ? tr("Installed. Do these once on the device.")
                                           : tr("Nothing to open yet: install the app first."));
-                cardText(c, tr("1. Open Settings > General > VPN & Device Management on the device, choose your Apple ID and tap Trust."), theme::kText);
-                cardText(c, tr("2. Developer Mode has to be on: Settings > Privacy & Security > Developer Mode. The device restarts once."), theme::kText);
-                cardText(c, tr("3. Open the app, choose the game at the top (Vice City Stories or Liberty City Stories). The app asks for its "
-                               "disc: choose the .iso in Files, iCloud Drive or a USB drive. A game that was not built into the app says so there."), theme::kText);
-                cardText(c, tr("A free Apple ID's app stops opening after 7 days. Build and install it again then; your saves stay."), theme::kFaint);
-                const std::string foldLabel = g.advanced ? tr("Hide") : tr("Copy a disc to the device over the cable (advanced)");
-                const char32_t foldIcon = g.advanced ? theme::icon::kChevronDown : theme::icon::kChevronRight;
-                if (ui::button(foldLabel + "##iosadv", {c.body.x, c.y, ui::buttonWidth(foldLabel, foldIcon), px(34)}, ButtonStyle::Ghost, foldIcon))
-                    g.advanced = !g.advanced;
-                c.y += px(42);
-                if (g.advanced)
-                {
-                    notice(c.r(), c.y, theme::kAmber, tr("This takes a while"),
-                           tr("It copies a disc image into the app's folder on the device (about 4.5 GB each). The device needs that much free "
-                              "space. Do not stop it: a half-copied file stays on the device and the app refuses it as incomplete. Copy it "
-                              "again, or delete the file in Files."));
-                    for (const char *game : {"vcs", "lcs"})
-                    {
-                        if (!app.iosDiscs.count(game))
-                            continue;
-                        const std::string label = trf("Copy {0}'s disc", {launcher::gameTitle(game)});
-                        if (inlineButton(c.r(), c.y, label, ButtonStyle::Secondary, theme::icon::kDisc, free && f.deviceOk && f.installed,
-                                         std::string("iosdisc-") + game))
-                            run(app, [&app, game] { app.startIosPushDisc(game); });
-                    }
-                    if (!f.installed)
-                        cardText(c, tr("Install the app first: the disc goes into its folder."), theme::kAmber);
-                }
+                cardText(c, tr("1. In Settings > General > VPN & Device Management, trust your Apple ID."), theme::kText);
+                cardText(c, tr("2. Turn on Developer Mode in Settings > Privacy & Security."), theme::kText);
+                cardText(c, tr("3. Open the app. It asks for your disc: choose the .iso in Files."), theme::kText);
+                cardText(c, tr("A free Apple ID's app stops after 7 days. Install it again; saves stay."), theme::kFaint);
+                logsHint(c);
                 offer(tr("Open the app on the device"), tr("Open the app on the device"), theme::icon::kPlay, free && f.installed && f.deviceOk,
-                      [&app] { run(app, [&app] { app.startIosRun(); }); });
+                      [&app] { app.startIosRun(); });
                 g_footer.keepPrimary = true;
-                offerSide(tr("Show log"), theme::icon::kDocument, free && f.deviceOk, [&app] {
-                    shell.showLog = true;
-                    run(app, [&app] { app.startIosLog(); });
-                });
-                commands = {"python3 tools/ios.py run --progress json", "python3 tools/ios.py log",
-                            "python3 tools/ios.py push-disc <your .iso> --game <vcs|lcs> --progress json"};
+                offerSide(tr("Show log"), theme::icon::kDocument, free && f.deviceOk, [&app] { app.startIosLog(); });
+                commands = {"python3 tools/ios.py run --progress json", "python3 tools/ios.py log"};
                 break;
             }
             }
             detailsFold(c, commands);
         }
 
-        // a card with a line and, when it makes sense, the button that asks again
-        float waiting(Rect area, const std::string &line, const std::string &button, std::function<void()> action, bool busy)
+        // the card's one-line state, for when the step data isn't there yet
+        void waiting(Rect area, const std::string &line, const std::string &button, std::function<void()> run, bool busy)
         {
-            const float h = px(button.empty() ? 90 : 140);
-            const Rect box{area.x, area.y, area.w, h};
-            ui::card(box);
-            float y = box.y + px(24);
-            const Rect r{box.x + px(20), y, box.w - px(40), 0};
+            ui::card(area);
+            float y = area.y + px(28);
+            const Rect r{area.x + px(26), y, area.w - px(52), 0};
             if (busy)
                 ui::spinner(r.x + px(9), y + px(11), px(7), theme::kDim, px(1.8f));
-            y += ui::paragraph(kFontBody, body(), {r.x + (busy ? px(26) : 0), y, r.w - (busy ? px(26) : 0), 0}, theme::kDim, line) + px(12);
+            ui::label(kFontBody, px(theme::bodyText()), {r.x + (busy ? px(26) : 0), y, r.w, px(22)}, theme::kDim, line);
+            y += px(40);
             if (!button.empty() && inlineButton(r, y, button, ButtonStyle::Secondary, theme::icon::kRefresh, !busy, "check"))
-                action();
-            return box.bottom();
-        }
-
-        void unavailable(Rect area, const std::string &title, const std::string &text)
-        {
-            const float tw = area.w - px(40);
-            const float h = px(26) + px(40) + ui::paragraphHeight(kFontBody, body(), tw, text) + px(26);
-            ui::card({area.x, area.y, area.w, h});
-            ui::label(kFontSemibold, px(19), {area.x + px(20), area.y + px(24), tw, px(30)}, theme::kText, title);
-            ui::paragraph(kFontBody, body(), {area.x + px(20), area.y + px(64), tw, 0}, theme::kDim, text);
+                run();
         }
 
         // what the page needs at its first frame after being closed, and the words a test fixture gives it ("open": ...)
-        void arrive(launcher::App &app)
+        void arrive()
         {
-            if (!g.opened)
+            if (g.arrivedFrame == ui::state.frame)
+                return;
+            g.arrivedFrame = ui::state.frame;
+            const bool fresh = g.lastFrame == 0 || g.lastFrame + 1 < ui::state.frame;
+            g.lastFrame = ui::state.frame;
+            launcher::App &app = *shell.app;
+            if (fresh)
             {
-                g.opened = true;
-                if (!shell.app->mobileReturn)
+                g.confirm.clear();
+                g.details = g.advanced = false;
+                if (shell.returned && shell.returnPos >= 0)
                 {
-                    g.step[0] = g.step[1] = -1; // the page opens at the first step that isn't done
-                    g.confirm.clear();
-                    g.details = g.advanced = false;
+                    // back from a task: the step that started it, with its result on the card
+                    g.platform = std::clamp(shell.returnPos / 100, 0, 1);
+                    g.step[g.platform] = shell.returnPos % 100;
+                    g.outcomeAt = shell.outcome.valid ? shell.returnPos : -1;
                 }
-                else // back from a task that went well: on to the next step if this one is now done
-                    g.advanceAfter = true;
-                app.mobileReturn = false;
+                else if (!shell.returned)
+                {
+                    g.step[0] = g.step[1] = -1; // opened again: from the first step
+                    g.outcomeAt = -1;
+                }
             }
-            const std::string words = app.mobileOpen;
+            const std::string &words = app.mobileOpen;
             if (words.empty())
                 return;
-            size_t at = 0;
-            while (at < words.size())
+            if (words.find("overview") != std::string::npos)
             {
-                size_t end = words.find(' ', at);
-                if (end == std::string::npos)
-                    end = words.size();
-                const std::string w = words.substr(at, end - at);
-                at = end + 1;
+                g.overview = g.wantOverview = true; // the overview's own words stay for it to read
+                return;
+            }
+            for (const std::string &w : core::splitParts(words, ' '))
+            {
                 if (w == "ios")
                     g.platform = kIos;
                 else if (w == "android")
@@ -936,42 +955,63 @@ namespace screens
                     g.wantStep = w.substr(5);
                 else if (w.rfind("confirm:", 0) == 0)
                     g.confirm = w.substr(8);
+                else if (w == "file")
+                    g.iosFile = true;
                 else if (w == "advanced")
-                    g.advanced = true;
-                else if (w == "details")
-                    g.details = true;
+                    g.advanced = g.ask = true;
+                else if (w == "wdetails")
+                    g.details = g.ask = true;
             }
+            g.overview = g.wantOverview = false;
             app.mobileOpen.clear();
         }
     }
 
-    void mobileClosed() { g.opened = false; }
+    // ---- what sheets.cpp and the other pages use ----------------------------------------------------------------------
 
-    // the Manual setup sheet, opened from here, shows the phone's tools unfolded
-    // (showManualPhone is in offline_page.cpp)
-
-    float drawMobile(launcher::App &app, Rect r)
+    bool mobileOverview()
     {
-        g.counter = 0;
-        arrive(app);
-        float y = r.y;
-        // ---- Android | iPhone / iPad ----
+        arrive();
+        g.overview = g.wantOverview;
+        return g.overview;
+    }
+
+    float drawMobileHeader(Rect content)
+    {
+        arrive();
+        const float h = px(theme::tap(36));
+        float y = content.y;
+        const std::string label = g.overview ? tr("Step by step") : tr("Overview");
+        const char32_t icon = g.overview ? theme::icon::kChevronRight : theme::icon::kList;
+        const float bw = ui::buttonWidth(label, icon);
+        if (!g.overview)
         {
             std::vector<std::string> options = {tr("Android"), tr("iPhone / iPad")};
             int selected = g.platform;
-            if (ui::segmented("#mplatform", {r.x, y, px(300), px(36)}, options, selected) && selected != g.platform)
+            if (ui::segmented("#mplatform", {content.x, y, std::min(px(300), content.w - bw - px(8)), h}, options, selected) && selected != g.platform)
             {
                 g.platform = selected;
                 g.confirm.clear();
                 g.details = false;
             }
-            if (!launcher::os::kMac)
-                ui::label(kFontBody, small(), {r.x + px(312), y, r.w - px(312), px(36)}, theme::kFaint, tr("iPhone / iPad builds need a Mac"));
-            y += px(52);
+            if (!launcher::os::kMac && !core::kGame.iosShell)
+                ui::label(kFontBody, px(theme::smallText()), {content.x + px(312), y, px(260), h}, theme::kFaint, tr("iPhone / iPad builds need a Mac"));
         }
-        Rect area{r.x, y, r.w, 0};
+        if (ui::button(label + "##moverview", {content.right() - bw, y, bw, h}, ButtonStyle::Ghost, icon))
+            g.wantOverview = !g.overview;
+        return y + h + px(14);
+    }
+
+    float drawMobileWizard(Rect content, Rect view)
+    {
+        arrive();
+        launcher::App &app = *shell.app;
         const int p = g.platform;
         const bool fixture = app.mobileFixture;
+        Rect area{content.x, content.y, content.w, std::max(view.bottom() - content.y - px(14), px(160))};
+        const float bottom = area.bottom();
+
+        // ---- what this platform knows ----
         mob::Flow flow;
         mob::IosFlow ios;
         mob::Wizard wiz;
@@ -982,57 +1022,46 @@ namespace screens
                 app.startPhoneStatus();
             if (app.phone.isObject())
             {
-                std::string packFile = app.mobilePackFile;
-                if (!fixture && !packFile.empty())
-                {
-                    std::error_code ec;
-                    if (!std::filesystem::exists(launcher::pathFrom(packFile), ec))
-                        packFile.clear();
-                }
-                flow = mob::evaluate({app.phone, app.mobileDoctor, app.mobileKey, app.disc.ok, app.phoneInstalledRun, app.phoneChosen, packFile});
+                flow = mob::evaluate({app.phone, app.mobileDoctor, app.disc.ok, app.phoneInstalledRun, app.phoneChosen});
                 wiz = mob::androidWizard(flow, app.disc.ok);
                 ready = true;
             }
             else
-                return waiting(area, !app.mobileError.empty() ? app.mobileError
-                                     : app.busy() && launcher::App::mobileKind(app.task->kind) ? tr("Checking the Android tools and the phone...")
-                                                                                              : tr("Not checked yet."),
-                               tr("Check"), [&app] { app.startPhoneStatus(); }, app.busy());
+                waiting(area, app.busy() && app.task->kind == "phone_status" ? tr("Checking the Android tools and the phone...") : tr("Not checked yet."),
+                        tr("Check"), [&app] { app.startPhoneStatus(); }, app.busy());
+        }
+        else if (iosFileWay())
+        {
+            wiz = mob::iosFileWizard(app.disc.ok, launcher::pathText(app.iosShellFile.filename()), launcher::pathText(app.iosOwnFile.filename()));
+            ready = true;
         }
         else if (!launcher::os::kMac)
         {
-            unavailable(area, tr("You need a Mac with Xcode to build for iPhone / iPad"),
-                        tr("The iPhone / iPad app is built and signed with Xcode, with the game recompiled from your disc inside it. "
-                           "That only works on a Mac."));
-            return area.y + px(150);
-        }
-        else if (fixture ? app.iosToolMissing : !app.toolPresent("ios.py"))
-        {
-            unavailable(area, tr("The iPhone / iPad app is not available in this build"),
-                        tr("It needs tools/ios.py, which isn't in this folder. Update the program (Settings), or use the Android steps."));
-            return area.y + px(150);
+            ui::card(area);
+            float y = area.y + px(26);
+            const Rect r{area.x + px(26), y, area.w - px(52), 0};
+            ui::label(kFontSemibold, px(theme::type(21)), {r.x, y, r.w, px(30)}, theme::kText, tr("You need a Mac with Xcode to build for iOS"));
+            y += px(40);
         }
         else
         {
             if (!fixture && !app.iosAsked && !app.busy())
                 app.startIosStatus();
-            app.prefillIosDiscs();
-            ios = mob::iosEvaluate({true, app.ios, app.iosDevices, app.iosLines, app.iosChosen, app.iosDiscs.count("vcs") > 0,
-                                    app.iosDiscs.count("lcs") > 0, app.iosBuilt, app.iosInstalledRun, app.iosDiscPushed});
+            ios = mob::iosEvaluate({app.ios, app.iosDevices, app.iosLines, app.iosChosen, app.disc.ok, app.iosBuilt,
+                                    app.iosInstalledRun, app.iosDiscPushed || g.discAck});
             if (ios.checked)
             {
                 wiz = mob::iosWizard(ios);
                 ready = true;
             }
             else
-                return waiting(area, app.busy() && launcher::App::mobileKind(app.task->kind) ? tr("Checking Xcode, signing and your device...")
-                                                                                            : tr("Not checked yet."),
-                               tr("Check again"), [&app] { app.startIosStatus(); }, app.busy());
+                waiting(area, app.busy() && app.task->kind.rfind("ios_", 0) == 0 ? tr("Checking Xcode, signing and your device...") : tr("Not checked yet."),
+                        tr("Check again"), [&app] { app.startIosStatus(); }, app.busy());
         }
         if (!ready)
-            return y;
+            return bottom;
 
-        // a fixture asked for a step; else the first one that is not done
+        // a fixture asked for a step; else the first one
         if (!g.wantStep.empty())
         {
             for (size_t i = 0; i < wiz.steps.size(); ++i)
@@ -1041,47 +1070,75 @@ namespace screens
             g.wantStep.clear();
         }
         if (g.step[p] < 0 || g.step[p] >= int(wiz.steps.size()))
-            g.step[p] = wiz.first;
-        if (g.advanceAfter)
-        {
-            // a task that went well: on to the next step when this one is now done (unless it was left on purpose)
-            g.advanceAfter = false;
-            const size_t at = size_t(g.step[p]);
-            if (wiz.steps[at].done && at + 1 < wiz.steps.size() && !app.mobileNote.empty())
-                g.step[p] = int(at + 1);
-        }
+            g.step[p] = 0;
         const int cur = g.step[p];
+        shell.pagePos = p * 100 + cur;
 
         // ---- the rail, then the card ----
         Ctx c{app, {}, 0, !app.busy(), p, cur, &wiz};
-        const int clicked = drawRail({r.x, y, r.w, px(56)}, wiz, p, cur);
+        const int clicked = drawRail(core::cutTop(area, px(56)), wiz, p, cur);
         if (clicked >= 0 && clicked != cur)
-        {
             go(c, clicked);
-            app.mobileNote.clear();
-        }
-        y += px(62);
-        // the card's height is known only after its content is drawn: the content first, the card behind it a frame later
-        // would flicker, so the card is the page's own surface: a faint panel the same width
-        c.body = {r.x + px(18), y + px(18), r.w - px(36), 0};
-        c.y = y + px(18);
+        core::cutTop(area, px(6));
+        ui::card(area);
+        render::pushClip(area);
         g_footer = Footer();
-        static float cardH = 400;
-        ui::card({r.x, y, r.w, cardH});
+        const float footerH = g_footerH > 0 ? g_footerH : px(theme::touchFirst ? 80 : 72);
+        Rect inner{area.x + px(26), area.y + px(22), area.w - px(52), area.h - px(22)};
+        const Rect footer = core::cutBottom(inner, footerH);
+        rect({area.x, footer.y, area.w, 1}, theme::ink(0.05f));
+        const ui::Id scrollId = ui::id("#mobile-scroll", p * 10 + cur);
+        ui::beginScroll(scrollId, {area.x, inner.y, area.w, inner.h - px(4)});
+        c.body = inner;
+        c.y = inner.y;
+        c.scroll = scrollId;
         if (p == kAndroid)
             androidStep(c, flow);
+        else if (iosFileWay())
+            iosFileStep(c);
         else
             iosStep(c, ios);
-        drawFooter(c, cur + 1 == int(wiz.steps.size()));
-        const float h = c.y + px(14) - y;
-        if (std::abs(h - cardH) > 0.5f)
+        // a question that just opened sits at the top of the card: bring the top into view if the card was scrolled down
+        static std::string lastConfirm;
+        if (g.confirm != lastConfirm)
         {
-            cardH = h;
-            ui::keepAnimating();
+            lastConfirm = g.confirm;
+            if (!g.confirm.empty() && g.confirm != "disc")
+                ui::scrollIntoView(scrollId, inner.y, inner.y + px(40));
         }
-        // the step's state, in the card's top right corner
-        ui::statusBadge(ui::id("#mstepbadge", p * 10 + cur), r.right() - px(36), y + px(34), px(14),
-                        app.busy() ? ui::Status::Running : wiz.steps[size_t(cur)].done ? ui::Status::Good : ui::Status::Missing, cur + 1);
-        return y + cardH;
+        ui::endScroll(scrollId, c.y + px(16));
+        // the step's state, in the card's top right corner (it stays while the card scrolls)
+        const bool failed = shell.outcome.valid && !shell.outcome.ok && !shell.outcome.cancelled && g.outcomeAt == p * 100 + cur;
+        ui::statusBadge(ui::id("#mstepbadge", p * 10 + cur), area.right() - px(40), area.y + px(38), px(15),
+                        app.busy() ? ui::Status::Running : failed ? ui::Status::Failed : wiz.steps[size_t(cur)].done ? ui::Status::Good : ui::Status::Missing, cur + 1);
+        const float before = g_footerH;
+        drawFooter(c, footer.inset(0, px(10)), cur + 1 == int(wiz.steps.size()));
+        if (std::fabs(g_footerH - before) > 0.5f)
+            ui::keepAnimating(); // the footer changed its rows: once more with the room it needs
+        render::popClip();
+        return bottom;
+    }
+
+    void chooseApk(launcher::App &app)
+    {
+        shell.pending = [&app] {
+            std::filesystem::path picked;
+            if (platform::openFileDialog(picked, tr("Choose the Android app (APK)").c_str(), {{tr("Android app (*.apk)").c_str(), "*.apk"}}))
+            {
+                app.apkPath = launcher::pathText(picked);
+                app.phoneInstalledRun = false;
+                app.saveSettings();
+                app.startPhoneStatus();
+            }
+        };
+    }
+
+    std::vector<std::string> usbSteps()
+    {
+        return {tr("1. In Settings > About phone, tap Build number seven times."),
+                tr("2. Turn on USB debugging under Developer options."),
+                tr("3. Connect the phone with a data cable and choose File transfer."),
+                tr("4. On the phone, tick Always allow and tap Allow."),
+                tr("5. Choose Look again. Wireless debugging also works.")};
     }
 }

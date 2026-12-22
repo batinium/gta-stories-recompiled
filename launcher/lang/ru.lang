@@ -1,0 +1,2278 @@
+# Russian translation (polite "вы", imperatives on buttons).
+@code ru
+@name Русский
+@beta 1
+
+  ·  tap Trust on it	  ·  нажмите «Доверять»
+(default)	(по умолчанию)
+(in use)	(используется)
+(not a Windows DLL)	(это не Windows DLL)
+1. In Settings > About phone, tap Build number seven times.	1. Откройте Настройки > О телефоне и семь раз нажмите «Номер сборки».
+1. In Settings > General > VPN & Device Management, trust your Apple ID.	1. Откройте Настройки > Основные > VPN и управление устройством и доверьте свой Apple ID.
+2. Turn on Developer Mode in Settings > Privacy & Security.	2. Включите режим разработчика: Настройки > Конфиденциальность и безопасность.
+2. Turn on USB debugging under Developer options.	2. Включите отладку по USB в разделе «Для разработчиков».
+3. Connect the phone with a data cable and choose File transfer.	3. Подключите телефон кабелем для данных и выберите «Передача файлов».
+3. Open the app. It asks for your disc: choose the .iso in Files.	3. Откройте приложение. Оно спросит диск: выберите .iso в «Файлах».
+4. On the phone, tick Always allow and tap Allow.	4. На телефоне отметьте «Всегда разрешать» и нажмите «Разрешить».
+5. Choose Look again. Wireless debugging also works.	5. Нажмите «Искать снова». Отладка по Wi-Fi тоже подходит.
+A .cue file only describes the disc. Choose the .bin image it names (a plain one can be renamed to .iso), or make an .iso.	Файл .cue только описывает диск. Выберите образ .bin, который в нём указан (обычный можно переименовать в .iso), или создайте .iso.
+A .zip, .7z, .rar or folder with mods, or a PC game folder	.zip, .7z, .rar или папка с модами либо папка игры для ПК
+A copy of your settings to keep or share. No saves or personal details in it.	Копия ваших настроек, чтобы хранить или делиться. Без сохранений и личных данных.
+A download failed	Загрузка не удалась
+A download was blocked. You can save the file by hand instead.	Загрузка заблокирована. Вместо этого можно сохранить файл вручную.
+A download was blocked: save the files by hand	Загрузка заблокирована: сохраните файлы вручную
+A file is locked	Файл заблокирован
+A free Apple ID's app stops after 7 days. Install it again; saves stay.	Приложение с бесплатным Apple ID перестаёт работать через 7 дней. Установите его снова; сохранения останутся.
+A library the build needs.	Библиотека, нужная для сборки.
+A name for the mods that are on now	Название для включённых сейчас модов
+A newer build is ready.	Готова новая сборка.
+A newer version of the game (release page)	Новая версия игры (страница релиза)
+A pack note was left out: 	Одна заметка о пакете пропущена: 
+A path is too long	Слишком длинный путь
+A profile name is 1 to 80 characters.	Название профиля — от 1 до 80 символов.
+A program of the build stopped on an instruction this phone's processor doesn't have. Update the app to the newest version, then press Continue. If it stops the same way, make a report from the Logs page.	Программа сборки остановилась на инструкции, которой нет у процессора этого телефона. Обновите приложение до новейшей версии и нажмите «Продолжить». Если остановка повторится, сделайте отчёт на странице «Журналы».
+A program used an instruction this phone's processor doesn't have	Программа использовала инструкцию, которой нет у процессора этого телефона
+A program used an instruction this processor doesn't have	Программа использовала инструкцию, которой нет у этого процессора
+A ready-made APK from a release skips the build.	Готовый APK из релиза позволяет пропустить сборку.
+A save file, .psu, .max, .zip, memory card image or save folder. Your saves are backed up first.	Файл сохранения, .psu, .max, .zip, образ карты памяти или папка сохранения. Сначала делается копия ваших сохранений.
+A source library couldn't be fetched	Не удалось получить библиотеку исходников
+A task	Задача
+A text file is there: it is replaced	Текстовый файл уже есть: он будет заменён
+A tool couldn't run	Не удалось запустить инструмент
+ABOUT	О ПРОГРАММЕ
+ABOUT ACHIEVEMENTS	О ДОСТИЖЕНИЯХ
+ACHIEVEMENTS	ДОСТИЖЕНИЯ
+ANDROID	ANDROID
+ANDROID BUILD TOOLS (ONLY TO BUILD THE PHONE APP)	ИНСТРУМЕНТЫ СБОРКИ ANDROID (ТОЛЬКО ДЛЯ СБОРКИ ПРИЛОЖЕНИЯ)
+APK (built here)	APK (собран здесь)
+APK (prebuilt)	APK (готовый)
+APPEARANCE	ВНЕШНИЙ ВИД
+AT START-UP	ПРИ ЗАПУСКЕ
+Accept USB debugging on the phone, then try again.	Разрешите отладку по USB на телефоне и повторите.
+Accept and download ({0} MB)	Принять и загрузить ({0} МБ)
+Accept the question on the phone, then look again.	Подтвердите запрос на телефоне и нажмите «Искать снова».
+Achievements	Достижения
+Achievements are off until you close the game.	Достижения отключены, пока вы не закроете игру.
+Achievements: sign in again	Достижения: войдите снова
+Achievements: signed in as {0}	Достижения: вы вошли как {0}
+Active	Активно
+Add "C++ Clang tools for Windows" in the Visual Studio Installer.	Добавьте «C++ Clang tools for Windows» в Visual Studio Installer.
+Add NDK 28.2.13676358 and CMake 3.31.5 in Android Studio's SDK Manager.	Добавьте NDK 28.2.13676358 и CMake 3.31.5 в SDK Manager Android Studio.
+Add a language	Добавить язык
+Add a language: choose its .gxt text file	Добавить язык: выберите его текстовый файл .gxt
+Add a language: choose the folder with its text file	Добавить язык: выберите папку с его текстовым файлом
+Add one only if the problem is easier to see than describe.	Добавляйте, только если проблему проще показать, чем описать.
+Add the Clang tools	Добавить инструменты Clang
+Add the game pack first	Сначала добавьте пакет игры
+Add the language	Добавить язык
+Add your Apple ID in Xcode > Settings > Accounts, then check again.	Добавьте свой Apple ID в Xcode > Settings > Accounts и проверьте снова.
+Add your Apple ID in Xcode. With a free one, the app stops after 7 days.	Добавьте свой Apple ID в Xcode. С бесплатным приложение перестаёт работать через 7 дней.
+Got San Andreas on PC? Look in its text folder for french.gxt, german.gxt, italian.gxt or spanish.gxt.	Есть San Andreas на ПК? Поищите french.gxt, german.gxt, italian.gxt или spanish.gxt в её папке text.
+On Steam, right-click the game, then Manage > Browse local files.	В Steam: правый клик по игре, затем Управление > Просмотреть локальные файлы.
+It has to be the old San Andreas. The Definitive Edition doesn't have these files.	Нужна старая San Andreas. В Definitive Edition этих файлов нет.
+European PS2 discs have them too, in the TEXT folder.	На европейских дисках для PS2 они тоже есть, в папке TEXT.
+Fan translations work as well. Pick the language that has the same accents as yours.	Фанатские переводы тоже подойдут. Выберите язык с теми же буквами, что и в вашем.
+This file is from the PC game. That's fine, you'll still see the right buttons.	Этот файл из игры для ПК. Ничего страшного, кнопки всё равно будут правильные.
+Address {0}, but no code. That works only if your friend plays without one.	Адрес {0}, но без кода. Это сработает, только если друг играет без кода.
+Adds a frame between two game frames. Needs macOS 26; best at 45 FPS or more.	Добавляет кадр между двумя кадрами игры. Нужна macOS 26; лучше при 45 FPS и выше.
+After the install	После установки
+All	Все
+All ({0})	Все ({0})
+All files	Все файлы
+All mods	Все моды
+All {0}	Все {0}
+Allow script access	Разрешить доступ к скриптам
+Allowing script access for {0}	Разрешаем доступ к скриптам для {0}
+Already building there	Там уже идёт сборка
+Already installed: {0}. Switch this on to replace it.	Уже установлено: {0}. Включите, чтобы заменить.
+Already installed: {0}. This replaces it.	Уже установлено: {0}. Будет заменено.
+Also in the folder: {0}	Ещё в папке: {0}
+Always dark.	Всегда тёмная.
+Always light.	Всегда светлая.
+An Android tool didn't install	Не удалось установить инструмент Android
+An update was interrupted. The previous version is back.	Обновление было прервано. Прежняя версия возвращена.
+Android	Android
+Android NDK 28.2.13676358, CMake 3.31.5 and platform tools	Android NDK 28.2.13676358, CMake 3.31.5 и platform tools
+Android app (*.apk)	Приложение Android (*.apk)
+Android command-line tools	Инструменты командной строки Android
+Android needs the app and a game pack made from your disc on this computer.	Для Android нужны приложение и пакет игры, собранный из вашего диска на этом компьютере.
+Android phones and tablets	Телефоны и планшеты Android
+Android's time limit for background work was reached. Open the app and press Continue.	Достигнут лимит времени Android на фоновую работу. Откройте приложение и нажмите «Продолжить».
+Android's time limit for background work was reached. Open the app and press Continue: it goes on from where it was.	Достигнут лимит времени Android на фоновую работу. Откройте приложение и нажмите «Продолжить»: работа пойдёт с того же места.
+Anims	Аним.
+Another pack	Другой пакет
+Another pack format	Другой формат пакета
+Another update may be running. Try again later, or use "Install in a terminal".	Возможно, идёт другое обновление. Повторите позже или выберите «Установить в терминале».
+Antivirus or cloud sync often causes this. Build again, or move the folder.	Часто виноват антивирус или облачная синхронизация. Соберите снова или перенесите папку.
+Anyone who wants to update while GitHub is blocked	Для тех, кто хочет обновиться, пока GitHub заблокирован
+Anything you want to remember about it	Всё, что хочется о нём запомнить
+App	Приложение
+Apple's Command Line Tools aren't installed	Инструменты командной строки Apple не установлены
+Applies at the next start	Применится при следующем запуске
+Applies the next time the game starts.	Применится при следующем запуске игры.
+Archives and folders put here are installed when the game starts, or press "{0}".	Архивы и папки отсюда устанавливаются при запуске игры, либо нажмите «{0}».
+As a .psu file	Как файл .psu
+As a zip (the save folder)	Как zip (папка сохранения)
+Audio	Звук
+Author unknown	Автор неизвестен
+Automatic	Автоматически
+BACKUPS	КОПИИ
+BUG CAPTURE	СНИМОК БАГА
+BUILD TOOLS	ИНСТРУМЕНТЫ СБОРКИ
+BUILD TOOLS FOR ANDROID	ИНСТРУМЕНТЫ СБОРКИ ДЛЯ ANDROID
+Back	Назад
+Back to how it was before	Вернуть как было
+Back to the disc	К диску
+Back up now	Создать копию
+Back up the key	Копия ключа
+Back up the key to	Копия ключа в
+Back up this key and never share it. Without it you can't update your app, and users would lose their saves reinstalling.	Сохраните копию этого ключа и никому её не показывайте. Без него приложение не обновить, а игроки при переустановке потеряют сохранения.
+Back up your signing key now. Without it, your app can't be updated.	Сохраните копию ключа подписи сейчас. Без него приложение не обновить.
+Backing up your saves	Резервное копирование сохранений
+Backing up your signing key	Резервное копирование ключа подписи
+Because {0}.	Потому что {0}.
+Best at 60 FPS or more. 3x and 4x need an RTX 50 card.	Лучше при 60 FPS и выше. Для 3x и 4x нужна карта RTX 50.
+Beta	Бета
+Beta: a new translation that may have mistakes. Found one? Open the issue page and name the text.	Бета: новый перевод, в нём возможны ошибки. Нашли ошибку? Откройте страницу задач и назовите текст.
+Boot log	Журнал запуска
+Boot logs folder	Папка журналов запуска
+Bring the game pack from your computer and choose it here.	Перенесите пакет игры с компьютера и выберите его здесь.
+Bug capture	Снимок бага
+Bug captures	Снимки багов
+Bug captures ({0})	Снимки багов ({0})
+Bugs {0}	Баги {0}
+Build again	Собрать снова
+Build again so it matches this computer's processor.	Соберите снова, чтобы сборка подошла процессору этого компьютера.
+Build again to check for DLSS.	Соберите снова, чтобы проверить DLSS.
+Build anyway	Всё равно собрать
+Build folder	Папка сборки
+Build folder changed: {0}	Папка сборки изменена: {0}
+Build for iPhone / iPad	Собрать для iPhone / iPad
+Build here	Собрать здесь
+Build here?	Собрать здесь?
+Build information	О сборке
+Build log	Журнал сборки
+Build on this phone	Собрать на этом телефоне
+Build the app	Собрать приложение
+Build the app here, or use a ready-made APK.	Соберите приложение здесь или возьмите готовый APK.
+Build the app or use a ready-made APK.	Соберите приложение или возьмите готовый APK.
+Build the game	Собрать игру
+Build the game again to add DLSS.	Соберите игру снова, чтобы добавить DLSS.
+Build the game in Setup first, then come back.	Сначала соберите игру в «Установке», потом возвращайтесь.
+Build the release APK	Собрать релизный APK
+Build tools	Утилиты
+Build with Vulkan	Собрать с Vulkan
+Building	Сборка
+Building for iPhone / iPad	Сборка для iPhone / iPad
+Building the Android app	Сборка приложения Android
+The pack for {0} is being built now. This one can start after it.	Сейчас создаётся пакет для {0}. Этот можно начать после него.
+Building the game pack	Сборка пакета игры
+Building the game piece by piece. This is the long part.	Игра собирается по частям. Это самый долгий этап.
+Building the release APK	Сборка релизного APK
+Building...	Сборка...
+Builds much faster, but the game runs a bit slower.	Собирается намного быстрее, но игра работает чуть медленнее.
+Builds the Android app.	Собирает приложение Android.
+Builds the app from your disc and signs it with your Apple ID.	Собирает приложение из вашего диска и подписывает вашим Apple ID.
+Built from this version ({0}). Press Play.	Собрано из этой версии ({0}). Нажмите «Играть».
+Built from your disc with Xcode. Don't share it.	Собирается с вашего диска в Xcode. Не делитесь ей.
+Built from your own disc	Собрано с вашего диска
+Built here: {0}	Собрано здесь: {0}
+Built just now	Только что собрано
+Built yesterday	Собрано вчера
+Built {0} day ago	Собрано {0} дн. назад
+Built {0} days ago	Собрано {0} дн. назад
+Built {0} hour ago	Собрано {0} ч назад
+Built {0} hours ago	Собрано {0} ч назад
+Built {0} minute ago	Собрано {0} мин назад
+Built {0} minutes ago	Собрано {0} мин назад
+Built, up to date	Собрано, актуально
+Built. It contains your game code, so don't share it.	Собрано. Внутри ваш игровой код, не делитесь им.
+Bundled with this release	Входит в этот релиз
+CAPTURE	СНИМОК
+CHECKS	ПРОВЕРКИ
+CHOSEN	ВЫБРАНО
+CLEO scripts	Скрипты CLEO
+CMake 4.4.5 (Linux ARM64)	CMake 4.4.5 (Linux ARM64)
+CMake 4.4.5 (Linux x86-64)	CMake 4.4.5 (Linux x86-64)
+CMake 4.4.5 (Windows)	CMake 4.4.5 (Windows)
+CMake 4.4.5 (macOS)	CMake 4.4.5 (macOS)
+CMake wasn't found and couldn't be downloaded	CMake не найден и не загрузился
+CONNECT YOUR PHONE	ПОДКЛЮЧИТЕ ТЕЛЕФОН
+CUT OFF	ОБРЕЗАНО
+Can't build there	Там нельзя собрать
+Can't copy: {0}	Не удалось скопировать: {0}
+Can't reach RetroAchievements. Check your connection.	RetroAchievements недоступен. Проверьте соединение.
+Cancel	Отмена
+Cars	Автомобили
+Cars, characters, weapons, menus, sounds and map fixes.	Машины, персонажи, оружие, меню, звуки и исправления карты.
+Category	Категория
+Change build folder	Сменить папку сборки
+Change folder	Сменить папку
+Changing the build folder	Смена папки сборки
+Changing the data folder	Смена папки данных
+Check	Проверить
+Check again	Проверить
+Check all	Проверить всё
+Check for updates	Проверить обновления
+Check now	Проверить сейчас
+Check the cable and choose File transfer on the phone.	Проверьте кабель и выберите «Передача файлов» на телефоне.
+Check the file	Проверка файла
+Check the free space	Проверка свободного места
+Check your computer's clock and time zone, then build again.	Проверьте часы и часовой пояс компьютера, затем соберите снова.
+Check your internet connection and try again.	Проверьте подключение к интернету и повторите.
+Checked.	Проверено.
+Checking	Проверка
+Checking Xcode, signing and the device	Проверка Xcode, подписи и устройства
+Checking Xcode, signing and your device...	Проверка Xcode, подписи и вашего устройства...
+Checking the Android tools and the phone...	Проверка инструментов Android и телефона...
+Checking the build tools	Проверка инструментов сборки
+Checking the download	Проверка загрузки
+Checking the folder	Проверка папки
+Checking this computer for Android	Проверка этого компьютера для Android
+Checking this computer...	Проверка этого компьютера...
+Checking this copy	Проверка этой копии
+Checking this copy...	Проверка этой копии...
+Checking your disc.	Проверка вашего диска.
+Checking your setup failed	Проверить настройку не удалось
+Checking...	Проверка...
+Checks GitHub once a day. Nothing about you is sent.	Проверяет GitHub раз в день. О вас ничего не отправляется.
+Choose Build for iPhone / iPad first.	Сначала выберите «Собрать для iPhone / iPad».
+Choose DLSS as the upscaler to use it.	Чтобы использовать DLSS, выберите его как апскейлер.
+Choose File transfer on the phone, then try again.	Выберите «Передача файлов» на телефоне и повторите.
+Choose Lossless.dll...	Выбрать Lossless.dll...
+Choose Vulkan as the renderer: DLSS runs on Vulkan only.	Выберите Vulkan как рендерер: DLSS работает только на Vulkan.
+Choose a connected iPhone or iPad instead.	Лучше выберите подключённый iPhone или iPad.
+Choose a disc image	Выберите образ диска
+Choose a file...	Выбрать файл...
+Choose a folder...	Выбрать папку...
+Choose a game pack	Выберите пакет игры
+Choose a real iPhone or iPad for the app.	Выберите настоящий iPhone или iPad для приложения.
+Choose a save, a .psu file, a zip or a memory card image	Выберите сохранение, файл .psu, zip или образ карты памяти
+Choose a text file...	Выбрать текстовый файл...
+Choose another	Выбрать другое
+Choose another Lossless.dll...	Выбрать другой Lossless.dll...
+Choose another folder for the build.	Выберите другую папку для сборки.
+With 5 or more, host on a computer with a fast line: your game sends everything to everybody.	Если вас 5 или больше, создавайте игру на компьютере с быстрым каналом: ваша игра отправляет всё всем.
+Choose one of the four slots.	Выберите один из четырёх слотов.
+Choose the {0} file the launcher made on your computer.	Выберите файл {0}, который лаунчер создал на вашем компьютере.
+Choose the APK file	Выберите файл APK
+Choose the Android app (APK)	Выберите приложение Android (APK)
+Choose the data folder	Выберите папку данных
+Choose the downloaded .zip	Выберите скачанный .zip
+Choose the file	Выберите файл
+Choose the game pack	Выберите пакет игры
+Choose the game pack first.	Сначала выберите пакет игры.
+Choose the pack	Выберите пакет
+Choose the phone to use below.	Ниже выберите телефон.
+Choose the save folder (or the memory card folder)	Выберите папку сохранения (или папку карты памяти)
+Choose the unpacked pack's folder	Выберите папку распакованного пакета
+Choose the whole disc image (.iso), not just {0}.	Выберите образ диска целиком (.iso), а не только {0}.
+Choose where to build the game	Выберите, где собрать игру
+Choose where to send the report.	Выберите, куда отправить отчёт.
+Choose your .iso	Выберите свой .iso
+Choose your {0} disc (PS2, USA, {1})	Выберите свой диск {0} (PS2, USA, {1})
+Choose your Lossless.dll	Выберите свой Lossless.dll
+Choose your disc	Выберите свой диск
+Choose your disc again on the Disc step.	Выберите диск ещё раз на шаге «Диск».
+Choose your disc first.	Сначала выберите свой диск.
+Choose your disc image first	Сначала выберите образ диска
+Choose your disc, then build again.	Выберите свой диск и соберите снова.
+Choose your own PS2 disc image of {0} (USA, {1}).	Выберите свой образ PS2-диска {0} (USA, {1}).
+Choose your team in Xcode > Settings > Accounts, then check again.	Выберите свою команду в Xcode > Settings > Accounts и проверьте снова.
+Choosing Vulkan needs a new build (a few minutes).	Для выбора Vulkan нужна новая сборка (несколько минут).
+Chosen and checked	Выбрано и проверено
+Cleaning up	Очистка
+Clear	Очистить
+Clear filters	Сбросить фильтры
+Close	Закрыть
+Close (Esc)	Закрыть (Esc)
+Close a panel or dialog	Закрыть панель или окно
+Close other programs and build again.	Закройте другие программы и соберите снова.
+Close the game first.	Сначала закройте игру.
+Close the launcher	Закрыть лаунчер
+Close the launcher and run start.sh (start-windows.bat on Windows).	Закройте лаунчер и запустите start.sh (start-windows.bat в Windows).
+Collecting and scrubbing the files...	Собираем файлы и стираем личное...
+Commit	Коммит
+Compile	Компиляция
+Compiler	Компилятор
+Computer	Компьютер
+Computer model, system and graphics card. No serial numbers.	Модель компьютера, система и видеокарта. Без серийных номеров.
+Computer ready	Компьютер готов
+Configure log	Журнал настройки
+Conflicts	Конфликты
+Connect and choose your iPhone or iPad first.	Сначала подключите и выберите iPhone или iPad.
+Connect and unlock it. On Android allow USB debugging; on iPhone tap Trust and turn on Developer Mode.	Подключите и разблокируйте его. На Android разрешите отладку по USB; на iPhone нажмите «Доверять» и включите режим разработчика.
+Connect and unlock the phone, then follow these steps.	Подключите и разблокируйте телефон, затем выполните эти шаги.
+Connect and unlock your iPhone or iPad, tap Trust and turn on Developer Mode.	Подключите и разблокируйте iPhone или iPad, нажмите «Доверять» и включите режим разработчика.
+Connected and allowed: {0}, Android {1}	Подключено и разрешено: {0}, Android {1}
+Contents	Содержимое
+Continue	Продолжить
+Continue setup	Продолжить настройку
+Convert this {0} image to .iso on a computer first (for example with AnyBurn or ImgBurn).	Сначала преобразуйте этот образ {0} в .iso на компьютере (например, в AnyBurn или ImgBurn).
+Copied	Скопировано
+Copied to {0}	Скопировано в {0}
+Copied to {0}.	Скопировано в {0}.
+Copied.	Скопировано.
+Copied. Paste it into your bug report.	Скопировано. Вставьте это в отчёт об ошибке.
+Copied: version, system, GPU and the last error. No names.	Скопировано: версия, система, видеокарта и последняя ошибка. Без имён.
+Copies the disc ({0}) into the data folder ({1} free). The original stays.	Копирует диск ({0}) в папку данных (свободно {1}). Оригинал остаётся.
+Copies your disc ({0}) to the device. It needs that much free space.	Копирует ваш диск ({0}) на устройство. Нужно столько свободного места.
+Copies {0} of your data to {1} ({2} free). Nothing is deleted.	Копирует {0} ваших данных в {1} (свободно {2}). Ничего не удаляется.
+Copy	Копировать
+Copy a short summary	Копировать краткую сводку
+Copy address	Копировать адрес
+Copy disc to device	Копировать диск на устройство
+Copy folder path	Копировать путь к папке
+Copy from a DVD drive	Копировать с DVD-привода
+Copy invite	Копировать приглашение
+Copy log	Копировать журнал
+Copy now	Копировать сейчас
+Copy path	Копировать путь
+Copy summary	Копировать сводку
+Copy the APK to	Скопировать APK в
+Copy the APK to a folder	Скопировать APK в папку
+Copy the app and the pack to	Скопировать приложение и пакет в
+Copy the disc	Скопировать диск
+Copy the disc now	Скопировать диск сейчас
+Copy the disc to the data folder	Скопировать диск в папку данных
+Copy the disc to the device over the cable (advanced)	Скопировать диск на устройство по кабелю (для опытных)
+Copy the name to search for	Скопировать название для поиска
+Copy the path	Скопировать путь
+Copy to .iso...	Копировать в .iso...
+Copy to a folder	Скопировать в папку
+Copying the app and the pack	Копирование приложения и пакета
+Copying the disc	Копирование диска
+Copying the disc to the iPhone / iPad	Копирование диска на iPhone / iPad
+Copying your data	Копирование ваших данных
+Couldn't check	Не удалось проверить
+Couldn't check Xcode.	Не удалось проверить Xcode.
+Couldn't check for updates	Не удалось проверить обновления
+Couldn't copy the game's source into {0}. Is the drive full?	Не удалось скопировать исходники игры в {0}. Диск заполнен?
+Couldn't copy: no clipboard.	Не удалось скопировать: нет буфера обмена.
+Couldn't delete it: {0}	Не удалось удалить: {0}
+Couldn't do that: {0}	Не удалось выполнить: {0}
+Couldn't export: {0}	Не удалось экспортировать: {0}
+Couldn't go back: {0}	Не удалось откатить: {0}
+Couldn't make the report.	Не удалось создать отчёт.
+Couldn't make the report. See the task log.	Не удалось создать отчёт. Смотрите журнал задачи.
+Couldn't make the report: {0}	Не удалось создать отчёт: {0}
+Couldn't open the share menu. Copy the invite instead.	Не удалось открыть меню «Поделиться». Скопируйте приглашение.
+Couldn't open the share sheet. The report is still in its folder.	Не удалось открыть окно «Поделиться». Отчёт остался в своей папке.
+Couldn't reach the clipboard.	Нет доступа к буферу обмена.
+Couldn't read the pack	Не удалось прочитать пакет
+Couldn't save the choice. Is {0} read-only?	Не удалось сохранить выбор. Файл {0} только для чтения?
+Couldn't start the report.	Не удалось начать отчёт.
+Couldn't store the pack	Не удалось сохранить пакет
+Couldn't write the file to the languages folder.	Не удалось записать файл в папку языков.
+Couldn't write {0}. Is the folder read-only?	Не удалось записать {0}. Папка только для чтения?
+Crash or freeze report	Отчёт о сбое или зависании
+Crash reports	Отчёты о сбоях
+Create my signing key	Создать мой ключ подписи
+Create the key	Создать ключ
+Create the key first.	Сначала создайте ключ.
+Create the provisioning profile on the Mobile page first.	Сначала создайте профиль подготовки на странице «Мобильное».
+Create the provisioning profile...	Создать профиль подготовки...
+Create your signing key first.	Сначала создайте ключ подписи.
+Creating the app's provisioning profile	Создание профиля подготовки приложения
+Creating your signing key	Создание вашего ключа подписи
+DEBUG	ОТЛАДКА
+DEFAULT	ПО УМОЛЧАНИЮ
+DEVELOPER MODE	РЕЖИМ РАЗРАБОТЧИКА
+DEVICE	УСТРОЙСТВО
+DIDN'T WORK	НЕ ВЫШЛО
+DLSS	DLSS
+DLSS files downloaded: the build adds DLSS	Файлы DLSS загружены: сборка добавит DLSS
+DLSS files missing	Файлов DLSS нет
+DONE	ГОТОВО
+DOWNLOADS	ЗАГРУЗКИ
+DOWNLOADS BLOCKED	ЗАГРУЗКИ ЗАБЛОКИРОВАНЫ
+Dark	Тёмная
+Data	Данные
+Data folder	Папка данных
+Debug overlay	Отладочный оверлей
+Decompress this {0} file to .iso on a computer first with maxcso: maxcso --decompress game{0} -o game.iso	Сначала распакуйте этот файл {0} в .iso на компьютере с помощью maxcso: maxcso --decompress game{0} -o game.iso
+Delete	Удалить
+Delete the old copy	Удалить старую копию
+Delete the profile {0}? The mods are not changed.	Удалить профиль {0}? Моды не изменятся.
+Delete the selected profile	Удалить выбранный профиль
+Delete this capture and everything in its folder? This can't be undone.	Удалить этот снимок и всё в его папке? Это нельзя отменить.
+Delete this file	Удалить этот файл
+Delete this file, then copy the whole disc image again.	Удалите этот файл и скопируйте образ диска целиком снова.
+Delete this photo? This can't be undone.	Удалить это фото? Это нельзя отменить.
+Delete this screenshot? This can't be undone.	Удалить этот скриншот? Это нельзя отменить.
+Delete this video? This can't be undone.	Удалить это видео? Это нельзя отменить.
+Deleted {0}	Удалено: {0}
+Deleted.	Удалено.
+Describe the problem and drag the zip into the issue. You need a GitHub account.	Опишите проблему и перетащите zip в задачу. Нужна учётная запись GitHub.
+Details	Подробности
+Developer Mode is off on the device	На устройстве выключен режим разработчика
+Device	Устройство
+Device and system	Устройство и система
+Device check	Проверка устройства
+Direct3D 11 (recommended)	Direct3D 11 (рекомендуется)
+Direct3D 11: works on every PC.	Direct3D 11: работает на любом ПК.
+Disable all	Выключить все
+Disc	Диск
+Disc image (*.iso)	Образ диска (*.iso)
+Disc verified: {0}	Диск проверен: {0}
+Dismiss	Скрыть
+Display name	Отображаемое имя
+Do it by hand	Сделать вручную
+Does not work	Не работает
+Doesn't match	Не совпадает
+Done	Готово
+Done here. Continue on the phone.	Здесь всё готово. Продолжайте на телефоне.
+Done in {0}.	Готово за {0}.
+Done in {0}. The game is ready.	Готово за {0}. Игра готова.
+Done. It applies at the next start.	Готово. Применится при следующем запуске.
+Download and build	Загрузить и собрать
+Download it	Скачайте
+Download the newest APK to update the app.	Загрузите новейший APK, чтобы обновить приложение.
+Download the newest release and install it as you did before. Your saves, mods and settings stay.	Загрузите новейший релиз и установите его так же, как раньше. Сохранения, моды и настройки останутся.
+Download: {0}	Загрузка: {0}
+Downloading the new source	Загрузка новых исходников
+Downloading the programs that build the game.	Загрузка программ, которые собирают игру.
+Downloads	Загрузки
+Downloads NVIDIA Streamline {0} ({1} MB) from {2} and copies its DLLs next to the game.	Загружает NVIDIA Streamline {0} ({1} МБ) с {2} и копирует его DLL рядом с игрой.
+Downloads blocked? Install manually	Не скачивается? Вручную
+Downloads blocked? Save these files in a browser and put them in the folders shown.	Загрузки заблокированы? Сохраните эти файлы в браузере и положите в показанные папки.
+Downloads the missing Android build tools into this app's folder. You accept Google's licence first.	Загружает недостающие инструменты сборки Android в папку этого приложения. Сначала вы принимаете лицензию Google.
+Drop .zip, .7z, .rar files, folders or mod files here	Перетащите сюда файлы .zip, .7z, .rar, папки или файлы модов
+Drop to install	Отпустите, чтобы установить
+Drop to use it	Отпустите, чтобы использовать
+ELF ONLY	ТОЛЬКО ELF
+Each press shows the next page: performance, target, info, boxes	Каждое нажатие показывает следующую страницу: производительность, цель, сведения, рамки
+Each setting is in the game: F2 > Graphics.	Все настройки по отдельности есть в игре: F2 > Graphics.
+Edit name, category and note	Изменить название, категорию и заметку
+Edit {0}	Изменить {0}
+Empty: the mod's own name	Пусто: собственное название мода
+Enable all	Включить все
+Everything else	Всё остальное
+Everything is ready	Всё готово
+Experimental. PC plugins (.asi, .dll) don't run.	Экспериментально. Плагины для ПК (.asi, .dll) не работают.
+Export	Экспорт
+Export / share	Экспорт / поделиться
+Export as a memory card image (.ps2)	Экспорт как образ карты памяти (.ps2)
+Export as one file	Экспорт одним файлом
+Export mod names and profiles	Экспортировать названия модов и профили
+Export my saves (zip)	Экспортировать мои сохранения (zip)
+Export the boot log	Экспортировать журнал запуска
+Export the report to	Экспортировать отчёт в
+Export the save to	Экспортировать сохранение в
+Export the saves to	Экспортировать сохранения в
+Export to Desktop	Экспорт на рабочий стол
+Export to...	Экспорт в...
+Export...	Экспорт...
+Exported to {0}	Экспортировано в {0}
+Exported to {0} (names and profiles, no mod files)	Экспортировано в {0} (названия и профили, без файлов модов)
+Exported {0}	Экспортировано: {0}
+Exporting a save	Экспорт сохранения
+Exporting your saves	Экспорт ваших сохранений
+Exporting your saves as a memory card image	Экспорт ваших сохранений как образа карты памяти
+Extract the .iso from this archive first (7-Zip on Windows, the Archive Utility on a Mac, unzip or 7z on Linux).	Сначала извлеките .iso из этого архива (7-Zip в Windows, «Утилита архивации» на Mac, unzip или 7z в Linux).
+FFmpeg 7.1 (prebuilt, Windows)	FFmpeg 7.1 (готовый, Windows)
+FFmpeg 7.1.2 (source, macOS)	FFmpeg 7.1.2 (исходники, macOS)
+FRAME GENERATION (LOSSLESS SCALING)	ГЕНЕРАЦИЯ КАДРОВ (LOSSLESS SCALING)
+Fastest	Самый быстрый
+File found, not checked yet	Файл найден, ещё не проверен
+File not found	Файл не найден
+File not found: {0}	Файл не найден: {0}
+File: {0}	Файл: {0}
+Files	Файлы
+Files are missing from {0} ({1}). Update the folder or build the launcher again.	В {0} не хватает файлов ({1}). Обновите папку или соберите лаунчер снова.
+Filters	Фильтры
+Fingerprint {0}	Отпечаток {0}
+Finish	Завершение
+Finish the setup first	Сначала завершите настройку
+First it downloads the build tools: about {0} MB from {1} (Termux, a free software project). Mobile data may cost money.	Сначала загружаются инструменты сборки: около {0} МБ с {1} (Termux, свободный проект). Мобильный интернет может быть платным.
+Folder	Папка
+Folder above	На папку выше
+Folder: {0}. Only the name shown here changes.	Папка: {0}. Меняется только показанное здесь имя.
+Follows your system (now dark).	Как в системе (сейчас тёмная).
+Follows your system (now light).	Как в системе (сейчас светлая).
+For testers: the newest code, which may be unfinished.	Для тестировщиков: новейший код, возможно, недоделанный.
+Frame generation	Генерация кадров
+Free	Свободно
+Free some space (a build needs about 3 GB), then build again.	Освободите место (для сборки нужно около 3 ГБ) и соберите снова.
+Free some space and try again.	Освободите место и повторите.
+Free some space on the computer or phone, then try again.	Освободите место на компьютере или телефоне и повторите.
+Free space	Свободное место
+Free tools that build the game from your disc.	Бесплатные инструменты, которые собирают игру с вашего диска.
+From your languages folder	Из вашей папки языков
+GPU driver	Драйвер видеокарты
+GPU not checked	Видеокарта не проверена
+GRAPHICS	ГРАФИКА
+{0}: problem report	{0}: отчёт о проблеме
+{0}: your saves	{0}: ваши сохранения
+Gallery	Галерея
+Game	Игра
+Game keys	Клавиши игры
+Game language	Язык игры
+Game language saved.	Язык игры сохранён.
+Game logs	Журналы игры
+Game pack	Пакет игры
+Game pack (*{0})	Пакет игры (*{0})
+Game pack build stopped	Сборка остановлена
+Game pack built. Open the app.	Пакет игры собран. Откройте приложение.
+Game pack imported	Пакет игры импортирован
+Game status and a problem report	Состояние игры и отчёт о проблеме
+Get DLSS files...	Получить файлы DLSS...
+Get the newest release by hand if GitHub is blocked.	Если GitHub заблокирован, загрузите новейший релиз вручную.
+Get the update	Получить обновление
+Getting the DLSS files	Получение файлов DLSS
+Getting the DLSS files...	Получение файлов DLSS...
+Getting the compiler ready.	Подготовка компилятора.
+Go back to the previous version	Вернуться к прежней версии
+Google's installer for the Android SDK, version 21.0: newer ones no longer accept the licences. On a Mac or Linux, put mac or linux in place of win in the address.	Установщик Google для Android SDK, версия 21.0: новые версии больше не принимают лицензии. На Mac или Linux замените win в адресе на mac или linux.
+Google's licences	Лицензии Google
+Google's licences aren't accepted yet	Лицензии Google ещё не приняты
+Google's licences to accept: {0}. They cover the Android SDK and NDK.	Лицензии Google, которые нужно принять: {0}. Они относятся к Android SDK и NDK.
+Got it	Понятно
+Gradle 8.14.3	Gradle 8.14.3
+Gradle and the Android tools run on Java 17.	Gradle и инструменты Android работают на Java 17.
+Graphics, sound and controls are in the game's pause menu.	Графика, звук и управление находятся в меню паузы игры.
+Graphics, sound and controls are in the game: press {0}.	Графика, звук и управление находятся в игре: нажмите {0}.
+HD textures for the whole map.	HD-текстуры для всей карты.
+Have the file? Install manually	Есть файл? Установите вручную
+Heads up	Внимание
+Help	Справка
+Hide	Скрыть
+Hide details	Скрыть подробности
+Hide the readme	Скрыть readme
+Home folder	Домашняя папка
+How a smaller picture is scaled up.	Как увеличивается уменьшенная картинка.
+How a smaller picture is scaled up. MetalFX temporal is sharpest.	Как увеличивается меньшая картинка. Самый чёткий: MetalFX temporal.
+How it works	Как это работает
+I accept: install	Принимаю: установить
+IMPORT AND EXPORT	ИМПОРТ И ЭКСПОРТ
+IN PROGRESS	ВЫПОЛНЯЕТСЯ
+INTERFACE SIZE	РАЗМЕР ИНТЕРФЕЙСА
+IPHONE AND IPAD	IPHONE И IPAD
+If downloads are blocked, you can save the files by hand.	Если загрузки заблокированы, сохраните файлы вручную.
+If frame rate drops, set Render resolution to 67 % in the game (F2 > Display).	Если частота кадров падает, поставьте в игре Render resolution 67 % (F2 > Display).
+If something fails, make a report from the Logs page.	Если что-то не вышло, создайте отчёт на странице «Журналы».
+If you stop halfway, the game can't read the disc until you copy it again.	Если прервать копирование, игра не прочитает диск, пока не скопировать его заново.
+Import a PS2 or PC save	Импорт сохранения PS2 или ПК
+Import a save folder	Импорт папки сохранения
+Import from the imports folder	Импорт из папки импорта
+Import mod names and profiles	Импортировать названия модов и профили
+Import...	Импорт...
+Imported {0}	Импортировано: {0}
+Imported: {0} mods, {1} new and {2} replaced profiles	Импортировано: модов {0}, новых профилей {1}, заменённых {2}
+Importing a save	Импорт сохранения
+In Android Studio's SDK Manager, install NDK 28.2.13676358, CMake 3.31.5, Platform-Tools, Platform 35 and Build-Tools 36.0.0. Then set ANDROID_HOME to the SDK folder.	В SDK Manager Android Studio установите NDK 28.2.13676358, CMake 3.31.5, Platform-Tools, Platform 35 и Build-Tools 36.0.0. Затем укажите папку SDK в ANDROID_HOME.
+In it:	Что в нём:
+In the Visual Studio Installer, add "Desktop development with C++" and "C++ Clang tools for Windows".	В Visual Studio Installer добавьте «Desktop development with C++» и «C++ Clang tools for Windows».
+In the game: bug capture	В игре: снимок бага
+In the game: performance overlay	В игре: оверлей производительности
+In the game: record video	В игре: запись видео
+In the game: report page	В игре: страница отчёта
+In the game: screenshot	В игре: скриншот
+In the game: settings	В игре: настройки
+In the game: trainer	В игре: трейнер
+Inbox	Входящие
+Inbox folder	Папка входящих
+Include my saves	Включить мои сохранения
+Include pre-releases	Включая предварительные версии
+Include {0}	Установить и {0}
+Insert the disc. It's copied to a 4.5 GB .iso.	Вставьте диск. Он копируется в .iso размером 4,5 ГБ.
+Install	Установить
+Install Apple's Command Line Tools or Xcode, then check again.	Установите Command Line Tools от Apple или Xcode и проверьте снова.
+Install CMake (brew install cmake ninja), then build again.	Установите CMake (brew install cmake ninja) и соберите снова.
+Install CMake and Ninja: brew install cmake ninja	Установите CMake и Ninja: brew install cmake ninja
+Install Visual Studio with the C++ and Clang tools, then check again.	Установите Visual Studio с инструментами C++ и Clang и проверьте снова.
+Install Xcode and its command line tools on this Mac.	Установите Xcode и его инструменты командной строки на этот Mac.
+Install Xcode from the App Store and open it once.	Установите Xcode из App Store и один раз откройте его.
+Install a folder...	Установить папку...
+Install a mod: choose a .zip or a mod file	Установить мод: выберите .zip или файл мода
+Install a mod: choose its folder	Установить мод: выберите его папку
+Install again	Установить снова
+Install all	Установить все
+Install and open	Установить и открыть
+Install build tools	Установить инструменты сборки
+Install files...	Установить файлы...
+Install glslang (brew install glslang, or your Linux package), then try again.	Установите glslang (brew install glslang или пакет вашего Linux) и повторите.
+Install iOS in Xcode > Settings > Components.	Установите iOS в Xcode > Settings > Components.
+Install in a terminal	Установить в терминале
+Install manually	Установить вручную
+Install on phone	Установить на телефон
+Install on the phone	Установка на телефоне
+Install on {0}	Установить на {0}
+Install packages	Установить пакеты
+Install the Android tools on the Mobile page.	Установите инструменты Android на странице «Мобильное».
+Install the Command Line Tools	Установить Command Line Tools
+Install the app and pack on {0}? Your saves stay.	Установить приложение и пакет на {0}? Сохранения останутся.
+Install the app first and open it once, then copy the pack.	Сначала установите приложение и один раз откройте его, затем скопируйте пакет.
+Install without a checksum	Установить без контрольной суммы
+Installed	Установлено
+Installed on the device	Установлено на устройстве
+Installed on the phone. Open the app there.	Установлено на телефоне. Откройте там приложение.
+Installed, switched off	Установлен, выключен
+Installed, {0} of {1} on	Установлен, включено {0} из {1}
+Installed. Do these once on the device.	Установлено. Выполните это один раз на устройстве.
+Installed. Open the app on your phone.	Установлено. Откройте приложение на телефоне.
+Installed. Opening it on the device...	Установлено. Открываем на устройстве...
+Installing	Установка
+Installing Apple's Command Line Tools	Установка Command Line Tools от Apple
+Installing on the iPhone / iPad	Установка на iPhone / iPad
+Installing on the phone	Установка на телефон
+Installing the Android build tools	Установка инструментов сборки Android
+Installing the inbox	Установка из входящих
+Installing the packages the build needs	Установка пакетов, нужных для сборки
+Installing {0}	Установка {0}
+Installing {0} mods	Установка модов: {0}
+Installs the app and copies the game pack. Saves on the phone stay.	Устанавливает приложение и копирует пакет игры. Сохранения на телефоне останутся.
+Interface	Интерфейс
+Invite copied. Send it to your friends.	Приглашение скопировано. Отправьте его друзьям.
+It can't be read. Download it again, or choose the unpacked folder.	Файл не читается. Скачайте его снова или выберите распакованную папку.
+It didn't end the usual way.	Завершилось не как обычно.
+It does not look like this pack. It will be installed like any other mod.	Это не похоже на этот пакет. Он будет установлен как обычный мод.
+It has logs and settings, no game files or saves. You send it yourself.	В нём логи и настройки, без файлов игры и сохранений. Отправляете его вы сами.
+It is bigger than one install may be.	Он больше, чем можно установить за один раз.
+It needs a 64-bit phone with Android 10 and Vulkan 1.3.	Нужен 64-битный телефон с Android 10 и Vulkan 1.3.
+It returns when the game ends	Вернётся, когда игра закончится
+It runs	Запускается
+It was moved or deleted. Back up again.	Его переместили или удалили. Сделайте копию снова.
+It was not installed.	Он не установлен.
+It will be about {0}.	Будет примерно {0}.
+Its mods move to the mods-removed folder. Delete that folder to free the space.	Его моды переедут в папку mods-removed. Удалите эту папку, чтобы освободить место.
+Its name, e.g. Português (empty: the slot's name)	Его название, например Português (пусто: название слота)
+Java 17 (Eclipse Temurin JDK)	Java 17 (Eclipse Temurin JDK)
+Java, the Android SDK and NDK are installed	Java, Android SDK и NDK установлены
+Joining the pieces into your game pack.	Склеиваем части в ваш пакет игры.
+KEYS	КЛАВИШИ
+Keep	Оставить
+Keep a backup of your key on another drive.	Храните копию ключа на другом диске.
+Keep going	Продолжить
+Keep it running	Оставить запущенным
+Keep the device unlocked and plugged in.	Не блокируйте устройство и держите его на зарядке.
+Keep the launcher open	Оставить лаунчер открытым
+LIBRARIES THE BUILD COMPILES	БИБЛИОТЕКИ, КОТОРЫЕ СОБИРАЕТ СБОРКА
+LOGS	ЖУРНАЛЫ
+LOOK	СТИЛЬ
+Language	Язык
+Language added. Choose it above.	Язык добавлен. Выберите его выше.
+Languages folder (you can also copy FRENCH.GXT, GERMAN.GXT and so on here):	Папка языков (сюда же можно скопировать FRENCH.GXT, GERMAN.GXT и так далее):
+Last check	Последняя проверка
+Last problem	Последняя проблема
+Last report	Последний отчёт
+Last updated {0}.	Обновлено: {0}.
+Latest main	Свежий main
+Latest main needs the main branch checked out.	Для свежего main нужна ветка main.
+Less input delay on an NVIDIA RTX card. Frame generation turns it on by itself.	Меньше задержка ввода на видеокарте NVIDIA RTX. Генерация кадров включает это сама.
+Libraries	Библиотеки
+Light	Светлая
+Listing backups	Просмотр копий
+Loaded {0}. Your old settings are backed up.	Загружено: {0}. Ваши прежние настройки сохранены в копии.
+Loading...	Загрузка...
+Location	Расположение
+Locked	Осталось
+Log copied, without your name or device ids.	Журнал скопирован, без вашего имени и ID устройств.
+Logs	Журналы
+Logs, screenshots and notes in one zip	Журналы, скриншоты и заметки в одном zip
+Look again	Искать снова
+Look for the phone	Найти телефон
+Look in Downloads	Искать в загрузках
+Looking for discs	Поиск дисков
+Looking for iPhones and iPads	Поиск iPhone и iPad
+Looking for the phone	Поиск телефона
+Looking for your signing key	Поиск вашего ключа подписи
+Looking up the phone you chose	Поиск выбранного телефона
+Loses to {0}	Уступает: {0}
+Loses to {0} mods	Уступает модам: {0}
+Lossless.dll	Lossless.dll
+Lossless.dll chosen. Turn frame generation on below.	Lossless.dll выбран. Ниже включите генерацию кадров.
+Lossless.dll removed. Your original file is untouched.	Lossless.dll убран. Ваш исходный файл не тронут.
+Lossless.dll: {0}, {1}, SHA-1 {2}{3}	Lossless.dll: {0}, {1}, SHA-1 {2}{3}
+MEMORY CARD	КАРТА ПАМЯТИ
+MENUS	МЕНЮ
+Made	Создан
+Made for another version	Создан для другой версии
+Made for another version of the app. Prepare it again.	Создан для другой версии приложения. Подготовьте его снова.
+Made for newer phones	Создан для более новых телефонов
+Made from another disc	Создан из другого диска
+Made from your own disc. Nothing is uploaded.	Создан из вашего диска. Ничего не загружается в сеть.
+Made once from your disc. It takes a while. Never share it.	Создаётся один раз из вашего диска. Это небыстро. Не делитесь им.
+Make a report	Создать отчёт
+Make it again	Создать снова
+Make it the default	Сделать основным
+Make the app and the game pack first, using the main button.	Сначала создайте приложение и пакет игры главной кнопкой.
+Make the pack	Создать пакет
+Make the pack on a computer (Mobile > Prepare game pack), copy the {0} file here and choose it.	Создайте пакет на компьютере (Мобильное > Подготовить пакет игры), скопируйте файл {0} сюда и выберите его.
+Make the report	Создать отчёт
+Making a report	Создание отчёта
+Making a report zip	Создание zip с отчётом
+Making the report...	Создание отчёта...
+Manual setup	Ручная настройка
+Manual setup...	Ручная настройка...
+Maps	Карты
+Maps / World	Карты / Мир
+Measuring...	Измерение...
+Media	Медиа
+Memory	Память
+MetalFX temporal	MetalFX temporal
+Minimize the launcher	Свернуть лаунчер
+Misc	Разное
+Missing	Отсутствует
+Missing tools? Run xcode-select --install.	Нет инструментов? Выполните xcode-select --install.
+Missing: {0}	Не хватает: {0}
+Mobile	Телефон
+Mod names and profiles (*.json)	Названия модов и профили (*.json)
+Mod pack (*.zip, *.7z, *.rar)	Пакет модов (*.zip, *.7z, *.rar)
+Mod storage	Хранилище модов
+Mod {0} of {1}	Мод {0} из {1}
+Models	Модели
+Mods	Моды
+Mods (*.zip, *.7z, *.rar, *.dff, *.txd, *.ide, *.dat, *.cfg, *.ifp, *.col, *.lua)	Моды (*.zip, *.7z, *.rar, *.dff, *.txd, *.ide, *.dat, *.cfg, *.ifp, *.col, *.lua)
+Mods folder	Папка модов
+Mods guide	Гид по модам
+Mods list	Список модов
+Mods stay on your computer and are not sent. Looks are fine. For scripts, maps and cars everybody should have the same ones.	Моды остаются на вашем компьютере и никуда не отправляются. Моды внешнего вида не мешают. Скрипты, карты и машины лучше иметь одинаковые у всех.
+More than one .gxt file in that folder: choose the file itself.	В этой папке больше одного файла .gxt: выберите сам файл.
+More than one device is connected	Подключено несколько устройств
+Motion blur, heat haze, glow and rain grain, as on the PS2.	Размытие в движении, марево, свечение и зернистость дождя, как на PS2.
+Move my data to the data folder	Перенести мои данные в папку данных
+Move the folder to a short path like C:\\Games\\SA.	Перенесите папку в короткий путь, например C:\\Games\\SA.
+Moves the mod to mods-removed. Nothing is deleted.	Переносит мод в mods-removed. Ничего не удаляется.
+Moving {0}	Перенос: {0}
+Multiplayer	Сетевая игра
+My own	Свой
+My saves (memory card)	Мои сохранения (карта памяти)
+NEEDS AN UPDATE	НУЖНО ОБНОВЛЕНИЕ
+SCRIPT ACCESS OFF	ДОСТУП К СКРИПТАМ ВЫКЛЮЧЕН
+NEW	НОВОЕ
+NOT BUILT YET	ЕЩЁ НЕ СОБРАНО
+NOT FOUND	НЕ НАЙДЕНО
+NOT SUPPORTED	НЕ ПОДДЕРЖИВАЕТСЯ
+NOT USABLE	НЕ ПОДХОДИТ
+NVIDIA DLSS (OPTIONAL, RTX GPUS)	NVIDIA DLSS (НЕОБЯЗАТЕЛЬНО, ВИДЕОКАРТЫ RTX)
+NVIDIA RTX found	Найдена NVIDIA RTX
+NVIDIA Reflex	NVIDIA Reflex
+NVIDIA Streamline SDK 2.14.16 (DLSS, optional, Windows)	NVIDIA Streamline SDK 2.14.16 (DLSS, необязательно, Windows)
+Needed on Linux	Нужно в Linux
+Needed on Windows	Нужно в Windows
+Needed on macOS	Нужно в macOS
+Needed to build the game	Нужно для сборки игры
+Needs Lossless.dll from your own copy of Lossless Scaling.	Нужен Lossless.dll из вашей копии Lossless Scaling.
+Needs a new build (a few minutes)	Нужна новая сборка (несколько минут)
+Needs about 1 to 3 GB.	Нужно примерно от 1 до 3 ГБ.
+Needs an NVIDIA RTX GPU	Нужна видеокарта NVIDIA RTX
+Needs an update	Нужно обновление
+Needs installing	Нужно установить
+Needs the Vulkan renderer	Нужен рендерер Vulkan
+Needs {0} of memory.	Нужно {0} памяти.
+New code	Новый код
+New in {0}	Новое в {0}
+New profile	Новый профиль
+Newest first. Everything stays on this computer.	Сначала новые. Всё остаётся на этом компьютере.
+Next	Далее
+Ninja 1.13.2 (Linux ARM64)	Ninja 1.13.2 (Linux ARM64)
+Ninja 1.13.2 (Linux x86-64)	Ninja 1.13.2 (Linux x86-64)
+Ninja 1.13.2 (Windows)	Ninja 1.13.2 (Windows)
+Ninja 1.13.2 (macOS)	Ninja 1.13.2 (macOS)
+No .gxt text file in that folder.	В этой папке нет текстового файла .gxt.
+No .json files in {0}	В {0} нет файлов .json
+No DVD drive found on this computer.	На этом компьютере нет DVD-привода.
+No Lossless.dll chosen yet.	Lossless.dll ещё не выбран.
+No Bully .iso found yet.	Файл .iso с Bully пока не найден.
+No San Andreas .iso found yet.	Файл .iso с San Andreas пока не найден.
+No USB? Copy both files to the phone and import the pack in the app.	Нет USB? Скопируйте оба файла на телефон и импортируйте пакет в приложении.
+No Vulkan driver was found on this PC. The game starts with Direct3D 11.	На этом ПК нет драйвера Vulkan. Игра запустится с Direct3D 11.
+No account?	Нет учётной записи?
+No achievements to show.	Нет достижений для показа.
+No address yet. It looks like 192.168.1.20, with the code after it.	Адреса пока нет. Он выглядит как 192.168.1.20, а после него код.
+No backups yet	Копий пока нет
+No blur, haze, glow or grain. Sharper textures and a longer view.	Без размытия, марева, свечения и зерна. Чётче текстуры и дальше обзор.
+No boot logs yet. Each game start writes one.	Журналов запуска пока нет. Каждый запуск игры создаёт один.
+No conflicts. None of your mods replace the same file.	Конфликтов нет. Ни один из ваших модов не заменяет тот же файл.
+No crash, freeze or bug capture is saved.	Нет сохранённых сбоев, зависаний и снимков багов.
+No default profile	Профиля по умолчанию нет
+No disc image yet	Образа диска пока нет
+No end recorded	Конец не записан
+No file with its name in Downloads.	В «Загрузках» нет файла с таким названием.
+No folders in here.	Здесь нет папок.
+No game pack yet	Пакета игры пока нет
+No game run is saved on this device yet.	На этом устройстве пока нет сохранённых запусков игры.
+No graphics card was found.	Видеокарта не найдена.
+No internet. Check it, then press Continue: what arrived is kept.	Нет интернета. Проверьте его и нажмите «Продолжить»: то, что пришло, сохранено.
+No memory card yet	Карты памяти пока нет
+No mod matches your search.	Моды по запросу не найдены.
+No network found. Connect to one and the invite appears here.	Сеть не найдена. Подключитесь к сети, и приглашение появится здесь.
+No password prompt could be shown	Не удалось показать запрос пароля
+No phone found. Connect it by USB with USB debugging on.	Телефон не найден. Подключите его по USB с включённой отладкой по USB.
+No phone found. Connect it with a cable.	Телефон не найден. Подключите его кабелем.
+No phone is connected yet.	Телефон пока не подключён.
+No phone or tablet found	Телефон или планшет не найден
+No pictures yet	Изображений пока нет
+No profile yet.	Профилей пока нет.
+No provisioning profile for this app	Нет профиля подготовки для этого приложения
+No recording	Нет записи
+No recordings yet. In the game, {0} records the screen and the sound.	Записей пока нет. В игре {0} записывает экран и звук.
+No release has been published yet	Релизов пока нет
+No screenshots yet. In the game, {0} takes one.	Скриншотов пока нет. В игре их делает {0}.
+No script mods.	Нет модов со скриптами.
+No signing key yet	Ключа подписи пока нет
+No text file yet: add one below	Текстового файла пока нет: добавьте его ниже
+None chosen.	Ничего не выбрано.
+None found. Connect it with a cable.	Ничего не найдено. Подключите его кабелем.
+None yet	Пока нет
+None yet.	Пока нет.
+None yet: save the mods that are on now as a profile.	Пока нет: сохраните включённые сейчас моды как профиль.
+Not a game pack	Это не пакет игры
+Not available in this mode.	Недоступно в этом режиме.
+Not built yet	Не собрано
+Not checked yet	Ещё не проверено
+Not checked yet.	Ещё не проверено.
+Not chosen yet	Не выбрано
+Not chosen yet.	Не выбрано.
+Not enough free space	Не хватает свободного места
+Not enough space: free {0} GB, then press Continue.	Не хватает места: освободите {0} ГБ и нажмите «Продолжить».
+Not in it:	Чего в нём нет:
+Not installed from here yet	Отсюда ещё не установлено
+Not installed: {0}	Не установлено: {0}
+Not known yet	Пока неизвестно
+Not made yet.	Ещё не сделано.
+Not made yet. This takes a while, once.	Ещё не создан. Это небыстро и делается один раз.
+Not now	Не сейчас
+Not signed in.	Вы не вошли.
+Not the right disc	Не тот диск
+Not tried on this kind of computer yet.	На таком компьютере ещё не проверялось.
+Not tried yet	Не проверено
+Not written yet: {0}	Ещё не записано: {0}
+Not yet, see above	Пока нет, см. выше
+Note	Заметка
+Nothing has run in the launcher yet.	В лаунчере пока ничего не запускалось.
+Nothing has run yet.	Пока ничего не запускалось.
+Nothing here is required on this system	В этой системе здесь ничего не требуется
+Nothing in it is a mod this game can use.	В нём нет модов, которые эта игра может использовать.
+Nothing leaves this device unless you send it	Ничего не покидает это устройство, пока вы сами не отправите
+Nothing locked: everything is unlocked.	Здесь пусто: получены все достижения.
+Nothing of this kind yet.	Такого пока нет.
+Nothing the game loads	Ничего, что загружает игра
+Nothing to build	Нечего собирать
+Nothing to choose in this folder.	В этой папке нечего выбрать.
+Nothing to open yet: install the app first.	Открывать пока нечего: сначала установите приложение.
+Nothing to share: the file is gone.	Нечем делиться: файл исчез.
+Nothing unlocked yet.	Пока ничего не получено.
+Nothing was changed. If it keeps happening, tell us on GitHub.	Ничего не изменено. Если это повторяется, напишите нам на GitHub.
+Nothing was changed. The log says why.	Ничего не изменено. Причина в журнале.
+Nothing yet. In the game, {0} takes a screenshot and {1} records a video.	Пока пусто. В игре {0} делает скриншот, а {1} записывает видео.
+Nothing yet. Save in the game and it shows up here.	Пока пусто. Сохранитесь в игре, и оно появится здесь.
+Nothing yet: {0}	Пока нет: {0}
+Now on version {0}. Use "Update the build" on Home.	Теперь версия {0}. Нажмите «Обновить сборку» на «Главной».
+OFF	ВЫКЛ
+OK	OK
+OLD PACK	СТАРЫЙ ПАКЕТ
+ON THE CARD	НА КАРТЕ
+Off	Выкл
+Off: nothing is sent.	Выключено: ничего не отправляется.
+Offline. Showing the list from {0}.	Нет сети. Показан список: {0}.
+Offline. The list is not on this device yet.	Нет сети. Списка на этом устройстве пока нет.
+On	Вкл
+On + Boost	Вкл + Boost
+On a computer it takes minutes: make the pack there and choose the file.	На компьютере это занимает минуты: сделайте пакет там и выберите файл.
+On the device, trust your Apple ID in Settings > General > VPN & Device Management.	На устройстве доверьте свой Apple ID в Настройки > Основные > VPN и управление устройством.
+On the disk: {0}	На диске: {0}
+On the phone, tap Allow for USB debugging, then try again.	На телефоне нажмите «Разрешить» для отладки по USB и повторите.
+One low-end phone ran it at about 5 frames per second. You can still go on.	На одном слабом телефоне игра шла примерно 5 кадров в секунду. Можно продолжить.
+One zip with logs, settings and any crash report. No disc or mod files, no user name. You send it yourself.	Один zip с журналами, настройками и отчётом о сбое, если он есть. Без диска и файлов модов, без имени пользователя. Вы отправляете его сами.
+Only {0} PS2 USA {1} works.	Работает только {0} PS2 USA {1}.
+Only for DLSS in the Windows game. NVIDIA's licences are inside the download.	Только для DLSS в игре на Windows. Лицензии NVIDIA внутри загрузки.
+Only for DLSS on Windows	Только для DLSS в Windows
+Only for building the Android app	Только для сборки приложения Android
+Only for building the Android app (optional)	Только для сборки приложения Android (необязательно)
+Only for save problems. It holds your progress.	Только на случай проблем с сохранениями. Здесь ваш прогресс.
+Only for save problems: the card holds your progress.	Только на случай проблем с сохранениями: на карте ваш прогресс.
+Only for the Vulkan renderer on Windows	Только для рендерера Vulkan в Windows
+Only for the iPhone / iPad app	Только для приложения iPhone / iPad
+Only if you choose Vulkan as the renderer (Settings > Graphics). Direct3D 11 does not need it.	Только если вы выбрали Vulkan как рендерер (Настройки > Графика). Для Direct3D 11 не нужно.
+Only needed if this computer doesn't have it.	Нужно, только если этого нет на компьютере.
+Only {0} GB is free here and the build needs about 2.5 GB, so it will probably stop. Free some space first.	Здесь свободно только {0} ГБ, а сборке нужно около 2,5 ГБ, поэтому она, скорее всего, остановится. Сначала освободите место.
+Only {0} MB free: saving may fail.	Свободно только {0} МБ: сохранение может не удаться.
+Only {0} MB of memory is free, so the build will run one compile at a time and take much longer. Closing other apps helps.	Свободно только {0} МБ памяти, поэтому сборка будет компилировать по одному файлу и займёт гораздо больше времени. Помогает закрыть другие приложения.
+Only {0} MB of memory is free. The biggest compile of the build needed 640 MB on a phone, so Android will probably stop it. Close other apps first.	Свободно только {0} МБ памяти. Самой большой компиляции на телефоне понадобилось 640 МБ, поэтому Android, скорее всего, остановит сборку. Сначала закройте другие приложения.
+Only {0} is free.	Свободно только {0}.
+Only {0} of {1} frame generation files are there. Download the DLSS files again.	Файлов генерации кадров только {0} из {1}. Загрузите файлы DLSS снова.
+Open	Открыть
+Open Achievements	Открыть достижения
+Open NVIDIA's licence	Открыть лицензию NVIDIA
+Open Setup	Открыть «Установку»
+Open Xcode and accept its licence, then try again.	Откройте Xcode и примите его лицензию, затем повторите.
+Open folder	Открыть папку
+Open in Explorer	Показать в проводнике
+Open page	Открыть страницу
+Open the Logs page	Открыть страницу «Журналы»
+Open the Media page	Открыть страницу «Медиа»
+Open the app on the device	Открыть приложение на устройстве
+Open the app on the phone	Открыть приложение на телефоне
+Open the author's page	Открыть страницу автора
+Open the backups folder	Открыть папку копий
+Open the folder	Открыть папку
+Open the guide	Открыть руководство
+Open the issue page	Открыть страницу задач
+Open the log	Открыть журнал
+Open the log to see what the phone said, then try again.	Откройте журнал, чтобы увидеть ответ телефона, и повторите.
+Open the log to see why, or make a report to get help.	Откройте журнал, чтобы узнать причину, или создайте отчёт и попросите помощи.
+Open the log to see why. Nothing was changed on an existing key.	Откройте журнал, чтобы узнать причину. Существующий ключ не изменён.
+Open the mod's page	Открыть страницу мода
+Open the page on the phone, install the newest .apk and choose Update. Your data stays.	Откройте страницу на телефоне, установите новейший .apk и выберите «Обновить». Ваши данные останутся.
+Open the release page	Открыть страницу релиза
+Open these logs	Открыть эти журналы
+Opening the app on the phone	Открываем приложение на телефоне
+Opening the game on the device	Открываем игру на устройстве
+Optimised (recommended)	Оптимально (рекомендуется)
+Optional, for custom GPU drivers on Adreno phones.	Необязательно, для своих драйверов видеокарты на телефонах с Adreno.
+Optional. Also in Settings > Graphics.	Необязательно. Есть и в Настройки > Графика.
+Optional: get the DLSS files before the build	Необязательно: получите файлы DLSS до сборки
+Or a new category	Или новая категория
+Or click to choose it, or copy it from a DVD.	Или нажмите, чтобы выбрать, или скопируйте с DVD.
+Or click to choose it.	Или нажмите, чтобы выбрать.
+Or drop it on this window.	Или перетащите его в это окно.
+Other	Другое
+Over the internet: the same VPN for all, such as Tailscale.	Через интернет: один VPN для всех, например Tailscale.
+Overview	Обзор
+PC memory	Память ПК
+PC plug-ins (.asi)	Плагины для ПК (.asi)
+PC programs cannot run here	программы для ПК здесь не запускаются
+PC-like	Как на ПК
+PHOTO	ФОТО
+PROFILES	ПРОФИЛИ
+Pack	Пакет
+Pack for another game	Пакет для другой игры
+Pack has no description	У пакета нет описания
+Packages the build needs are missing	Не хватает пакетов, нужных для сборки
+Parts that are off	Выключенные части
+Parts to look at	Части, которые стоит проверить
+Password	Пароль
+Path copied	Путь скопирован
+Paused: the phone is hot. It goes on by itself once it cools.	Пауза: телефон горячий. Продолжится само, когда остынет.
+Peds / Skins	Пешеходы / Скины
+Peds / skins	Пешеходы / скины
+Phone	Телефон
+Phone (can't run the game)	Телефон (игра не запустится)
+Phone (not allowed)	Телефон (не разрешён)
+Phone log	Журнал телефона
+Photos (camera)	Фото (камера)
+Photos ({0})	Фото ({0})
+Photos {0}	Фото {0}
+Pick another drive if space is tight.	Если места мало, выберите другой диск.
+Picture shape, resolution and frame rate stay the same.	Формат изображения, разрешение и частота кадров не меняются.
+Play	Играть
+Play with up to seven friends	Игра с друзьями: до семи человек
+Player, vehicles, teleport, mods and more (also Insert; can be turned off in F2)	Игрок, транспорт, телепорт, моды и многое другое (также Insert; можно отключить в F2)
+Playing  ·  {0}	Играет  ·  {0}
+Plays the game's movies and radio.	Воспроизводит ролики и радио игры.
+Prepare game pack	Подготовить пакет игры
+Prepare the game pack	Подготовка пакета игры
+Prepare the game pack again	Подготовить пакет игры снова
+Prepare the game pack on the Mobile page.	Подготовьте пакет игры на странице «Мобильное».
+Prepare the pack again, or use the app from the same release.	Подготовьте пакет снова или возьмите приложение из того же релиза.
+Prepare the pack again: versions differ.	Подготовьте пакет снова: версии разные.
+Prepared with {0}	Подготовлено: {0}
+Preparing the Android pack	Подготовка пакета Android
+Preparing the Android pack failed	Подготовить пакет Android не удалось
+Preparing the game and the phone pack	Подготовка игры и пакета для телефона
+Preparing the pack...	Подготовка пакета...
+Press again to stop	Нажмите ещё раз, чтобы остановить
+Press again: go back (the launcher restarts)	Нажмите ещё раз: назад (лаунчер перезапустится)
+Privacy	Приватность
+Processor	Процессор
+Processor too old	Процессор слишком старый
+Profile	Профиль
+Profile switched ({0} change).	Профиль переключён (изменений: {0}).
+Profile switched ({0} changes).	Профиль переключён (изменений: {0}).
+Profile {0} deleted	Профиль {0} удалён
+Profile {0} saved	Профиль {0} сохранён
+Profile {0} saved: the mods that are on now	Профиль {0} сохранён: включённые сейчас моды
+Put it in the report	Добавить в отчёт
+Put it in: {0}	Положите в: {0}
+Put the file here without unpacking it, run python tools/deps.py streamline, then build with DLSS (docs/UPSCALING.md).	Положите файл сюда, не распаковывая, выполните python tools/deps.py streamline, затем соберите с DLSS (docs/UPSCALING.md).
+Put the file in this folder without unpacking it.	Положите файл в эту папку, не распаковывая.
+Put the mods in place	Размещение модов
+Put your .iso on the device (AirDrop, iCloud Drive or Files). The app asks for it.	Положите свой .iso на устройство (AirDrop, iCloud Drive или «Файлы»). Приложение его запросит.
+Python 3 wasn't found. Install Apple's Command Line Tools (xcode-select --install).	Python 3 не найден. Установите Command Line Tools от Apple (xcode-select --install).
+Python is missing. Unpack the whole download again, or run start-windows.bat: it can install Python for you.	Python отсутствует. Распакуйте весь архив заново или запустите start-windows.bat: он может установить Python за вас.
+Python 3 wasn't found. Install your distribution's python3 package (Python 3.8 or newer).	Python 3 не найден. Установите пакет python3 вашего дистрибутива (Python 3.8 или новее).
+Python stopped with an error. Open the log.	Python остановился с ошибкой. Откройте журнал.
+Quick	Быстро
+Quick build	Быстрая сборка
+Quit the game first: it keeps the memory card open.	Сначала закройте игру: она держит карту памяти открытой.
+Quit the game to change it.	Закройте игру, чтобы это изменить.
+Quit the game to restore a backup.	Закройте игру, чтобы восстановить копию.
+RECORDINGS	ЗАПИСИ
+RENDERER	РЕНДЕРЕР
+REPORT A PROBLEM	СООБЩИТЬ О ПРОБЛЕМЕ
+Read NVIDIA's DLSS licence	Прочитать лицензию NVIDIA на DLSS
+Read Streamline's licence	Прочитать лицензию Streamline
+Read the licence	Прочитать лицензию
+Reading the mods	Чтение модов
+Reading the mods...	Чтение модов...
+Reading...	Чтение...
+Ready	Готово
+Ready ({0}, DLSS files present)	Готово ({0}, файлы DLSS на месте)
+Ready to build	Готово к сборке
+Ready-made APK: {0}	Готовый APK: {0}
+Ready: {0}	Готово: {0}
+Ready: {0} MB	Готово: {0} МБ
+Really delete it? This can't be undone.	Точно удалить? Это нельзя отменить.
+Really remove it?	Точно убрать?
+Recognised: {0}	Распознано: {0}
+Recompiler log	Журнал рекомпилятора
+Recompiling the game failed	Рекомпиляция игры не удалась
+Record video	Записать видео
+Recordings	Записи
+Reduce motion	Меньше анимации
+Refresh	Обновить список
+Release page	Страница релиза
+Releases	Релизы
+Remembering the device	Запоминаем устройство
+Remembering the phone	Запоминаем телефон
+Remove	Убрать
+Remove the copy	Убрать копию
+Remove the pack	Убрать пакет
+Remove {0}	Убрать {0}
+Removing {0}	Убираем {0}
+Rename	Переименовать
+Renamed to {0}	Переименовано в {0}
+Renderer	Рендерер
+Replace this file with a complete copy, or choose another disc.	Замените этот файл полной копией или выберите другой диск.
+Replaced: {0} older parts, now in the mods-removed folder.	Заменено старых частей: {0}; они теперь в папке mods-removed.
+Replacing the source (your data stays)	Замена исходников (ваши данные остаются)
+Report	Отчёт
+Report a problem	Сообщить о проблеме
+Report a problem...	Сообщить о проблеме...
+Report made: {0}	Отчёт создан: {0}
+Report page	Страница отчёта
+Report this problem	Сообщить об этой проблеме
+Report zip made: {0}	Zip с отчётом создан: {0}
+Reset	Сбросить
+Restart it normally, then try again.	Перезапустите его как обычно и повторите.
+Restart the phone normally, then look again.	Перезапустите телефон как обычно и нажмите «Искать снова».
+Restarting to rebuild the launcher	Перезапуск для пересборки лаунчера
+Restore	Восстановить
+Restore the latest settings backup	Восстановить последнюю копию настроек
+Restore this backup?	Восстановить эту копию?
+Restored {0}	Восстановлено: {0}
+Restoring your saves	Восстановление ваших сохранений
+RetroAchievements	RetroAchievements
+RetroAchievements did not accept this account.	RetroAchievements не принял эту учётную запись.
+RetroAchievements is having trouble right now. Try again later.	У RetroAchievements сейчас неполадки. Повторите позже.
+Revoke script access	Отозвать доступ к скриптам
+Revoking script access for {0}	Отзываем доступ к скриптам для {0}
+Rewriting the game's PS2 code so this phone can build it.	Переписываем PS2-код игры, чтобы этот телефон мог его собрать.
+Run logs	Журналы запусков
+Run xcode-select --install to get Apple's Command Line Tools, then restart the launcher.	Выполните xcode-select --install, чтобы получить Command Line Tools от Apple, и перезапустите лаунчер.
+SCREENSHOT	СКРИНШОТ
+SCREENSHOTS	СКРИНШОТЫ
+SDL release-3.4.18 (Android source)	SDL release-3.4.18 (исходники для Android)
+SDL release-3.4.18 (iPhone / iPad build)	SDL release-3.4.18 (сборка для iPhone / iPad)
+SDL source for the iPhone and iPad app.	Исходники SDL для приложения iPhone и iPad.
+SDL3 release-3.4.18	SDL3 release-3.4.18
+SEND IT	ОТПРАВИТЬ
+STEP BY STEP	ШАГ ЗА ШАГОМ
+STEP {0} OF {1}	ШАГ {0} ИЗ {1}
+STOPPED	ОСТАНОВЛЕНО
+Same as the system	Как в системе
+Save	Сохранить
+Save as: {0}  ({1})	Сохранить как: {0}  ({1})
+Save current settings as {0}	Сохранить текущие настройки как {0}
+Save here	Сохранить здесь
+Save profile	Сохранить профиль
+Save the disc image as	Сохранить образ диска как
+Save the mods that are on	Сохранить включённые моды
+Saved {0}	Сохранено: {0}
+Saved. It applies the next time the game starts.	Сохранено. Применится при следующем запуске игры.
+Saves	Сейвы
+Saves and mods	Сохранения и моды
+Saves backed up: {0}	Копий сохранений: {0}
+Saves restored. The card from before was backed up too.	Сохранения восстановлены. Прежняя карта тоже скопирована.
+Saves restored. Your previous saves are in a backup too.	Сохранения восстановлены. Ваши прежние сохранения тоже в копии.
+Screenshot	Скриншот
+Screenshots	Скриншоты
+Screenshots ({0})	Скриншоты ({0})
+Scripts	Скрипты
+Scripts / CLEO	Скрипты / CLEO
+Search again	Искать снова
+Search mods	Искать моды
+See Settings > Device.	См. Настройки > Устройство.
+Set up the Android tools	Настроить инструменты Android
+Set up the Android tools (about {0} MB)	Настроить Android (около {0} МБ)
+Set up the Android tools and accept the licences.	Настройте инструменты Android и примите лицензии.
+Set up the Android tools first.	Сначала настройте инструменты Android.
+Set up the Android tools on the Mobile page.	Настройте инструменты Android на странице «Мобильное».
+Setting up the Android tools	Настройка инструментов Android
+Setting up the build failed	Настроить сборку не удалось
+Settings	Настройки
+Setup	Установка
+Several devices are connected. Choose one.	Подключено несколько устройств. Выберите одно.
+Shader compiler	Компилятор шейдеров
+Share	Поделиться
+Share it by itself, next to the report	Поделиться отдельно, рядом с отчётом
+Share your APK	Поделиться своим APK
+Share...	Поделиться...
+Shots {0}	Скрины {0}
+Show	Показать
+Show details	Показать подробности
+Show in Explorer	Показать в проводнике
+Show in Finder	Показать в Finder
+Show in folder	Показать в папке
+Show in {0}	Показать в {0}
+Show log	Показать журнал
+Show the APK file	Показать файл APK
+Show the check	Показать проверку
+Show the file	Показать файл
+Show the log file	Показать файл журнала
+Show the log files	Показать файлы журнала
+Show the pack	Показать пакет
+Show the readme	Показать readme
+Show the report	Показать отчёт
+Shows extra frames between game frames. Lower detail costs less GPU.	Показывает дополнительные кадры между кадрами игры. Меньше детализация — меньше нагрузка на видеокарту.
+Sign in	Войти
+Sign in with your RetroAchievements account.	Войдите в учётную запись RetroAchievements.
+Sign out	Выйти
+Signed in as {0}.	Вы вошли как {0}.
+Signed in, but this device could not keep the sign-in safely. Nothing was saved.	Вход выполнен, но это устройство не смогло надёжно сохранить его. Ничего не сохранено.
+Signing	Подпись
+Signing in...	Вход...
+Signing is set up	Подпись настроена
+Signing is set up (team {0})	Подпись настроена (команда {0})
+Signing isn't set up yet	Подпись ещё не настроена
+Signing key	Ключ подписи
+Size	Размер
+Skip the intro movies	Пропускать вступительные ролики
+Slower to build, best for playing.	Собирается дольше, лучше для игры.
+Some files are dated in the future	У некоторых файлов дата в будущем
+Some of the Android tools are missing	Не хватает части инструментов Android
+Something went wrong	Что-то пошло не так
+Source folder	Папка исходников
+Source libraries	Библиотеки исходников
+Standard	Стандартно
+Start again	Начать заново
+Start and host	Запустить как хост
+Start and join	Запустить и войти
+Start building	Начать сборку
+Start the game	Запустить игру
+Start without mods	Запустить без модов
+Free roam	Свободная игра
+My story save	Моё сохранение
+You play in your own save. Missions wait until you leave the others.	Вы играете в своём сохранении. Миссии ждут, пока вы не выйдете из общей игры.
+Straight into San Andreas with the whole map open. No save needed, no missions. It has its own saves.	Сразу в Сан-Андреас, вся карта открыта. Сохранение не нужно, миссий нет. У этого режима свои сохранения.
+Started. If it doesn't open, trust your Apple ID in Settings > General > VPN & Device Management.	Запущено. Если не открылось, доверьте свой Apple ID в Настройки > Основные > VPN и управление устройством.
+Starting	Запуск
+Starting...	Запуск...
+Step by step	Шаг за шагом
+Stop	Стоп
+Stop and close	Остановить и закрыть
+Stop and close?	Остановить и закрыть?
+Stop game	Остановить игру
+Stop now?	Остановить сейчас?
+Stopped by you. Continue picks up where it was.	Остановлено вами. «Продолжить» начнёт с того же места.
+Stopped. Nothing was installed.	Остановлено. Ничего не установлено.
+Stopped. Start again to pick up where you left off.	Остановлено. Запустите снова, чтобы продолжить с того же места.
+Stopped. What was half installed is removed; your other mods are as they were.	Остановлено. Всё, что установилось наполовину, убрано; остальные моды не изменились.
+Stopping...	Остановка...
+Story, no HD	Сюжет, без HD
+Summary copied: version, system, last run. No names.	Сводка скопирована: версия, система, последний запуск. Без имён.
+Switch the pack off	Выключить пакет
+Switch the pack on	Включить пакет
+Switch to it	Переключиться на него
+Switch to the profile? {0} mod changes.	Переключить профиль? Изменений в модах: {0}.
+Switch to the profile? {0} mods change.	Переключить профиль? Изменений в модах: {0}.
+Switch to {0}	Переключиться на {0}
+Switched off: {0}	Выключены: {0}
+Switched to {0}	Переключено на {0}
+System	Система
+TASK LOGS	ЖУРНАЛЫ ЗАДАЧ
+THE APP	ПРИЛОЖЕНИЕ
+THE GAME PACK	ПАКЕТ ИГРЫ
+THE GAME'S SETTINGS	НАСТРОЙКИ ИГРЫ
+THE PHONE	ТЕЛЕФОН
+THE REPORT	ОТЧЁТ
+Tags	Теги
+Tags (a comma between them)	Теги (через запятую)
+Taken care of	Сделано
+Takes {0} and {1} to spare. Only {2} is free.	Нужно {0} и {1} про запас. Свободно только {2}.
+Takes {0}. Free: {1}.	Займёт {0}. Свободно: {1}.
+Tap a mod to see what it changes.	Нажмите на мод, чтобы увидеть, что он меняет.
+Tap the ones that show the problem.	Отметьте те, что показывают проблему.
+Task logs	Журналы задач
+Text (*.log)	Текст (*.log)
+Text files (*.gxt)	Текстовые файлы (*.gxt)
+Textures / HD	Текстуры / HD
+That backup is gone	Этой копии больше нет
+That did not work.	Не получилось.
+That did not work: {0}	Не получилось: {0}
+That file can't be read or is too big to be Lossless.dll.	Этот файл не читается или слишком велик для Lossless.dll.
+That isn't a .json export of mod names and profiles.	Это не экспорт .json с названиями модов и профилями.
+That isn't a GXT text file.	Это не текстовый файл GXT.
+That mod is no longer in the mods folder.	Этого мода больше нет в папке модов.
+That profile is gone. Press Refresh.	Этого профиля больше нет. Нажмите «Обновить список».
+That's a simulator, not a device	Это симулятор, а не устройство
+The 4 NVIDIA DLLs are not next to the game.	4 DLL от NVIDIA лежат не рядом с игрой.
+The APK couldn't be copied there.	Не удалось скопировать APK туда.
+The Android NDK or its CMake is missing	Нет Android NDK или его CMake
+The Android SDK isn't installed	Android SDK не установлен
+The Android app (APK)	Приложение Android (APK)
+The Android app is built. It has no game code, so you can share it.	Приложение Android собрано. В нём нет кода игры, им можно делиться.
+The Android build tools are installed.	Инструменты сборки Android установлены.
+The Android compiler and build tools, about 800 MB.	Компилятор и инструменты сборки для Android, около 800 МБ.
+The Android tools are missing. Set them up first.	Инструментов Android нет. Сначала настройте их.
+The C++ Clang tools are missing	Нет инструментов C++ Clang
+The C++ compiler for the Windows game.	Компилятор C++ для игры на Windows.
+The Command Line Tools didn't install	Command Line Tools не установились
+The USA disc only has English. You can add another language below.	На диске USA только английский. Другой язык можно добавить ниже.
+The address is copied.	Адрес скопирован.
+The app	Приложение
+The app and the pack are from the same version.	Приложение и пакет из одной версии.
+The app and the pack are on the phone	Приложение и пакет на телефоне
+The app and the pack don't fit together	Приложение и пакет не подходят друг другу
+In the app, choose Disc > Import game library. The file is in the phone's Downloads.	В приложении выберите Disc > Import game library. Файл лежит в «Загрузках» телефона.
+The app asks for your disc, so put the .iso in the phone's Downloads first.	Приложение спросит диск, поэтому сначала положите .iso в «Загрузки» телефона.
+The app has no folder on the phone yet	У приложения на телефоне ещё нет папки
+The app is built	Приложение собрано
+The app is starting on the phone.	Приложение запускается на телефоне.
+The app isn't built yet	Приложение ещё не собрано
+The build did not finish. Continue tries again from this step.	Сборка не завершилась. «Продолжить» повторит с этого шага.
+The build failed	Сборка не удалась
+The build folder already there will be reused.	Уже существующая папка сборки будет использована снова.
+The build tools are installed.	Инструменты сборки установлены.
+The build tools did not arrive in one piece. Press Continue to try again.	Инструменты сборки пришли не целиком. Нажмите «Продолжить», чтобы повторить.
+The built game, settings, saves, mods and logs.	Собранная игра, настройки, сохранения, моды и логи.
+The check didn't finish. Try again.	Проверка не завершилась. Повторите.
+The checks gave no answer.	Проверки не дали ответа.
+The compiler is being updated on the server. Press Continue later.	Компилятор обновляется на сервере. Нажмите «Продолжить» позже.
+The computer ran out of memory	На компьютере кончилась память
+The copy stopped. Check the cable and retry.	Копирование остановилось. Проверьте кабель и повторите.
+The current build stays in {0} until you delete it.	Текущая сборка остаётся в {0}, пока вы её не удалите.
+The data folder is {0}	Папка данных: {0}
+The device doesn't trust your certificate yet	Устройство ещё не доверяет вашему сертификату
+The device is locked	Устройство заблокировано
+The disc image can't be opened. Choose it again.	Не удаётся открыть образ диска. Выберите его снова.
+The disc image is gone	Образ диска пропал
+The disc is copied to the data folder.	Диск скопирован в папку данных.
+The disc is on the device.	Диск на устройстве.
+The download doesn't match its checksum	Загрузка не совпадает с контрольной суммой
+The download failed	Загрузка не удалась
+The download is checked against the release's checksum.	Загрузка проверяется по контрольной сумме релиза.
+The download isn't safe to use. Nothing was changed.	Загрузка небезопасна. Ничего не изменено.
+The download was refused	Загрузка отклонена
+The drive is full	Диск заполнен
+The file holds a path that could write outside the mods folder, so nothing was installed. Get the file again from the author.	В файле есть путь, который мог бы писать вне папки модов, поэтому ничего не установлено. Скачайте файл у автора ещё раз.
+The file is damaged or cut off (maybe the download did not finish). Download it again and choose it again.	Файл повреждён или обрезан (возможно, загрузка не завершилась). Скачайте его снова и выберите ещё раз.
+The file is gone.	Файл исчез.
+The first build adds Vulkan: a few more downloads and a few more minutes.	Первая сборка добавляет Vulkan: ещё несколько загрузок и несколько минут.
+The first build downloads some libraries. Check your connection and try again.	Первая сборка загружает несколько библиотек. Проверьте подключение и повторите.
+The first build takes longest. A stopped build resumes.	Первая сборка самая долгая. Остановленная сборка продолжится.
+The folder is open and the file's path is copied.	Папка открыта, путь к файлу скопирован.
+The folder is open.	Папка открыта.
+The folder's path is copied.	Путь к папке скопирован.
+The frames around the press and the game's state	Кадры вокруг нажатия и состояние игры
+The game can become slow or close by itself.	Игра может тормозить или закрываться сама.
+The game can't run on this phone	Игра не запустится на этом телефоне
+The game couldn't read the disc image. Was it moved, or is its drive gone?	Игра не смогла прочитать образ диска. Его переместили или диск с ним пропал?
+The game couldn't start graphics or sound.	Игре не удалось запустить графику или звук.
+The game crashed (report {0})	Игра вылетела (отчёт {0})
+The game crashed ({0}). Make a report from the Logs page.	Игра вылетела ({0}). Создайте отчёт на странице «Журналы».
+The game didn't close normally. It may have hung or been killed.	Игра закрылась не как обычно. Возможно, она зависла или её завершили.
+The game didn't start.	Игра не запустилась.
+The game found no disc image. Choose your disc again.	Игра не нашла образ диска. Выберите свой диск снова.
+The game froze (report {0})	Игра зависла (отчёт {0})
+The game hasn't saved anything yet. Play and save first.	Игра пока ничего не сохраняла. Сначала поиграйте и сохранитесь.
+The game is built again there. Settings and disc come along.	Игра собирается там заново. Настройки и диск переносятся.
+The game is running	Игра запущена
+The game is running. Change these after you quit it.	Игра запущена. Меняйте это после выхода из неё.
+The game is running. Change this in the game: F2 > Graphics.	Игра запущена. Измените это в игре: F2 > Graphics.
+The game is running. Changes apply the next time it starts.	Игра запущена. Изменения применятся при следующем запуске.
+The game may be very slow on this phone	Игра может сильно тормозить на этом телефоне
+The game needs a newer processor (SSE4.2 or Apple Silicon).	Игре нужен более новый процессор (SSE4.2 или Apple Silicon).
+The game pack	Пакет игры
+The game pack is ready. Press Play.	Пакет игры готов. Нажмите «Играть».
+The game starts with DLSS.	Игра запустится с DLSS.
+The game stopped on an instruction this phone's processor doesn't have. Update the app and try again. If it stops the same way, make a report from the Logs page.	Игра остановилась на инструкции, которой нет у процессора этого телефона. Обновите приложение и повторите. Если остановка повторится, создайте отчёт на странице «Журналы».
+The game stopped unexpectedly	Игра неожиданно остановилась
+The game stopped with an error (code {0}). The log has the details.	Игра остановилась с ошибкой (код {0}). Подробности в журнале.
+The game was stopped from outside (signal {0}).	Игру остановили извне (сигнал {0}).
+The game will be built in the new folder. You can then delete {0}	Игра будет собрана в новой папке. Потом можно удалить {0}
+The game's code is out of date	Код игры устарел
+The game's code isn't ready yet	Код игры ещё не готов
+The game's last run	Последний запуск игры
+The game's options: display, controls, sound	Параметры игры: экран, управление, звук
+The highlighted button (Play, Build...)	Выделенная кнопка (Играть, Собрать...)
+The iPhone / iPad app is built and signed with Xcode, on a Mac.	Приложение iPhone / iPad собирается и подписывается в Xcode на Mac.
+The iPhone / iPad step failed	Шаг для iPhone / iPad не удался
+The iPhone / iPad's log	Журнал iPhone / iPad
+The image is incomplete ({0} of {1}). Copy the whole file again.	Образ неполный ({0} из {1}). Скопируйте файл целиком снова.
+The inbox is empty.	Входящих нет.
+The install stopped.	Установка остановлена.
+The key was copied. Keep that copy safe and private: {0}	Ключ скопирован. Храните эту копию в надёжном и закрытом месте: {0}
+The language of the game's text	Язык текста игры
+The launcher and recompiled code. Move the whole folder to move it.	Лаунчер и перекомпилированный код. Чтобы перенести их, перенесите всю папку.
+The launcher can't open that page.	Лаунчер не открывает эту страницу.
+The launcher couldn't restart itself	Лаунчер не смог перезапуститься сам
+The licences couldn't be accepted	Лицензии не удалось принять
+The link is under DOWNLOAD, far down the page.	Ссылка находится в разделе DOWNLOAD, ближе к концу страницы.
+Version 1.4, September 2026. The older version from MixMods installs too.	Версия 1.4, сентябрь 2026. Более старая версия с MixMods тоже устанавливается.
+The list comes from RetroAchievements when you open this page.	Список загружается с RetroAchievements, когда вы открываете эту страницу.
+The list of packs is missing.	Нет списка пакетов.
+The log of the running task	Журнал выполняемой задачи
+The macOS version of the game is for Apple Silicon Macs (M1 and newer).	Версия игры для macOS — для Mac с Apple Silicon (M1 и новее).
+The names of your mods only, never their files.	Только названия ваших модов, но не сами файлы.
+The new name	Новое имя
+The new version didn't build, so the previous one is back.	Новая версия не собралась, поэтому вернулась прежняя.
+The newest 20 are kept.	Хранятся 20 последних.
+The newest commit has no checksum to check against.	У новейшего коммита нет контрольной суммы для проверки.
+The newest commit may be unfinished. It's meant for testers.	Новейший коммит может быть недоделан. Он для тестировщиков.
+The newest game run	Последний запуск игры
+The newest launcher task	Последняя задача лаунчера
+The newest task logs are on the Logs page.	Новейшие журналы задач — на странице «Журналы».
+The newest {0} are shown. Older ones are in the folders above.	Показаны новейшие: {0}. Более старые лежат в папках выше.
+The newest {0} game runs	Последние запуски игры: {0}
+The newest {0} launcher tasks	Последние задачи лаунчера: {0}
+The newest: {0}	Новейшая: {0}
+The old version is still in place. Close anything using the folder and try again.	Старая версия осталась на месте. Закройте всё, что использует папку, и повторите.
+The pack can't be used	Пакет нельзя использовать
+The pack didn't arrive whole	Пакет пришёл не целиком
+The pack is damaged	Пакет повреждён
+The pack is damaged. Copy it here again.	Пакет повреждён. Скопируйте его сюда снова.
+The pack is made from your disc. Keep it to yourself.	Пакет создан из вашего диска. Держите его при себе.
+The pack is ready. Copy it to your phone and import it in the app. Don't share it.	Пакет готов. Скопируйте его на телефон и импортируйте в приложении. Не делитесь им.
+The package manager didn't finish	Менеджер пакетов не завершил работу
+The password prompt was cancelled	Запрос пароля отменён
+The path is copied.	Путь скопирован.
+The phone closed the build. Continue picks up where it was.	Телефон закрыл сборку. «Продолжить» начнёт с того же места.
+The phone didn't accept that	Телефон это не принял
+The phone hasn't allowed this computer	Телефон не разрешил этот компьютер
+The phone is still connecting	Телефон ещё подключается
+The phone is waiting for you	Телефон ждёт вас
+The phone isn't answering	Телефон не отвечает
+The phone isn't in normal mode	Телефон не в обычном режиме
+The phone tool (adb) isn't installed	Инструмент телефона (adb) не установлен
+The phone tool (adb) isn't installed.	Инструмент телефона (adb) не установлен.
+The phone's log	Журнал телефона
+The previous version ({0}) is kept beside this one.	Прежняя версия ({0}) хранится рядом с этой.
+The readme is long. Only the start is shown.	Readme длинный. Показано только начало.
+The recording is a separate file.	Запись — отдельный файл.
+The report is gone. Make it again.	Отчёта больше нет. Создайте его снова.
+The report is ready.	Отчёт готов.
+The signing key step failed	Шаг с ключом подписи не удался
+The source changed since the last build	Исходники изменились с последней сборки
+The source couldn't be replaced	Не удалось заменить исходники
+The task	Задача
+The window as you see it, in Media	Окно таким, каким вы его видите, в «Медиа»
+There is already a profile with that name.	Профиль с таким именем уже есть.
+There is no game pack yet	Пакета игры пока нет
+There is no game pack yet.	Пакета игры пока нет.
+There is no invite in what you copied. Copy your friend's whole message and try again.	В скопированном нет приглашения. Скопируйте сообщение друга целиком и попробуйте снова.
+There is no release APK yet: build it first.	Релизного APK пока нет: сначала соберите его.
+There is nothing to put here on this device.	На этом устройстве сюда нечего класть.
+There's no Desktop folder.	Папки «Рабочий стол» нет.
+These are NVIDIA's files, under NVIDIA's licences. Download only if you accept them.	Это файлы NVIDIA под лицензиями NVIDIA. Загружайте, только если принимаете их.
+They only run in the PC game.	Работают только в игре для ПК.
+They turn off for the session when you use cheats, the trainer, the tuning garage, a CLEO script, or a data or Lua mod that changes the game.	Они отключаются на весь сеанс, если использовать читы, трейнер, тюнинг-гараж, скрипт CLEO или мод данных или Lua, который меняет игру.
+This Mac has an Intel processor	У этого Mac процессор Intel
+This PC has: {0}. FSR 1 works on every card.	На этом ПК есть: {0}. FSR 1 работает на любой видеокарте.
+This app includes its source. Install the new release instead.	В это приложение входят исходники. Лучше установите новый релиз.
+This build doesn't include DLSS	В этой сборке нет DLSS
+This computer can't build yet	Этот компьютер пока не может собирать
+This computer can't build yet: {0}	Этот компьютер пока не может собирать: {0}
+Can't open it: {0}	Не открывается: {0}
+This computer has {0}.	На этом компьютере {0}.
+To install it, have about {0} free: the app copies the file first.	Для установки нужно около {0} свободного места: приложение сначала копирует файл.
+This device has {0}.	На этом устройстве {0}.
+This computer may not use the phone	Этот компьютер, возможно, не сможет работать с телефоном
+This copy came from a download: the first update installs the newest main.	Эта копия скачана: первое обновление установит новейший main.
+This copy can't be updated from here	Эту копию нельзя обновить отсюда
+This device can't start the game from here yet.	Это устройство пока не может запустить игру отсюда.
+This disc is {0} ({1}). You need the PS2 USA version, {2}.	Этот диск: {0} ({1}). Нужна версия PS2 USA, {2}.
+This file can't be deleted from here.	Этот файл нельзя удалить отсюда.
+This file isn't in the app's folder, so delete it yourself.	Этого файла нет в папке приложения, удалите его сами.
+This folder can't be opened.	Не удаётся открыть эту папку.
+This folder is read-only.	Эта папка только для чтения.
+This git folder is updated with git.	Эта папка git обновляется через git.
+This installs Google's Android tools into this app's folder. It means accepting Google's licences.	Это ставит инструменты Android от Google в папку этого приложения. Нужно принять лицензии Google.
+This is a git checkout, but git isn't installed.	Эта папка — клон git, но git не установлен.
+This is large ({0}). Share the recording on its own.	Файл большой ({0}). Поделитесь записью отдельно.
+This is the default, next to the source.	Это значение по умолчанию, рядом с исходниками.
+This isn't a PS2 game disc (no SYSTEM.CNF).	Это не игровой диск PS2 (нет SYSTEM.CNF).
+This isn't a disc image (.iso) or a PS2 executable.	Это не образ диска (.iso) и не исполняемый файл PS2.
+This isn't the right disc	Это не тот диск
+This one is an emulator, not a real phone.	Это эмулятор, а не настоящий телефон.
+This pack is from another version. Prepare it again with a matching launcher.	Этот пакет из другой версии. Подготовьте его снова подходящим лаунчером.
+This pack was made for phones with a newer processor than this one, and would crash it. Make it again with this version of the app, then choose it.	Этот пакет сделан для телефонов с более новым процессором, чем этот, и вызвал бы сбой. Создайте его снова этой версией приложения и выберите.
+This pack works with this version of the app: press Play. A newer pack has the latest changes to the game's recompiled code. Making it takes hours on a phone, so do it when it suits you; nothing asks again.	Этот пакет работает с этой версией приложения: нажмите «Играть». В более новом пакете есть последние изменения перекомпилированного кода игры. На телефоне его создание занимает часы, так что сделайте это, когда удобно; повторных вопросов не будет.
+This phone can't run the game as it is	Этот телефон не запустит игру в таком виде
+This phone can't run the game. See Settings > Device.	Этот телефон не запустит игру. См. Настройки > Устройство.
+This processor is too old for the game	Этот процессор слишком стар для игры
+This release has no notes.	У этого релиза нет описания.
+This release lists no checksum	У этого релиза нет контрольной суммы
+This release lists no checksum, so the download can't be checked.	У этого релиза нет контрольной суммы, поэтому загрузку нельзя проверить.
+This takes a while	Это займёт время
+This version of the app needs a newer pack. Make it again with this version, then choose it.	Этой версии приложения нужен более новый пакет. Создайте его заново в этой версии и выберите его.
+This version of the game isn't supported by RetroAchievements.	RetroAchievements не поддерживает эту версию игры.
+This window comes back when the game ends.	Это окно вернётся, когда игра закончится.
+Played {0}	Сыграно {0}
+Time played	Время в игре
+Back to the game	Вернуться в игру
+This {0} file is a plain disc image. Rename it, or a copy, to end in .iso and choose that.	Этот файл {0} — обычный образ диска. Переименуйте его или копию так, чтобы он заканчивался на .iso, и выберите его.
+This {0} file is not a plain disc image. Convert it to .iso on a computer (for example with bchunk, AnyBurn or ImgBurn), or make an .iso from your disc again.	Этот файл {0} — не обычный образ диска. Преобразуйте его в .iso на компьютере (например, с bchunk, AnyBurn или ImgBurn) или снова создайте .iso из диска.
+This {0} image has raw 2352-byte sectors, so renaming it does not work. Convert it to .iso on a computer (for example with bchunk, AnyBurn or ImgBurn), or make an .iso from your disc again.	В этом образе {0} сырые секторы по 2352 байта, поэтому переименование не поможет. Преобразуйте его в .iso на компьютере (например, с bchunk, AnyBurn или ImgBurn) или снова создайте .iso из диска.
+Tick "Install without a checksum" to go on anyway.	Отметьте «Установить без контрольной суммы», чтобы продолжить всё равно.
+Time so far: {0}	Прошло: {0}
+To install: {0}	Для установки: {0}
+To share your build, sign it with your own key. Back the key up and never share it.	Чтобы поделиться своей сборкой, подпишите её своим ключом. Сделайте копию ключа и никому его не показывайте.
+To update the app, open the address in the phone's browser.	Чтобы обновить приложение, откройте адрес в браузере телефона.
+Too many tries. Wait a few minutes and try again.	Слишком много попыток. Подождите несколько минут и повторите.
+Trainer	Трейнер
+Translate the game	Перевести игру
+Trophies	Трофеи
+Try "Install packages" again and enter your password.	Снова нажмите «Установить пакеты» и введите пароль.
+Try again	Повторить
+Try again. Check your internet connection and free space.	Повторите. Проверьте подключение к интернету и свободное место.
+Turn on Developer Mode in Settings > Privacy & Security, then install again.	Включите режим разработчика в Настройки > Конфиденциальность и безопасность и установите снова.
+Turn on Developer Mode on the device later: Settings > Privacy & Security.	Включите режим разработчика на устройстве позже: Настройки > Конфиденциальность и безопасность.
+Turning every mod off	Выключаем все моды
+Turning every mod on	Включаем все моды
+Turning off {0}	Выключаем {0}
+Turning on {0}	Включаем {0}
+Turns off animations.	Отключает анимации.
+Type {0}	Наберите {0}
+UI / Textures	Интерфейс / Текстуры
+UP TO DATE	АКТУАЛЬНО
+UPDATES	ОБНОВЛЕНИЯ
+USA {0}, verified	USA {0}, проверен
+Undo: {0}	Отменить: {0}
+Unlock achievements in the game and keep them on your RetroAchievements account.	Открывайте достижения в игре и храните их в своём аккаунте RetroAchievements.
+Unlock it and keep it unlocked while installing, then try again.	Разблокируйте его и не блокируйте при установке, затем повторите.
+Unlock it and tap Trust on its screen.	Разблокируйте его и нажмите «Доверять» на экране.
+Unlocked	Получено
+Unofficial, GPL-3.0. {0} belongs to Rockstar Games / Take-Two. No game code or data is included.	Неофициально, GPL-3.0. {0} принадлежит Rockstar Games / Take-Two. Кода и данных игры здесь нет.
+Unpack and sort	Распаковка и сортировка
+Unpack it and move the contents of its inner folder here.	Распакуйте его и переместите сюда содержимое внутренней папки.
+Unpacking	Распаковка
+Unpacking those programs.	Распаковка этих программ.
+Unplug the phone, plug it in again and retry.	Отключите телефон, подключите снова и повторите.
+Unplug the phone, unlock it and plug it in again.	Отключите телефон, разблокируйте его и подключите снова.
+Unzip it here and keep the folder it makes.	Распакуйте его здесь и сохраните созданную папку.
+Unzip it here. Then download https://github.com/bylaws/linkernsbypass/archive/aa3975893d83ef1bc84c321ec60c65fbf1287887.zip and put its contents in lib/linkernsbypass inside the new folder.	Распакуйте его здесь. Затем загрузите https://github.com/bylaws/linkernsbypass/archive/aa3975893d83ef1bc84c321ec60c65fbf1287887.zip и положите его содержимое в lib/linkernsbypass внутри новой папки.
+Update	Обновить
+Update Visual Studio	Обновить Visual Studio
+Update available: {0}	Доступно обновление: {0}
+Update it (Visual Studio, or Xcode's Command Line Tools).	Обновите его (Visual Studio или Command Line Tools от Xcode).
+Update it the same way you installed it. Nothing was changed.	Обновите его так же, как устанавливали. Ничего не изменено.
+Update the app to the newest version and try again: older versions were built for newer phones only. If it stops the same way, make a report from the Logs page.	Обновите приложение до новейшей версии и повторите: старые версии собирались только для новых телефонов. Если остановка повторится, создайте отчёт на странице «Журналы».
+Update the build	Обновить сборку
+Update the pack	Обновить пакет
+Update the selected profile with current settings	Обновить выбранный профиль текущими настройками
+Update this git folder yourself.	Обновите эту папку git сами.
+Update...	Обновить...
+Updated. The launcher restarts to rebuild itself.	Обновлено. Лаунчер перезапустится и пересоберёт себя.
+Updated. The launcher restarts, then rebuild the game from Home.	Обновлено. Лаунчер перезапустится, затем пересоберите игру на «Главной».
+Updates from	Обновления из
+Updating	Обновление
+Updating needs the build tools. Install them in Setup first.	Для обновления нужны инструменты сборки. Сначала установите их в «Установке».
+Updating takes a few minutes: only what changed is rebuilt.	Обновление занимает несколько минут: пересобирается только изменённое.
+Updating with git	Обновление через git
+Updating...	Обновление...
+Upscaler	Апскейлер
+Use "Install packages" or "Install in a terminal" in Setup.	Используйте «Установить пакеты» или «Установить в терминале» в «Установке».
+Use "Install the Command Line Tools" in Setup, then check again.	Используйте «Установить Command Line Tools» в «Установке» и проверьте снова.
+Use Vulkan	Использовать Vulkan
+Use a ready-made APK	Использовать готовый APK
+Use the default	По умолчанию
+Use the selected profile	Использовать выбранный профиль
+Use this folder	Выбрать эту папку
+Use {0}	Использовать {0}
+User name	Имя пользователя
+Using {0}	Используется {0}
+V-sync is off while it runs: use a G-Sync or FreeSync display.	При этом V-Sync выключен: нужен экран с G-Sync или FreeSync.
+VERIFIED	ПРОВЕРЕНО
+VIDEO	ВИДЕО
+Vehicles	Транспорт
+Version	Версия
+Versions differ. Prepare the pack or rebuild the app.	Версии разные. Подготовьте пакет или пересоберите приложение.
+Videos	Видео
+Videos ({0})	Видео ({0})
+Videos {0}	Видео {0}
+View on GitHub	Открыть на GitHub
+Visual Studio has no C++ tools	В Visual Studio нет инструментов C++
+Visual Studio's C++ tools aren't installed	Инструменты C++ в Visual Studio не установлены
+Vulkan: for DLSS and frame generation, or when Direct3D 11 gives you trouble.	Vulkan: для DLSS и генерации кадров или если с Direct3D 11 есть проблемы.
+VulkanHeaders vulkan-sdk-1.4.350.1	VulkanHeaders vulkan-sdk-1.4.350.1
+VulkanMemoryAllocator v3.3.0	VulkanMemoryAllocator v3.3.0
+WHAT HAPPENED?	ЧТО СЛУЧИЛОСЬ?
+WHAT TO INCLUDE	ЧТО ВКЛЮЧИТЬ
+WHAT'S NEW	ЧТО НОВОГО
+WHEN THE GAME STARTS	КОГДА ЗАПУСКАЕТСЯ ИГРА
+WHICH PHONE?	КАКОЙ ТЕЛЕФОН?
+Wait a moment and try again.	Подождите немного и повторите.
+Wait for "{0}" to finish, then drop the mods again.	Дождитесь завершения «{0}» и перетащите моды снова.
+Weapons	Оружие
+What did you do, and what happened?	Что вы делали и что произошло?
+What is sent, and only to retroachievements.org: your user name and password once, to sign in; then a sign-in key (not your password), the game's version, and your unlocks. Nothing is sent while this is off.	Что отправляется, и только на retroachievements.org: один раз имя пользователя и пароль для входа; затем ключ входа (не пароль), версия игры и полученные достижения. Пока это выключено, ничего не отправляется.
+THE GAME	ИГРА
+THE LAUNCHER	ЛАУНЧЕР
+Chat and find people to play with (opens your browser)	Общение и поиск игроков (откроется браузер)
+What your save uses (Menu > Language)	Как в сохранении (Меню > Язык)
+Where the game goes	Куда попадает игра
+Wins over {0}	Побеждает: {0}
+Works	Работает
+Works in part	Частично
+Works; a newer pack is available	Работает; есть более новый пакет
+Worth fixing	Стоит исправить
+Written from what the mod changes	Составлено по тому, что меняет мод
+Wrong game version (sha1 {0}). Only an unmodified {1} works.	Не та версия игры (sha1 {0}). Подходит только неизменённая {1}.
+Wrong program file (sha1 {0}). Only USA {1} works.	Не тот файл программы (sha1 {0}). Подходит только USA {1}.
+Wrong game version (sha1 {0}). Only an unmodified v1.03 works.	Не та версия игры (sha1 {0}). Подходит только неизменённая v1.03.
+Wrong program file (sha1 {0}). Only USA v1.03 works.	Не тот файл программы (sha1 {0}). Подходит только USA v1.03.
+Wrong user name or password.	Неверное имя пользователя или пароль.
+Xcode	Xcode
+Xcode couldn't create the profile	Xcode не смог создать профиль
+Xcode creates the permission to install the app on your device.	Xcode создаёт разрешение на установку приложения на ваше устройство.
+Xcode has no iOS platform	В Xcode нет платформы iOS
+Xcode is installed	Xcode установлен
+Xcode isn't installed	Xcode не установлен
+Xcode needs a look first.	Сначала загляните в Xcode.
+Xcode still has to make the permission to install on your device.	Xcode ещё должен создать разрешение на установку на ваше устройство.
+YOUR DATA	ВАШИ ДАННЫЕ
+Yes (team {0})	Да (команда {0})
+Yes, create the profile	Да, создать профиль
+Yes, install on {0}	Да, установить на {0}
+You can change most of these in the game (F2 > Controls).	Большую часть этого можно изменить в игре (F2 > Controls).
+You can go back to the previous version.	Можно вернуться к предыдущей версии.
+You can't use that folder	Эту папку использовать нельзя
+You choose it in the app, on the device	Вы выбираете его в приложении, на устройстве
+You have changes in this git folder. Commit them or update with git yourself.	В этой папке git есть изменения. Закоммитьте их или обновитесь через git сами.
+You have {0}. Updating rebuilds the launcher. Your disc, saves, mods and settings stay.	У вас {0}. Обновление пересоберёт лаунчер. Диск, сохранения, моды и настройки останутся.
+You haven't accepted Xcode's licence yet	Вы ещё не приняли лицензию Xcode
+You may need to trust your certificate on the device. The last step shows how.	Возможно, придётся доверять сертификату на устройстве. Как, показано на последнем шаге.
+You need a Mac with Xcode to build for iOS	Для сборки под iOS нужен Mac с Xcode
+You need the .iso	Нужен .iso
+You're up to date	У вас последняя версия
+Your Apple ID	Ваш Apple ID
+Your Mac	Ваш Mac
+Your category	Ваша категория
+Your compiler is too old	Ваш компилятор слишком старый
+Your computer	Ваш компьютер
+Your data is copied. The old folders are untouched.	Ваши данные скопированы. Старые папки не тронуты.
+Your data was copied to {0}. Nothing was deleted.	Ваши данные скопированы в {0}. Ничего не удалено.
+Your default profile was applied to this install.	Ваш профиль по умолчанию применён к этой установке.
+Your disc	Ваш диск
+Your disc has it: never replaced	Есть на вашем диске: не заменяется
+Your disc has this language itself: it is never replaced.	На вашем диске есть этот язык: он не заменяется.
+Your disc stays on the phone. About 15 minutes on the fastest phones, an hour or more on older ones: keep the charger in.	Диск остаётся на телефоне. Около 15 минут на самых быстрых телефонах, час и больше на старых: держите телефон на зарядке.
+Your disc's code is compiled into {0}.	Код вашего диска скомпилирован в {0}.
+Your friend has version {0}, you have {1}. You both need the same one.	У друга версия {0}, у вас {1}. Нужна одинаковая.
+Your game and settings are inside the source folder. Copy them to the data folder? Nothing is deleted.	Ваша игра и настройки лежат в папке исходников. Скопировать их в папку данных? Ничего не удаляется.
+Your game code is out of date. Prepare the game pack again.	Код вашей игры устарел. Подготовьте пакет игры снова.
+Your game pack has to be made again after this update. That takes hours.	После этого обновления пакет игры нужно создать заново. Это займёт часы.
+Your game pack still works with this update.	Ваш пакет игры работает и с этим обновлением.
+Your iPhone / iPad	Ваш iPhone / iPad
+Your name, folders and device ids are removed from the text. Check screenshots yourself. Your disc and mod files are never included.	Ваше имя, папки и ID устройств удаляются из текста. Скриншоты проверьте сами. Ваш диск и файлы модов в отчёт не попадают.
+Your own graphics settings. Trying a look keeps them.	Ваши настройки графики. Они сохранятся, если вы попробуете другой стиль.
+Your phone	Ваш телефон
+Your report is ready	Ваш отчёт готов
+Your saves on the phone stay.	Сохранения на телефоне останутся.
+Your sign-in has run out.	Срок входа истёк.
+Your sign-in has run out. Enter your password to sign in again.	Срок входа истёк. Введите пароль, чтобы войти снова.
+Your sign-in has run out. Sign in again.	Срок входа истёк. Войдите снова.
+Your unlocks count as casual. There is no hardcore mode.	Ваши достижения засчитываются как casual. Режима hardcore нет.
+a European (PAL) release	европейский (PAL) релиз
+aborted	прервано
+about	около
+about 6 GB	около 6 ГБ
+about {0} left	осталось примерно {0}
+about {0} left in this step	на этом шаге осталось примерно {0}
+adb is missing. It comes with the Android SDK's platform-tools.	adb не найден. Он входит в platform-tools Android SDK.
+all off	все выключены
+all on	все включены
+an earlier version	более ранняя версия
+and {0} more (MANIFEST.txt lists them all)	и ещё {0} (все перечислены в MANIFEST.txt)
+another game	другая игра
+arithmetic error	арифметическая ошибка
+bundled	встроено
+bus error	ошибка шины
+by {0}	автор: {0}
+elfio Release_3.12	elfio Release_3.12
+fmt 12.1.0	fmt 12.1.0
+found automatically	найдено автоматически
+freetype VER-2-13-3 (Android source)	freetype VER-2-13-3 (исходники для Android)
+git couldn't update this copy	git не смог обновить эту копию
+glen-park, night	glen-park, ночь
+glslang is built at the first Android build	glslang собирается при первой сборке для Android
+glslang vulkan-sdk-1.4.350.1	glslang vulkan-sdk-1.4.350.1
+glslang, built by this project	glslang, собран этим проектом
+glslang: {0}	glslang: {0}
+glslangValidator isn't installed	glslangValidator не установлен
+holds too many files for the game	содержит слишком много файлов для игры
+iOS builds need a Mac	Для сборки под iOS нужен Mac
+iPhone / iPad	iPhone / iPad
+iPhone / iPad builds need a Mac	Для сборки под iPhone / iPad нужен Mac
+illegal instruction: built for a newer processor?	недопустимая инструкция: собрано для более нового процессора?
+imgui v1.92.7-docking	imgui v1.92.7-docking
+imgui v1.92.7-docking (Android source)	imgui v1.92.7-docking (исходники для Android)
+installed	установлено
+just now	только что
+killed: out of memory?	убито: не хватило памяти?
+less than a minute left in this step	на этом шаге осталось меньше минуты
+libadrenotools (Android, optional)	libadrenotools (Android, необязательно)
+libdwarf v2.2.0	libdwarf v2.2.0
+llvm-mingw 20261020 (the Windows compiler)	llvm-mingw 20261020 (компилятор для Windows)
+missing	не хватает
+mods_meta.json is newer. Update the launcher.	mods_meta.json новее. Обновите лаунчер.
+mods_meta.json was damaged. A copy is kept as .corrupt.	mods_meta.json повреждён. Копия сохранена как .corrupt.
+nlohmann/json v3.11.3	nlohmann/json v3.11.3
+not chosen yet	ещё не выбрано
+one long step: optimising the whole game	один долгий шаг: оптимизация всей игры
+rabbitizer 1.14.3	rabbitizer 1.14.3
+rcheevos v12.5.0 (Android source)	rcheevos v12.5.0 (исходный код для Android)
+rcheevos v12.5.0 (RetroAchievements client)	rcheevos v12.5.0 (клиент RetroAchievements)
+ready	готово
+ready to install	готово к установке
+{0} and launcher.ini, without the disc's path.	{0} и launcher.ini, без пути к диску.
+segmentation fault	ошибка сегментации
+signal {0}	сигнал {0}
+size not listed	размер не указан
+spirv_cross vulkan-sdk-1.4.350.1	spirv_cross vulkan-sdk-1.4.350.1
+sse2neon v1.9.1	sse2neon v1.9.1
+sse2neon v1.9.1 (Android source)	sse2neon v1.9.1 (исходники для Android)
+taking longer than last time	дольше, чем в прошлый раз
+the PC game's own files	файлы самой игры для ПК
+the PC mod loader's own files	файлы самого загрузчика модов для ПК
+the build tools are missing	нет инструментов сборки
+toml11 v4.4.0	toml11 v4.4.0
+under a minute	меньше минуты
+unknown	неизвестно
+volk vulkan-sdk-1.4.350.1	volk vulkan-sdk-1.4.350.1
+waiting	ожидание
+with your memory card	с вашей картой памяти
+with {0}: {1}	с {0}: {1}
+your choice	ваш выбор
+zlib v1.3.1	zlib v1.3.1
+zlib v1.3.1 (Android source)	zlib v1.3.1 (исходники для Android)
+{0}  ·  iOS {1}	{0}  ·  iOS {1}
+{0} ({1})	{0} ({1})
+{0} GB	{0} ГБ
+{0} MB	{0} МБ
+{0} can't find the game's source. Keep it in the project folder, or use the packaged app. Started from {1}.	{0} не находит исходники игры. Держите его в папке проекта или используйте готовое приложение. Запущено из {1}.
+{0} change applies at the next start	Изменений: {0}. Применятся при следующем запуске
+{0} changes apply at the next start	Изменений: {0}. Применятся при следующем запуске
+{0} chosen ({1})	Выбрано {0} ({1})
+{0} days ago	{0} дн. назад
+{0} failed	{0}: сбой
+{0} file	{0} файл
+{0} files	Файлов: {0}
+{0} file the game cannot use	{0} файл, который игра не использует
+{0} files the game cannot use	файлов, которые игра не использует: {0}
+{0} frames	Кадров: {0}
+{0} free	{0} своб.
+{0} free on that drive  (a build needs about {1})	На этом диске свободно {0}  (для сборки нужно около {1})
+{0} free on that drive.	На этом диске свободно {0}.
+{0} h ago	{0} ч назад
+{0} h {1} min	{0} ч {1} мин
+{0} in all	Всего: {0}
+{0} in the game takes a screenshot	{0} в игре делает скриншот
+{0} is missing. The copy may be damaged.	{0} отсутствует. Копия может быть повреждена.
+{0} is ready	{0}: готово
+{0} is still running. Closing stops it, and it can resume later.	{0} ещё работает. Если закрыть, оно остановится и потом сможет продолжить.
+{0} is the default profile	{0} — профиль по умолчанию
+{0} isn't there. Build the game first.	{0} нет. Сначала соберите игру.
+{0} min	{0} мин
+{0} min ago	{0} мин назад
+{0} mod	{0} мод
+{0} mod installed	Установлен {0} мод
+{0} mods	модов: {0}
+{0} mods installed	Установлено модов: {0}
+{0} more on the disk.	Ещё {0} на диске.
+{0} not installed	{0} не установлено
+{0} of 4 NVIDIA DLLs are missing.	Не хватает DLL от NVIDIA: {0} из 4.
+{0} of {1}	{0} из {1}
+{0} of {1} functions built	Готово функций: {0} из {1}
+{0}%	{0} %
+{0} of {1} MB	{0} из {1} МБ
+{0} of {1} needed files are in place	Нужных файлов на месте: {0} из {1}
+{0} of {1} on	Включено: {0} из {1}
+{0} of {1} ready	Готово: {0} из {1}
+{0} of {1} steps	Шагов: {0} из {1}
+{0} of {1} unlocked, {2} of {3} points, casual	Получено {0} из {1}, очков {2} из {3}, обычный режим
+{0} on one large file (that's normal)	{0} на одном большом файле (это нормально)
+{0} on, {1} off	включено: {0}, выключено: {1}
+{0} part needs a look	Частей, требующих внимания: {0}
+{0} parts need a look	Частей, требующих внимания: {0}
+{0} pts	{0} очк.
+{0} shown	Показано: {0}
+{0} so far	Уже {0}
+{0} stopped (exit code {1})	{0} остановлено (код выхода {1})
+{0} thing left out	Пропущен {0} элемент
+{0} thing to check	Нужно проверить: {0}
+{0} things left out	Пропущено элементов: {0}
+{0} things to check	Нужно проверить: {0}
+{0} unlock is waiting to be sent.	{0} достижение ждёт отправки.
+{0} unlocks are waiting to be sent.	Достижений ждут отправки: {0}.
+{0} waiting in the inbox	Во входящих: {0}
+{0} will replace your memory card. Your current card is backed up first.	{0} заменит вашу карту памяти. Текущая карта сначала копируется.
+{0} will stop now. It can resume later.	{0} сейчас остановится. Потом оно сможет продолжить.
+{0} · {1} files	{0} · файлов: {1}
+{0}, {1} points	{0}, очков: {1}
+{0}. Attach the zip to your bug report.	{0}. Прикрепите zip к отчёту об ошибке.
+{0}. Install them below; you'll be asked for your password. Command: {1}	{0}. Установите их ниже; потребуется пароль. Команда: {1}
+{0}. Open Apple's installer below, then check again.	{0}. Откройте установщик Apple ниже и проверьте снова.
+{0}. Run Microsoft's installer below. Windows asks permission first.	{0}. Запустите установщик Microsoft ниже. Windows сначала спросит разрешение.
+{0}. {1}	{0}. {1}
+{0}: done.	{0}: готово.
+{0}: not there yet.	{0}: пока нет.
+{0}: the file doesn't match.	{0}: файл не совпадает.
+{0}: the launcher can't tell; follow the steps.	{0}: лаунчер не может определить; следуйте шагам.
+{0}: updating rebuilds the game.	{0}: обновление пересобирает игру.
+{0}h {1}m	{0} ч {1} м
+{0}m {1}s	{0} м {1} с
+{0}s	{0} с
+NOT TRIED YET	ЕЩЁ НЕ ПРОВЕРЕН
+WORKS	РАБОТАЕТ
+PARTLY	ЧАСТИЧНО
+REPLACED	ЗАМЕНЁН
+NO GAME FILES	НЕТ ФАЙЛОВ ИГРЫ
+The game uses everything that matters in it.	Игра использует всё важное из этого мода.
+It works. Files left out: {0}, for example {1}.	Работает. Пропущено файлов: {0}, например {1}.
+It works. Its PC plug-in is left out: {1}.	Работает. Его ПК-плагин пропущен: {1}.
+It works. Files that another mod replaces: {0} ({1}).	Работает. Файлов, которые заменяет другой мод: {0} ({1}).
+It works. It is only a settings page.	Работает. Это только страница настроек.
+It works in part. Files the game can't use: {0}, for example {1}.	Работает частично. Файлов, которые игра не может использовать: {0}, например {1}.
+It works in part. Its archive of the whole game's files is left out: {1}.	Работает частично. Архив с файлами всей игры пропущен: {1}.
+It works in part. Scripts that stopped: {0}, for example {1}.	Работает частично. Остановлено скриптов: {0}, например {1}.
+Its script ran for a while and then stopped: {1}.	Скрипт поработал и остановился: {1}.
+A script of it has a mistake and does not run: {1}	В одном из его скриптов ошибка, он не запускается: {1}
+It needs another mod that is missing or off: {1}.	Нужен другой мод, которого нет или который выключен: {1}.
+There are only PC plug-ins in it. They can't run here.	Внутри только ПК-плагины. Здесь они не работают.
+Its script needs the PC game and can't run here: {1}.	Скрипту нужна ПК-версия игры, здесь он не работает: {1}.
+None of its files fit this game. It is for a PC plug-in or another game.	Ни один файл не подходит к этой игре. Мод сделан для ПК-плагина или другой игры.
+The game can't read this kind of file: {1}.	Игра не умеет читать такие файлы: {1}.
+It is still packed: {1}. Unpack it and install what is inside.	Мод ещё в архиве: {1}. Распакуйте его и установите содержимое.
+You took its script access away, so its script stopped: {1}.	Доступ к скриптам отозван, поэтому скрипт остановился: {1}.
+Another mod replaces all its files: {1}. To use this one, let it load later.	Другой мод заменяет все его файлы: {1}. Чтобы использовать этот, загружайте его позже.
+There is only a readme or pictures in it.	Внутри только описание или картинки.
+The game has not loaded this mod yet. Start the game to see if it works.	Игра ещё не загружала этот мод. Запустите игру, чтобы узнать, работает ли он.
+Something changed since the last start. Start the game to see if it works.	С прошлого запуска что-то изменилось. Запустите игру, чтобы узнать, работает ли он.
+Its scripts start when you play. Load a game to see if they work.	Скрипты запускаются во время игры. Загрузите сохранение, чтобы узнать, работают ли они.
+Its scripts start when you pick them in the CLEO tab.	Скрипты запускаются, когда вы выбираете их на вкладке CLEO.
+This mod is switched off.	Этот мод выключен.
+Status	Состояние
+Save a copy	Сохранить копию
+Saving the copy...	Копия сохраняется...
+Saved in Downloads: {0}	Сохранено в Загрузках: {0}
+Couldn't save the copy. Free some space and try again.	Не удалось сохранить копию. Освободи место и попробуй ещё раз.
+Keep a copy for a new phone or a reinstall. It's made from your disc: don't share it online.	Сохрани копию для нового телефона или переустановки. Она сделана с твоего диска: не выкладывай её в интернет.
+Pause	Пауза
+Paused by you. Nothing is lost.	Приостановлено вами. Ничего не потеряно.
+Stop frees the memory too and keeps what is done.	«Стоп» ещё и освобождает память и сохраняет готовое.
+Keep going when warm	Продолжать, даже если тёплый
+Faster, but the phone gets hotter. Android still slows it down by itself. Out of its case it stays cooler.	Быстрее, но телефон нагревается сильнее. Android всё равно сам его замедляет. Без чехла он холоднее.
+You can leave the app or turn the screen off. Stop keeps what is done.	Можно выйти из приложения или выключить экран. «Стоп» сохраняет готовое.
+About 300 objects are missing.	Не хватает около 300 объектов.
+Streets and buildings show in HD.	Улицы и здания в HD.
+No extra lights at night.	Без дополнительных огней ночью.
+The Interaction Menu works (backslash key or D-pad down). RadarZoom, Reload Mod, Amazing Screenshot and the tram scripts do not.	Interaction Menu работает (клавиша обратной косой черты или крестовина вниз). RadarZoom, Reload Mod, Amazing Screenshot и скрипты трамвая не работают.
+Streets and buildings only (2021 version).	Только улицы и здания (версия 2021).
+About 25 to 40% fewer fps.	Примерно на 25–40% меньше кадров в секунду.
+RoSA Project Evolved is by Jéssica Natália (Firefly).	Автор RoSA Project Evolved: Jéssica Natália (Firefly).
+Windows' firewall blocks the game, so friends cannot reach you. Find the game in the list there and tick it for private and public networks.	Брандмауэр Windows блокирует игру, и друзья не могут к вам подключиться. Найдите игру в списке и отметьте её для частных и общественных сетей.
+Open Windows' firewall page	Открыть страницу брандмауэра Windows
+If your device asks whether to allow the game in your network, say yes. Friends cannot join without it.	Если устройство спросит, разрешить ли игре доступ к сети, ответьте «да». Иначе друзья не смогут присоединиться.
+Asking...	Проверяем...
+Check connection	Проверить связь
+Open the settings	Открыть настройки
+Reached, {0} ms. You can join.	Связь есть, {0} мс. Можно присоединяться.
+Reached, but the game asks for a join code. Ask your friend for the whole invite.	Связь есть, но игра требует код. Попросите у друга приглашение целиком.
+Reached, but the game is full.	Связь есть, но в игре нет мест.
+Reached, but your friend has another version. You both need the same one.	Связь есть, но у друга другая версия. Нужна одинаковая у обоих.
+Your friend's device answers, but no game is open to others there.	Устройство друга отвечает, но открытой для других игры там нет.
+Something on this device stops the game from sending, such as a firewall or a security app.	Что-то на этом устройстве не даёт игре отправлять данные, например брандмауэр или приложение защиты.
+This device does not let the game use the local network.	Это устройство не разрешает игре доступ к локальной сети.
+This device has no network.	На этом устройстве нет сети.
+This device only has mobile data. Join your friend's Wi-Fi, or use the same VPN.	На этом устройстве только мобильный интернет. Подключитесь к Wi-Fi друга или используйте один VPN.
+Your friend's address is in a VPN such as Tailscale, and none is on here.	Адрес друга относится к VPN, например Tailscale, а здесь VPN не включён.
+No device has your friend's address in this network now.	Сейчас ни у одного устройства в этой сети нет адреса друга.
+You seem to be in another network than your friend.	Похоже, вы и ваш друг в разных сетях.
+No answer from your friend's game.	Игра друга не отвечает.
+Is your friend in the game now, past the loading screen? On a phone it has to stay in front.	Друг уже в игре, экран загрузки прошёл? На телефоне игра должна оставаться на экране.
+Your friend's Windows, Mac or iPhone asks once whether to allow the game. It needs a yes.	Windows, Mac или iPhone друга один раз спрашивает, разрешить ли игру. Ответ должен быть «да».
+Are you both in the same Wi-Fi? Guest Wi-Fi often keeps devices apart.	Вы в одной сети Wi-Fi? Гостевой Wi-Fi часто отделяет устройства друг от друга.
+Tailscale or another VPN has to be on for both.	Tailscale или другой VPN должен быть включён у обоих.
+The VPN on this device can be in the way. Switch it off and try again.	VPN на этом устройстве может мешать. Выключите его и попробуйте ещё раз.
+Addresses change. Ask your friend for a new invite.	Адреса меняются. Попросите у друга новое приглашение.
+Settings > Privacy & Security > Local Network: switch this app on.	Настройки > Конфиденциальность и безопасность > Локальная сеть: включите это приложение.
+Games in your network	Игры в вашей сети
+{0} of {1} players	Игроков: {0} из {1}
+Another version than yours	Версия не такая, как у вас
+full	мест нет
+It does not answer any more	Больше не отвечает
+with a code	с кодом
+Join code	Код входа
+Ask your friend for the join code. It is in the invite too.	Попросите у друга код входа. Он есть и в приглашении.
+Looking for games in your network...	Ищем игры в вашей сети...
+None yet. The host's game has to be running, in the same Wi-Fi. Guest Wi-Fi and firewalls can hide it.	Пока ничего. Игра хоста должна быть запущена, в той же сети Wi-Fi. Гостевой Wi-Fi и брандмауэры могут её скрыть.
+Windows asks whether friends may reach the game. Say yes.	Windows спрашивает, можно ли друзьям подключаться к игре. Ответь «Да».
+Windows, Mac and iPhone ask the host once whether to allow the game. It needs a yes.	Windows, Mac и iPhone один раз спрашивают хоста, разрешить ли игру. Ответ должен быть «да».
+Build now	Собрать сейчас
+Build the game once more?	Собрать игру ещё раз?
+Has to be made once more	Нужно создать ещё раз
+Make it now	Создать сейчас
+Make the game pack once more?	Создать пакет игры ещё раз?
+Only what changed is built. Until then you can play the old one.	Собирается только то, что изменилось. До этого можно играть в старую сборку.
+Play anyway	Всё равно играть
+The game has to be built once more: {0}.	Игру нужно собрать ещё раз: {0}.
+The game pack has to be made once more: {0}.	Пакет игры нужно создать ещё раз: {0}.
+Until then you can play with the old one.	До этого можно играть со старым.
+this version fixes a fault in the game's code	эта версия исправляет ошибку в коде игры
+this version fixes a freeze at the casino doors	эта версия исправляет зависание у дверей казино
+this version fixes a freeze when memory runs low	эта версия исправляет зависание при нехватке памяти
+Delete this save?	Удалить это сохранение?
+This can't be undone.	Это нельзя отменить.
+QUICK SAVES AND AUTOSAVES	БЫСТРЫЕ И АВТОМАТИЧЕСКИЕ СОХРАНЕНИЯ
+Autosave	Автосохранение
+Before a mission	Перед миссией
+Quick save	Быстрое сохранение
+Copy the code	Копировать код
+Code copied. Send it to your friends.	Код скопирован. Отправьте его друзьям.
+Not complete yet. Twelve letters, or an address like 192.168.1.20 with the code after it.	Ещё не полностью. Двенадцать букв или адрес вида 192.168.1.20 и код после него.
+Some networks do not allow a direct connection. The game says so then, and Tailscale helps.	Некоторые сети не допускают прямого соединения. Игра об этом скажет, тогда поможет Tailscale.
+There is no code or invite in what you copied. Copy your friend's whole message and try again.	В скопированном нет ни кода, ни приглашения. Скопируйте сообщение друга целиком и попробуйте снова.
+Paste	Вставить
+{0} players	Игроков: {0}
+without mods	без модов
+More options	Другие настройки
+How many can play	Сколько человек может играть
+Your world	Ваш мир
+Your address, to type by hand: {0}	Ваш адрес для ввода вручную: {0}
+The code is complete.	Код введён полностью.
+What do you want to do?	Что вы хотите сделать?
+Host a game	Создать игру
+You start it, and your friends come to you.	Вы её запускаете, а друзья приходят к вам.
+Join a game	Войти в игру
+A friend has started it, and you go there.	Её запустил друг, а вы приходите к нему.
+Up to 8 players, each on their own device with their own copy. Everybody needs the same version of the game.	До 8 игроков, каждый на своём устройстве и со своей копией. Всем нужна одна и та же версия игры.
+Where are your friends?	Где ваши друзья?
+In the same place	Рядом со мной
+Somewhere else	В другом месте
+In another home, over the internet. They join with a code.	В другом доме, через интернет. Они входят по коду.
+Before you play over the internet	Перед игрой через интернет
+A small server helps the games find each other. You do not play through it.	Маленький сервер помогает играм найти друг друга. Сама игра через него не идёт.
+Change	Изменить
+Friends somewhere else	Друзья в другом месте
+Friends in the same place	Друзья рядом
+Over the internet	Через интернет
+Send this to your friends	Отправьте это друзьям
+No code needed	Код не нужен
+They press Multiplayer, then Join a game, and type the code. It works while your game is running.	Они нажимают «Сетевая игра», затем «Войти в игру» и вводят код. Он действует, пока ваша игра запущена.
+They press Multiplayer, then Join a game. Your game is in the list there.	Они нажимают «Сетевая игра», затем «Войти в игру». Ваша игра там в списке.
+They press Multiplayer, then Join a game. Your game is in the list there and asks for this code.	Они нажимают «Сетевая игра», затем «Войти в игру». Ваша игра там в списке и спросит этот код.
+Friends in another home? Switch on the same VPN for all of you, such as Tailscale, and send them the invite.	Друзья в другом доме? Включите у всех один VPN, например Tailscale, и отправьте им приглашение.
+That is a code for the internet.	Это код для игры через интернет.
+Your friend from last time.	Друг с прошлого раза.
+That is an invite, with address and code.	Это приглашение, с адресом и кодом.
+That is a code for a game in your network. Choose the game in the list above. Is it not there? Ask your friend for the whole invite.	Это код для игры в вашей сети. Выберите игру в списке выше. Её там нет? Попросите у друга приглашение целиком.
+The twelve letters your friend sent you. A whole invite or an address works too.	Двенадцать букв от друга. Приглашение целиком или адрес тоже подойдут.
+Friend in the same place	Друг рядом
+Friend somewhere else	Друг в другом месте
+What did your friend send you?	Что вам прислал друг?
+It does not connect?	Нет соединения?
+What to check	Что проверить
+Asks your friend's game once whether you can reach it. It does not start anything.	Один раз спрашивает игру друга, доступна ли она. Ничего не запускает.
+Everybody needs the same version of the game. You have {0}.	Всем нужна одна и та же версия игры. У вас {0}.
+All have to be in the same Wi-Fi. Guest Wi-Fi often keeps devices apart.	Все должны быть в одной сети Wi-Fi. Гостевая сеть часто отделяет устройства друг от друга.
+A VPN such as Tailscale counts as the same network, when it is on for everybody. Use the invite then.	VPN, например Tailscale, считается той же сетью, если он включён у всех. Тогда используйте приглашение.
+You are asked this only once.	Этот вопрос задаётся один раз.
+The game starts. Load your save, then your friends can join.	Игра запустится. Загрузите сохранение, и друзья смогут войти.
+Type the game's code first.	Сначала введите код игры.
+First choose a game, or type your friend's code.	Сначала выберите игру или введите код друга.
+First choose a game, or paste the invite.	Сначала выберите игру или вставьте приглашение.
+This only works when you both have the same version.	Это сработает, только если у вас обоих одна версия.
+The game starts. Load your save, and you join by yourself.	Игра запустится. Загрузите сохранение, и вы войдёте автоматически.
+The game starts and you join your friend.	Игра запустится, и вы войдёте к другу.
+In your Wi-Fi or hotspot. The same VPN, such as Tailscale, counts too.	В вашей сети Wi-Fi или точке доступа. Общий VPN, например Tailscale, тоже подходит.
+In your Wi-Fi, hotspot or VPN	В вашей сети Wi-Fi, точке доступа или VPN
+This short code only works in the same network: choose the game in the list above. Is your friend in another home? Then it takes the code with twelve letters.	Этот короткий код действует только в одной сети: выберите игру в списке выше. Друг в другом доме? Тогда нужен код из двенадцати букв.
+Paste the whole message, or type the address and the code. Friend in another home? Switch on the same VPN first, such as Tailscale.	Вставьте сообщение целиком или введите адрес и код. Друг в другом доме? Сначала включите у обоих один VPN, например Tailscale.
+Code for the internet	Код для интернета
+Code for your network	Код для вашей сети
+Share this only with friends you trust	Делитесь этим только с друзьями, которым доверяете
+Everybody who joins can see your internet address, and you see theirs.	Каждый, кто войдёт, увидит ваш интернет-адрес, а вы увидите его адрес.
+Only join people you trust	Входите только к тем, кому доверяете
+The other players can see your internet address, and you see theirs.	Другие игроки увидят ваш интернет-адрес, а вы увидите их адреса.
+Play only with friends you trust	Играйте только с друзьями, которым доверяете
+The address can show your town, but not your name or street.	По адресу можно узнать город, но не имя и не улицу.
+The game starts and waits for your friends.	Игра запустится и будет ждать друзей.
+When you close your game, it ends for everybody.	Когда вы закроете свою игру, она закончится для всех.
+Online play is ready	Игра через интернет доступна
+The server does not answer. Same network and Tailscale still work.	Сервер не отвечает. В одной сети и через Tailscale играть можно.
+The server does not answer	Сервер не отвечает
+The code is a new one now. Send it to your friends.	Код теперь новый. Отправь его друзьям.
+A new code is made each hour.	Каждый час создаётся новый код.
+Catalogue	Каталог
+Remove the mod	Удалить мод
+Update the mod	Обновить мод
+It does not look like this mod. It will be installed like any other mod.	Это не похоже на этот мод. Он будет установлен как любой другой.
+No mod with that name here yet.	Мода с таким названием здесь пока нет.
+Batman total conversion: the suit, the Tumbler and the Batpod. The cars and the script load. Missions have not been played here.	Тотальная конверсия про Бэтмена: костюм, Тумблер и Бэтпод. Машины и скрипт загружаются. Миссии здесь не проходили.
+The cars, models and scripts are by the people named in the mod's read me.	Машины, модели и скрипты сделаны людьми, названными в файле readme мода.
+cleo.asi, gta_sa.exe and the DLL files	cleo.asi, gta_sa.exe и файлы DLL
+Search	Поиск
+Recognised from the catalogue: {0}.	Распознано по каталогу: {0}.
+Known problems	Известные проблемы
+Movies do not change.	Ролики не меняются.
+In the Batcave the feet sink a little into the floor.	В Бэт-пещере ноги немного уходят в пол.
+Missions, weapons and suits are not tried.	Миссии, оружие и костюмы не проверялись.
+From the mod catalogue. The game has not run with it yet.	Из каталога модов. Игра с ним ещё не запускалась.
+The mod's own lettering is left out: it broke the game's text.	Шрифт мода не устанавливается: он ломал текст игры.
+Refresh catalogue	Обновить каталог
+Catalogue updated: {0} new	Каталог обновлён, новых: {0}
+Catalogue updated	Каталог обновлён
+The catalogue is up to date	Каталог уже свежий
+Couldn't refresh the catalogue	Не удалось обновить каталог
+Get	Получить
+Needs launcher {0}	Нужен лаунчер {0}
+Update the launcher to use it.	Обновите лаунчер, чтобы использовать.
+My mods	Мои моды
+Add mod	Добавить мод
+More	Ещё
+No mods yet. Press Add mod and choose a .zip.	Модов пока нет. Нажмите «Добавить мод» и выберите .zip.
+No mods yet. Drop a .zip / .7z / .rar here or press Add mod.	Модов пока нет. Перетащите сюда .zip / .7z / .rar или нажмите «Добавить мод».
+Keys	Клавиши
+Thousands of extra props on the map: trees, signs, rubbish, street furniture and small scenes.	Тысячи дополнительных объектов на карте: деревья, знаки, мусор, уличная мебель и небольшие сценки.
+More life in the streets: people who sit, talk, work and queue at hundreds of places, and 16,000 extra props.	Больше жизни на улицах: люди сидят, болтают, работают и стоят в очередях в сотнях мест, плюс 16 000 дополнительных объектов.
+Junior_Djjr also thanks Ezekiel, Mixamo, GTA IV, Keri and Crazed.	Junior_Djjr также благодарит Ezekiel, Mixamo, GTA IV, Keri и Crazed.
+Things people hold, such as phones, cigarettes and umbrellas, do not show.	То, что люди держат в руках (телефоны, сигареты, зонты), не видно.
+A few scenes do not appear: gas stations and broken-down cars.	Некоторых сцен нет: заправок и сломанных машин.
+For fewer or more people, copy Urbanize.ini from a folder in (settings) into CLEO/Urbanize of the installed mod.	Чтобы людей было меньше или больше, скопируйте Urbanize.ini из папки в (settings) в CLEO/Urbanize установленного мода.
+Not tried with the rest of this pack yet, so it is switched off.	Ещё не проверялось вместе с остальными частями этой сборки, поэтому выключено.
+The file is under Releases, on the right of the page or below the files.	Файл находится в разделе Releases: справа на странице или под списком файлов.
+Only for use with another mod, so it is switched off at first.	Нужно только вместе с другим модом, поэтому сначала выключено.
+Made with the mod's community; the mappers are named in the files of the mod.	Сделано вместе с сообществом мода; авторы карт названы в файлах мода.
+Aim	Прицеливание
+Also: {0}	Также: {0}
+Back / brake	Назад / тормоз
+Back to {0}	Вернуть {0}
+Camera mode	Режим камеры
+Choose a key	Выбрать клавишу
+Choose buttons	Выберите кнопки
+Controller buttons	Кнопки геймпада
+Crouch	Присесть
+Cycle weapon left / look left	Предыдущее оружие / взгляд влево
+Cycle weapon right / look right	Следующее оружие / взгляд вправо
+Enter / exit vehicle	Сесть / выйти из машины
+Fire / attack	Огонь / удар
+Fire when targeting (L1)	Огонь при прицеливании (L1)
+Forward / accelerate	Вперёд / газ
+Handbrake	Ручной тормоз
+Horn	Гудок
+Jump	Прыжок
+Key {0}	Клавиша {0}
+Left / steer left	Влево / руль влево
+Look behind	Взгляд назад
+Map	Карта
+Move	Переместить
+Next weapon (vehicle)	Следующее оружие (машина)
+Performance log (CSV)	Журнал производительности (CSV)
+Press a key	Нажмите клавишу
+Previous weapon (vehicle)	Предыдущее оружие (машина)
+Quick load	Быстрая загрузка
+Reset all	Сбросить всё
+Right / steer right	Вправо / руль вправо
+Settings menu	Меню настроек
+Sprint	Бег
+The other mod	Другой мод
+This mod	Этот мод
+Trainer menu	Меню трейнера
+Untested	Не проверено
+Untested add-ons	Непроверенные дополнения
+Use these buttons	Взять эти кнопки
+Vehicle mission	Миссия на машине
+Which one wins?	Чей файл главнее?
+{0} is taken: {1}	{0} занята: {1}
+{0} now also wins over {1}	{0} теперь главнее и {1}
+A mission editor inside the game: make your own missions, save them and play missions made by others. It takes the place of the story script.	Редактор миссий прямо в игре: создавай свои миссии, сохраняй их и играй в чужие. Он заменяет сюжетный скрипт.
+Made by PatrickW and Dutchy3010.	Авторы: PatrickW и Dutchy3010.
+The story is replaced while the mod is on. Your story saves are kept apart.	Пока мод включён, сюжет заменён. Сохранения сюжета хранятся отдельно.
+Saved missions (DYOM files) install as a mod of their own.	Сохранённые миссии (файлы DYOM) устанавливаются отдельным модом.
+Objects that only the PC game has are left out of a mission.	Объекты, которые есть только в игре для ПК, в миссии не появляются.
+A set of eight missions for DYOM, with their own voices and characters. Install DYOM too.	Набор из восьми миссий для DYOM со своими голосами и персонажами. Установи и DYOM.
+Made by Dmitry Lisov.	Автор: Дмитрий Лисов.
+Some objects of the PC game are missing from the missions.	В миссиях нет некоторых объектов игры для ПК.
+The missions are in Russian, shown in Latin letters.	Миссии на русском, но показаны латинскими буквами.
+Missions 4, 5 and 7 are not tried. Sound is not listened to.	Миссии 4, 5 и 7 не проверялись. Звук не прослушивался.
+Thousands of repairs to the map and its models: gaps, wrong textures, floating objects.	Тысячи исправлений карты и её моделей: дыры, неверные текстуры, висящие в воздухе объекты.
+Built by MixMods and its community. The authors are named on the mod's page.	Сделано MixMods и сообществом. Авторы указаны на странице мода.
+The mod's optional extras, switched off at first.	Дополнения мода по желанию, сначала выключены.
+Some cutscene movements stay as in the original game.	Некоторые движения в роликах остаются как в оригинальной игре.
+ProperFixes.asi	ProperFixes.asi
+Christmas in Los Santos: trees and lights, parties on Grove Street and at OG Loc's, Santa's island and a gift truck mission.	Рождество в Лос-Сантосе: ёлки и огни, вечеринки на Гроув-стрит и у OG Loc, остров Санты и миссия с грузовиком подарков.
+A collection by frank06n. The authors of each part are named in the mod's read me.	Сборник от frank06n. Авторы каждой части указаны в файле readme мода.
+No snow: that is a separate mod.	Снега нет: это отдельный мод.
+The Santa hat may not show.	Шапка Санты может не отображаться.
+Lights with moving pictures stand still.	Огни с движущимися картинками неподвижны.
+The gift truck mission has not been played here.	Миссия с грузовиком подарков здесь не пройдена.
+Winter for the whole map: snow on roads, roofs and trees, and people in warm clothes.	Зима на всей карте: снег на дорогах, крышах и деревьях, люди в тёплой одежде.
+Put together by MixMods. The authors of each part are named in the mod's files.	Собрано MixMods. Авторы каждой части указаны в файлах мода.
+Does not run here, so it is switched off at first.	Здесь не работает, поэтому сначала выключено.
+Snow falls only while the part "SA Snow Conversion - Effects" is switched on.	Снег идёт, только пока включена часть "SA Snow Conversion - Effects".
+No breath steam and no icy water (Cold Steam, Cold Water).	Нет пара от дыхания и нет льда на воде (Cold Steam, Cold Water).
+On a computer the launcher asks for the password. A phone cannot open a copy with one.	На компьютере лаунчер спросит пароль. Телефон не может открыть копию с паролем.
+{0} has a password. Type it to install it.	У {0} есть пароль. Введите его, чтобы установить.
+The password does not fit {0}. Try again.	Пароль не подходит к {0}. Попробуйте ещё раз.
+The archive's comment names one; it is filled in. Check it.	Комментарий архива называет пароль; он уже вписан. Проверьте его.
+GAME ORIENTATION	ПОЛОЖЕНИЕ ЭКРАНА В ИГРЕ
+Portrait	Вертикально
+Landscape	Горизонтально
+Auto turns with the phone.	Авто поворачивается вместе с телефоном.
+Auto	Авто
+Building {0}	Сборка {0}
+Couldn't start {0}: {1}	Не удалось запустить {0}: {1}
+Saved in {0}. A dot marks a setting changed from the game's default. Hover a name for its whole description.	Сохранено в {0}. Точка отмечает изменённую настройку. Наведите на название, чтобы прочитать описание целиком.
+Set by {0} in the launcher's environment.	Задано через {0} в окружении лаунчера.
+The game doesn't take {0} for {1}	Игра не принимает {0} для {1}
+{0} doesn't list its settings. Build the game again.	{0} не выдаёт свои настройки. Соберите игру заново.
+{0}: back to the game's defaults.	{0}: возвращены значения игры по умолчанию.
+Ask the game again	Спросить игру ещё раз
+Asking the game for its settings...	Запрашиваю настройки у игры...
+Build {0} first. The settings come from the game itself.	Сначала соберите {0}. Настройки даёт сама игра.
+Changes apply the next time the game starts. While playing, press {0} to change them live. Key bindings and presets are there too.	Изменения действуют со следующего запуска. В игре нажмите {0}, чтобы менять их сразу. Клавиши и наборы настроек тоже там.
+Chat and ask for help (opens your browser)	Общение и помощь (откроется браузер)
+Controls	Управление
+Display	Экран
+World	Мир
+Game settings	Настройки игры
+Installing the build tools	Установка инструментов сборки
+MEMORY CARD: {0}	КАРТА ПАМЯТИ: {0}
+No Liberty City Stories .iso found yet.	Файл .iso Liberty City Stories пока не найден.
+No Vice City Stories .iso found yet.	Файл .iso Vice City Stories пока не найден.
+Nothing here for this game.	Для этой игры здесь ничего нет.
+Open {0}	Открыть {0}
+Reset {0} to defaults	Сбросить: {0}
+Reset {0}: sure?	Точно сбросить: {0}?
+Slot {0}	Слот {0}
+Start the game and load this save	Запустить игру и загрузить это сохранение
+The game has no setting {0}	В игре нет настройки {0}
+The game is running: change its settings there with {0}. Quit it to change them here.	Игра запущена: меняйте настройки в ней клавишей {0}. Закройте её, чтобы менять здесь.
+This is the {0} disc, so {0} is open now.	Это диск {0}, поэтому сейчас открыта {0}.
+This is the {0} disc. {1}	Это диск {0}. {1}
+Wait for "{0}" to finish.	Дождитесь окончания: «{0}».
+{0} ended with code {1} when asked for its settings. Build the game again.	{0} завершилась с кодом {1} при запросе настроек. Соберите игру заново.
+{0} gave no answer about its settings	{0} не ответила о своих настройках
+{0}: {1}. It applies when the game starts next.	{0}: {1}. Действует со следующего запуска.
+Two mods change this: it wins over {0}	Это меняют два мода: этот важнее, чем {0}
+Two mods change this: it loses to {0}	Это меняют два мода: важнее {0}
+DRIVES	ЕЗДА
+FIRES	СТРЕЛЬБА
+LOOKS	ВИД
+FILE	ФАЙЛ
+DATA	ДАННЫЕ
+Left out: another mod has this slot	Пропущен: место занял другой мод
+Not used until you pick a slot	Не используется, пока вы не выберете место
+Left out until its file is found	Пропущен, пока не найден его файл
+Was in the game at the last start	Был в игре при последнем запуске
+The game left it out at the last start: {0}	Игра пропустила его при последнем запуске: {0}
+In the game from the next start	В игре со следующего запуска
+Add a mod: choose its folder	Добавить мод: выберите его папку
+Add a mod: choose its file	Добавить мод: выберите его файл
+Looking at the mod's files	Просмотр файлов мода
+PICK THE VEHICLE	ВЫБЕРИТЕ ТРАНСПОРТ
+PICK THE WEAPON	ВЫБЕРИТЕ ОРУЖИЕ
+The one you pick gets {0}. The others stay as they are.	Выбранный получит {0}. Остальные не изменятся.
+Changing the slot	Смена места
+{0} is added. It is in the game from the next start.	{0}: добавлен. В игре со следующего запуска.
+{0} is removed.	{0}: удалён.
+Couldn't make them: {0}	Не удалось их сделать: {0}
+Keep a copy	Хранить копию
+Read it where it is	Читать на месте
+Don't move or delete the file: the mod is left out when it is gone.	Не переносите и не удаляйте файл: без него мод будет пропущен.
+You can delete the file you added afterwards.	Добавленный файл потом можно удалить.
+Add a file	Добавить файл
+Add a folder	Добавить папку
+YOUR MUSIC	ВАША МУЗЫКА
+Put .mp3, .ogg, .flac or .wav files in the music folder to hear them on a radio station. {0} > Audio > User tracks picks the station.	Положите файлы .mp3, .ogg, .flac или .wav в папку музыки, и они зазвучат на радио. Станция выбирается в {0} > Audio > User tracks.
+Open the music folder	Открыть папку музыки
+SWIMMING	ПЛАВАНИЕ
+Toni can swim with Vic's animations from your Vice City Stories disc. They are made before you play, or here.	Тони может плавать с анимациями Вика с вашего диска Vice City Stories. Они делаются перед игрой или здесь.
+Make them again	Сделать заново
+Make the animations	Сделать анимации
+Choose your Vice City Stories disc first, on its tab.	Сначала выберите диск Vice City Stories на его вкладке.
+this car	эта машина
+Change slot	Сменить место
+New values (the game's own): {0}	Новые значения (исходные в игре): {0}
+What the game said at its last start:	Что игра сообщила при последнем запуске:
+Not used: {0}	Не используется: {0}
+Turning a mod on	Включение мода
+Turning a mod off	Выключение мода
+Read from {0}	Читается из {0}
+From {0}	Из {0}
+Its file is gone: {0}. The game leaves the mod out until you find it.	Файл пропал: {0}. Игра пропускает мод, пока вы его не найдёте.
+Its file is not the one you added: {0}.	Файл не тот, что вы добавили: {0}.
+Find it	Найти
+Find it and keep a copy	Найти и хранить копию
+Hide values	Скрыть значения
+Show values	Показать значения
+Remove: sure?	Точно удалить?
+Removing a mod	Удаление мода
+WHAT IS CHANGED	ЧТО ИЗМЕНЕНО
+When two mods change the same thing, the one added later wins. You can pick the other one here.	Если два мода меняют одно и то же, важнее добавленный позже. Здесь можно выбрать другой.
+{0} is used. Take this one instead:	Используется {0}. Взять вместо него:
+PC mods for GTA III, Vice City and San Andreas: a car, a weapon, or how one drives and fires. Changes are in the game from the next start; your saves stay as they are.	Моды для ПК-версий GTA III, Vice City и San Andreas: машина, оружие или то, как они едут и стреляют. Изменения действуют со следующего запуска; сохранения не меняются.
+Mods on	Моды включены
+Off: the game starts without any mod.	Выключено: игра запустится без модов.
+YOUR MODS	ВАШИ МОДЫ
+AT THE LAST START	ПРИ ПОСЛЕДНЕМ ЗАПУСКЕ
+Verified	Проверен
+Made from your Vice City Stories disc	Делаются с вашего диска Vice City Stories
+{0} couldn't be made	Не удалось сделать: {0}
+{0} ready	Готово: {0}
+Vic's swimming, Vice City's cars	Плавание Вика, машины Вайс-Сити
+Getting the packs ready	Подготовка наборов
+They are made from your own discs, once. The game starts right after.	Они делаются один раз с ваших дисков. Сразу после этого запустится игра.
+BOTH CITIES  ·  EXPERIMENTAL	ОБА ГОРОДА  ·  ЭКСПЕРИМЕНТ
+You start in Liberty City, and Vice City lies across the sea, east of Portland. Take the bridge or a boat. Missions in Vice City go on from your own Vice City save; without one you can still roam it freely.	Вы начинаете в Либерти-Сити, а Вайс-Сити лежит за морем, к востоку от Портленда. Езжайте по мосту или плывите на лодке. Миссии в Вайс-Сити продолжаются с вашего сохранения; без него там можно свободно гулять.
+Each city's own	Свой в каждом
+Toni in Liberty City, Vic in Vice City.	Тони в Либерти-Сити, Вик в Вайс-Сити.
+You play as him in both cities. Cutscenes keep each city's own hero.	Вы играете им в обоих городах. В роликах остаётся герой своего города.
+Leaving fails the mission	Выезд — провал миссии
+Border closed in missions	В миссии граница закрыта
+Save Vice City to its own card	Сохранять Вайс-Сити на её карту
+Your Vice City card is backed up first.	Сначала делается копия вашей карты Вайс-Сити.
+Your Vice City saves stay as they are.	Ваши сохранения Вайс-Сити не меняются.
+One window for both (experimental)	Одно окно на оба города (эксперимент)
+No change of window at the border.	На границе окно не меняется.
+Vice City shows up on the horizon after about a minute.	Вайс-Сити появится на горизонте примерно через минуту.
+Starting the next build	Начинается следующая сборка
+Checking both cities	Проверка обоих городов
+This PC's processor is too old	Процессор этого ПК слишком старый
+The game needs a processor with AVX2.	Игре нужен процессор с AVX2.
+Choose the {0} disc	Выбрать диск {0}
+You need both discs. You can also drop an .iso on this window.	Нужны оба диска. Файл .iso можно и перетащить в это окно.
+Two games run at once, so a strong computer helps.	Работают сразу две игры, так что мощный компьютер пригодится.
+Build and play	Собрать и играть
+Build only	Только собрать
+Made from your discs, one city after the other. This happens once and takes a while.	Собирается с ваших дисков, город за городом. Это нужно один раз и займёт время.
+A newer build is ready. You can also play what you have.	Есть сборка новее. Можно играть и на той, что есть.
+Packs from your discs	Наборы с ваших дисков
+Looked at before each Play	Проверяются перед каждой игрой
+BUILD TYPE	ТИП СБОРКИ
+Normal	Обычная
+The right one for almost everyone.	Подходит почти всем.
+Quick to build	Быстро собирается
+Builds faster, but the game runs a little slower.	Собирается быстрее, но игра идёт чуть медленнее.
+Fastest game	Самая быстрая игра
+Takes about 30 minutes more: Vice City Stories is played once in the background to tune it.	Примерно на 30 минут дольше: Vice City Stories один раз проигрывается в фоне для настройки.
+The next build uses it.	Действует со следующей сборки.
+The packs couldn't be checked, so the game plays without them: {0}	Не удалось проверить наборы, игра идёт без них: {0}
+The game plays without {0}: {1}	Игра идёт без {0}: {1}
+Made from your disc: {0}	Сделано с вашего диска: {0}
+Making the swim animations	Создание анимаций плавания
+Choose the {0} disc first	Сначала выберите диск {0}
+Build {0} first	Сначала соберите {0}
+No connection	Нет соединения
+Check your internet connection, then try again.	Проверьте подключение к интернету и попробуйте снова.
+A program is missing a library	Программе не хватает библиотеки
+Build again. If it comes back, make a report to get help.	Соберите заново. Если повторится, создайте отчёт, чтобы получить помощь.
+Visual Studio couldn't be used	Не удалось использовать Visual Studio
+Open the Visual Studio Installer and choose More > Repair.	Откройте Visual Studio Installer и выберите «Ещё» > «Восстановить».
+Your own app	Ваше приложение
+With a sideload tool and your Apple ID	Программой для установки и вашим Apple ID
+Choose the iPhone app first	Сначала выберите приложение для iPhone
+It is the .ipa on the release page.	Это файл .ipa на странице релиза.
+The iPhone app and your game don't fit together	Приложение для iPhone и ваша игра не подходят друг другу
+Take the .ipa and this program from the same release, then try again.	Возьмите .ipa и эту программу из одного релиза и попробуйте снова.
+Making your iPhone app	Создаём ваше приложение для iPhone
+Choose the iPhone app (.ipa)	Выберите приложение для iPhone (.ipa)
+iPhone app (*.ipa)	Приложение для iPhone (*.ipa)
+Use Xcode instead	Использовать Xcode
+Download the iPhone app (.ipa) from the release page, then choose it here. It has no game in it yet.	Скачайте приложение для iPhone (.ipa) со страницы релиза и выберите его здесь. Игры в нём пока нет.
+Choose the app (.ipa)	Выбрать приложение (.ipa)
+Puts your game into the app and saves it as a new file. You don't need a Mac for this.	Помещает вашу игру в приложение и сохраняет его новым файлом. Mac для этого не нужен.
+Choose the iPhone app first.	Сначала выберите приложение для iPhone.
+Your game is in this file, so don't share it.	В этом файле ваша игра, поэтому не делитесь им.
+Make my iPhone app	Создать моё приложение для iPhone
+Connect your iPhone or iPad, open a sideload tool such as iloader, sign in with your Apple ID and install your file.	Подключите iPhone или iPad, откройте программу для установки, например iloader, войдите со своим Apple ID и установите свой файл.
+THEN, ON THE DEVICE	ЗАТЕМ НА УСТРОЙСТВЕ
+No Xcode? Make a file	Нет Xcode? Создать файл
+Your iPhone app is ready. Don't share it: your game is in it.	Ваше приложение для iPhone готово. Не делитесь им: в нём ваша игра.
+Build files	Файлы сборки
+Delete build files	Удалить файлы сборки
+Delete build files?	Удалить файлы сборки?
+Deleting build files	Удаление файлов сборки
+Deleted build files: {0} freed.	Файлы сборки удалены: освобождено {0}.
+Couldn't delete the build files: {0}	Не удалось удалить файлы сборки: {0}
+This only frees disk space ({0}). It does not make the game faster.	Это только освободит место на диске ({0}). Игра не станет быстрее.
+The game keeps working, but the next update has to build everything again. That can take 10 to 30 minutes or more. Only do this if you need the space.	Игра продолжит работать, но следующему обновлению придётся собрать всё заново. Это может занять от 10 до 30 минут или больше. Делай это, только если нужно место.
+Another program is using a file in {0}. Close it and try again. No build files were deleted.	Другая программа использует файл в {0}. Закройте её и попробуйте снова. Файлы сборки не удалены.
+The build files were deleted, so everything is built again. That can take 10 to 30 minutes or more.	Файлы сборки были удалены, поэтому всё собирается заново. Это может занять от 10 до 30 минут или больше.
+Comparing it with your disc image	Сравнение с вашим образом диска
+Couldn't write {0}. Is the drive full or read-only?	Не удалось записать {0}. Диск переполнен или только для чтения?
+Drop your .iso or .chd here	Перетащите сюда свой .iso или .chd
+libchdr (compressed disc images)	libchdr (сжатые образы дисков)
+libchdr (compressed disc images, Android source)	libchdr (сжатые образы дисков, исходный код для Android)
+Make the disc image smaller	Уменьшить образ диска
+Make the smaller copy	Создать уменьшенную копию
+Makes a smaller copy (.chd) next to your .iso, about {0} instead of {1}, and checks it. The game then uses the copy and plays the same. Your .iso stays.	Создаёт рядом с вашим .iso уменьшенную копию (.chd), около {0} вместо {1}, и проверяет её. Затем игра использует копию и работает так же. Ваш .iso остаётся.
+Making the disc image smaller	Уменьшение образа диска
+Not a disc image	Это не образ диска
+NOT A DISC IMAGE	НЕ ОБРАЗ ДИСКА
+Not enough free space: this needs {0}, and {1} is free.	Не хватает свободного места: нужно {0}, свободно {1}.
+PS2 disc image (*.iso, *.chd)	Образ диска PS2 (*.iso, *.chd)
+The game now uses the smaller copy. Your .iso is still there: delete it yourself if you want the space.	Теперь игра использует уменьшенную копию. Ваш .iso остался на месте: удалите его сами, если нужно место.
+The image is incomplete. Copy the whole file again.	Образ неполный. Скопируйте файл целиком снова.
+The smaller copy didn't match your disc image, so it was removed. Your disc image is unchanged.	Уменьшенная копия не совпала с вашим образом диска и была удалена. Ваш образ диска не изменён.
+The unfinished copy is thrown away. Your .iso stays as it is.	Незаконченная копия будет удалена. Ваш .iso останется как есть.
+This .chd can't be read. The copy may be damaged: copy it again, or choose your .iso.	Этот .chd не читается. Возможно, копия повреждена: скопируйте его снова или выберите свой .iso.
+This .chd only holds the changes to another .chd, so it can't be used alone. Choose your .iso, or make a .chd from it without a parent.	Этот .chd содержит только отличия от другого .chd, поэтому сам по себе не работает. Выберите свой .iso или сделайте из него .chd без родительского файла (parent).
+This .chd was made by a very old chdman. Choose your .iso, or make the .chd again with a current chdman.	Этот .chd сделан очень старой версией chdman. Выберите свой .iso или сделайте .chd заново в современной версии chdman.
+This disc image can't be made smaller.	Этот образ диска нельзя уменьшить.
+This isn't a readable disc image ({0}).	Это не читаемый образ диска ({0}).
+Writing the smaller copy	Запись уменьшенной копии
+{0} can't be read. The copy may be damaged.	{0} не читается. Возможно, копия повреждена.
+{0} is already there. Nothing was changed.	{0} уже есть. Ничего не изменено.
+Make the disc image smaller?	Уменьшить образ диска?
+It takes a few minutes. You get the space once you delete the .iso yourself. You can also do this later in Settings > Your data.	Это займёт несколько минут. Место освободится, когда вы сами удалите .iso. Это можно сделать и позже: Настройки > Ваши данные.
+Make it smaller	Уменьшить
+Skip	Пропустить
+Another program chose this folder, so it can't be changed here.	Эту папку выбрала другая программа, поэтому здесь её изменить нельзя.
+You can keep your saves somewhere else. They are copied there and nothing is deleted.	Сохранения можно держать в другом месте. Они копируются туда, и ничего не удаляется.
+A .psu, .max, .zip, memory card image or save folder. It replaces the saves you have now, which are backed up first.	Файл .psu, .max или .zip, образ карты памяти или папка сохранения. Заменяет ваши текущие сохранения; сначала делается их копия.
+Import a PS2 save	Импорт сохранения PS2
+The song is added.	Песня добавлена.
+Add a song	Добавить песню
+Copying the song	Копирование песни
+Add .mp3, .ogg, .flac or .wav files to hear them on a radio station. In the game, Settings > Audio > User tracks picks the station.	Добавьте файлы .mp3, .ogg, .flac или .wav, и они зазвучат на радиостанции. Станция выбирается в игре: Настройки > Audio > User tracks.
+This update needs a new game pack. Your saves, settings and disc are still here. Make the pack on a computer (Mobile > Prepare game pack), copy the {0} file here and choose it.	Этому обновлению нужен новый пакет игры. Ваши сохранения, настройки и диск на месте. Создайте пакет на компьютере (Мобильное > Подготовить пакет игры), скопируйте файл {0} сюда и выберите его.
+A mod that changes missions wants a new game. Your old saves stay as they are.	Мод, меняющий задания, требует новой игры. Старые сохранения останутся как есть.
+They turn off until you start the game again when you use the trainer, or play with a mod that changes missions or data.	Они отключаются до следующего запуска игры, если вы пользуетесь трейнером или играете с модом, который меняет миссии или данные.
+Sharper pictures and the PC version's new trees, buildings and ground, for the PS2 game. Most of the town and the school get them.	Более чёткие картинки и новые деревья, здания и земля из версии для ПК, для игры на PS2. Их получает большая часть города и школы.
+Made for the PC version, the Scholarship Edition. Take the file UPDT 0.5.1 and drop the .rar here as it is.	Сделано для версии на ПК, Scholarship Edition. Возьмите файл UPDT 0.5.1 и перетащите .rar сюда как есть.
+By WilliamPortoDs.	Автор: WilliamPortoDs.
+The pictures and the PC version's world models are both used.	Используются и картинки, и модели мира из версии для ПК.
+Its new trees, walls and planters keep the PS2 game's collision, so you can walk through some of them.	Его новые деревья, стены и клумбы сохраняют столкновения игры на PS2, поэтому сквозь некоторые можно пройти.
+Pictures and models load when they are first needed, so a new place may show the old ones for a few seconds.	Картинки и модели загружаются, когда нужны впервые, поэтому в новом месте несколько секунд могут быть видны старые.
+It takes about 4 GB on the disk once installed.	После установки занимает около 4 ГБ на диске.
+Big texture packs use a lot of memory. On a phone with little memory the game may close.	Большие наборы текстур занимают много памяти. На телефоне с небольшой памятью игра может закрыться.
+Its models of people, clothes and bikes are not used yet.	Его модели людей, одежды и велосипедов пока не используются.
+Missions with new parts and restored lines, new things to collect, and changes to the free roam, for the PS2 game. A new game starts and the first mission runs here. It has not been played through.	Миссии с новыми частями и возвращёнными репликами, новые предметы для сбора и изменения в свободной игре, для игры на PS2. Здесь новая игра начинается и первая миссия работает. До конца не пройдено.
+Take the PS2 file of version 1.12. Its own steps say to rebuild the disc image: you do not need to, drop the .rar here.	Возьмите файл для PS2 версии 1.12. Его собственная инструкция говорит пересобрать образ диска: этого не нужно, перетащите .rar сюда.
+By tupakka1.	Автор: tupakka1.
+Start a new game for it: an old save keeps the missions as they were.	Начните для него новую игру: старое сохранение оставляет миссии такими, какими они были.
+Only the start and the first mission have been played here.	Здесь сыграны только начало и первая миссия.
+The whole world is mirrored left to right, and so are the controls. The HUD stays readable.	Весь мир отражён слева направо, управление тоже. HUD остаётся читаемым.
+A script for Derpy's Script Loader: drop the .zip here, you do not need the loader.	Скрипт для Derpy's Script Loader: перетащи сюда .zip, сам загрузчик не нужен.
+By derpy54320.	Автор: derpy54320.
+The upscaler and the CRT filter rest while the picture is mirrored.	Пока картинка отражена, апскейлер и CRT-фильтр отключены.
+Jimmy mixes the fighting moves of the cliques, with new combos and grabs.	Джимми смешивает стили драки банд, с новыми комбо и захватами.
+Made for the PC; its files work here. Drop the .rar here: the main version is on, the other versions are on the Mods page.	Сделан для ПК; его файлы работают здесь. Перетащи сюда .rar: основная версия включена, остальные версии на странице модов.
+By Devolzre.	Автор: Devolzre.
+Only one difficulty version at a time: each one changes the same file.	Только одна версия сложности за раз: все они меняют один и тот же файл.
+Start the game once with only the main version on.	Запусти игру один раз только с основной версией.
+A mini game in three modes: find the bearded lady who ran away from the carnival. Your best time is kept.	Мини-игра в трёх режимах: найди бородатую женщину, сбежавшую из цирка. Твоё лучшее время сохраняется.
+A script for Derpy's Script Loader: drop the .rar here, you do not need the loader.	Скрипт для Derpy's Script Loader: перетащи сюда .rar, сам загрузчик не нужен.
+By Sycamore Tree.	Автор: Sycamore Tree.
+The game's clock runs slower, so a day lasts longer. Four speeds: Slow is on, switch to another on the Mods page.	Часы в игре идут медленнее, и день длится дольше. Четыре скорости: включена «Медленно», другую выбери на странице модов.
+Called Time Dilation on this page. Drop the .zip here: all four speeds are installed, Slow is on.	На этой странице называется Time Dilation. Перетащи сюда .zip: ставятся все четыре скорости, включена «Медленно».
+By SterlingC32.	Автор: SterlingC32.
+Keep only one speed on at a time.	Включай только одну скорость за раз.
+The radar's map is drawn mirrored on the left of the screen.	Карта радара рисуется отражённой в левой части экрана.
+The clock stands still in the opening; the slower clock has not been seen yet.	Во вступлении часы стоят; более медленные часы ещё не проверены.
+Only the start has been tried: a whole round of the game was not played.	Проверено только начало: целый раунд игры не сыгран.

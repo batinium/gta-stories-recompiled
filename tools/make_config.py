@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Build game/vcs/vcs.toml for ps2_recomp from the two analysis passes.
+"""Build game/sa/sa.toml for ps2_recomp from the two analysis passes.
 
-- Ghidra (tools/ghidra_analyze.py): function boundaries + code labels
-  (game/vcs/functions.csv) and exact syscall-wrapper names.
+- Ghidra (tools/ghidra_analyze.py) or tools/find_functions.py: function boundaries + code labels
+  (game/sa/functions.csv) and exact syscall-wrapper names.
 - ps2_analyzer: SCE SDK library identification (stubs, entry points),
   MMIO access sites and jump tables.
 
@@ -13,27 +13,25 @@ stubbing that would skip game-side bookkeeping.
 Ghidra's export also lists every branch-target label (entry_*, caseD_*,
 default*) as its own record. Recompiling those as separate functions made
 67k files and duplicated code, so only real functions are kept in
-game/vcs/functions.csv; ps2_recomp discovers the internal entry points it
+game/sa/functions.csv; ps2_recomp discovers the internal entry points it
 needs (resume points, jump targets) by itself.
 
     python tools/make_config.py ghidra/export/ghidra_export.toml build/analyzer/analyzer.toml
-
-Another game (bring-up without Ghidra): its map from tools/find_functions.py in place of Ghidra's export, its files
-in game/<game>/ (<game>.toml, functions.csv, overrides.toml):
-
-    python tools/make_config.py --game lcs --elf SLUS_214.23 --functions map.csv - analyzer.toml
+    python tools/make_config.py --game sa --elf SLUS_209.46 --functions map.csv - analyzer.toml
 """
 import glob
 import os
 import re
 import sys
-import tomllib
 
-ROOT_OUT = "game/vcs/vcs.toml"
-CSV_OUT = "game/vcs/functions.csv"
-EXTRA_CSV = "game/vcs/extra_functions.csv"  # tools/find_missing_functions.py
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tomlread  # noqa: E402  (not tomllib: this runs on Python 3.8)
+
+ROOT_OUT = "game/sa/sa.toml"
+CSV_OUT = "game/sa/functions.csv"
+EXTRA_CSV = "game/sa/extra_functions.csv"  # tools/find_missing_functions.py
 LABEL_PREFIXES = ("entry_", "caseD_", "default", "LAB_", "switchD_")
-OVERRIDES = "game/vcs/overrides.toml"
+OVERRIDES = "game/sa/overrides.toml"
 
 
 def selectors(lst):
@@ -88,11 +86,11 @@ def todo_handlers():
     return todo
 
 
-GAME, ELF_NAME = "vcs", "SLUS_215.90"
+GAME, ELF_NAME = "sa", "SLUS_209.46"
 
 
 def set_game(game, elf):
-    """game/<game>/ instead of game/vcs/ (a second game's bring-up)"""
+    """Set paths for game/<game>/ and ELF name."""
     global GAME, ELF_NAME, ROOT_OUT, CSV_OUT, EXTRA_CSV, OVERRIDES
     GAME, ELF_NAME = game, elf
     ROOT_OUT = "game/%s/%s.toml" % (game, game)
@@ -103,11 +101,11 @@ def set_game(game, elf):
 
 def main(ghidra_toml, analyzer_toml, functions=None):
     # "-": no Ghidra export (no syscall-wrapper names from it); the map is `functions` (tools/find_functions.py)
-    g = tomllib.load(open(ghidra_toml, "rb")) if ghidra_toml != "-" else {"general": {"ghidra_output": functions}}
+    g = tomlread.load(ghidra_toml) if ghidra_toml != "-" else {"general": {"ghidra_output": functions}}
     filter_csv(functions or g["general"]["ghidra_output"])
-    a = tomllib.load(open(analyzer_toml, "rb"))
+    a = tomlread.load(analyzer_toml)
     try:
-        ov = tomllib.load(open(OVERRIDES, "rb"))
+        ov = tomlread.load(OVERRIDES)
     except FileNotFoundError:
         ov = {}
 
@@ -117,7 +115,7 @@ def main(ghidra_toml, analyzer_toml, functions=None):
     if ghidra_toml == "-":
         # no Ghidra names: the overrides' named functions play their part (the kernel's syscall wrappers there), so the
         # analyzer's same-named matches elsewhere - C functions around those syscalls - are recompiled, not stubbed
-        # (kernel names only: libcdvd / libfileio entries keep both copies stubbed, as VCS's config has them)
+        # (kernel names only: libcdvd / libfileio entries keep both copies stubbed)
         gnames |= {sel.partition("@")[0] for sel in ov.get("stubs", []) if not sel.startswith("sce")}
 
     stubs, dropped = dict(gstubs), []
@@ -152,6 +150,7 @@ def main(ghidra_toml, analyzer_toml, functions=None):
         "ghidra_output = " + q(CSV_OUT),
         "single_file_output = false",
         "output_worker_threads = 0",
+        "register_split = 0",
         "patch_syscalls = false",
         "patch_cop0 = true",
         "patch_cache = true",
@@ -199,12 +198,11 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("ghidra_toml", help="Ghidra's export, or - for none (then --functions)")
     ap.add_argument("analyzer_toml")
-    ap.add_argument("--game", default="vcs")
-    ap.add_argument("--elf", default="SLUS_215.90", help="the game's executable name (build/elf/<elf>)")
+    ap.add_argument("--game", default="sa")
+    ap.add_argument("--elf", default="SLUS_209.46", help="the game's executable name (build/elf/<elf>)")
     ap.add_argument("--functions", help="a function map to use in place of Ghidra's (tools/find_functions.py)")
     args = ap.parse_args()
     if args.ghidra_toml == "-" and not args.functions:
         sys.exit("make_config: without a Ghidra export, give --functions")
-    if args.game != "vcs" or args.elf != "SLUS_215.90":
-        set_game(args.game, args.elf)
+    set_game(args.game, args.elf)
     main(args.ghidra_toml, args.analyzer_toml, args.functions)

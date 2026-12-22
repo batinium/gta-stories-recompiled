@@ -1,3 +1,4 @@
+#include <cstddef> // [sa] ps2_vu1.h names size_t: with libstdc++ <array> alone does not declare it (the header is not changed: pack interface id)
 #include "runtime/ps2_vu1.h"
 #include "runtime/gs/ps2_gif_arbiter.h"
 #include "runtime/gs/gs_frontend.h"

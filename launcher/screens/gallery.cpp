@@ -54,7 +54,7 @@ namespace screens
         static int seg = 0;
         static bool on = true, off = false;
         static int choice = 0;
-        ui::segmented("#g-seg", {x, y, px(420), px(40)}, {"Standard", "Quick to build", "Fastest game"}, seg);
+        ui::segmented("#g-seg", {x, y, px(420), px(40)}, {"Light", "Dark", "System"}, seg);
         ui::toggle("#g-on", {x + px(450), y + px(5), px(44), px(30)}, on);
         ui::toggle("#g-off", {x + px(510), y + px(5), px(44), px(30)}, off);
         y += px(56);
@@ -93,8 +93,8 @@ namespace screens
 
         title("CARD AND LOG");
         ui::card({x, y, px(360), px(120)});
-        ui::label(kFontSemibold, px(theme::kBody), {x + px(24), y + px(20), px(300), px(22)}, theme::kText, "A card");
-        ui::paragraph(kFontBody, px(theme::kSmall), {x + px(24), y + px(48), px(310), 0}, theme::kDim,
+        ui::label(kFontSemibold, px(theme::bodyText()), {x + px(24), y + px(20), px(300), px(22)}, theme::kText, "A card");
+        ui::paragraph(kFontBody, px(theme::smallText()), {x + px(24), y + px(48), px(310), 0}, theme::kDim,
                       "Raised from the background by a soft shadow, with a hairline edge catching the light.");
         static std::deque<std::string> log;
         if (log.empty())

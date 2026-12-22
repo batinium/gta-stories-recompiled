@@ -9,9 +9,11 @@
 //   kdialog. They block the caller like Windows' do, with the launcher still drawing behind them.
 // - Desktop settings: the portal's colour scheme and animation setting; on X11 also XSETTINGS (XFCE, MATE, Cinnamon).
 #include "platform.h"
+#include "core/game.h"
 
 #include "platform/linux/backend.h"
 #include "platform/linux/dbus.h"
+#include "util/env.h"
 
 #include <algorithm>
 #include <cerrno>
@@ -78,8 +80,27 @@ namespace platform
                 return int(sym);
             if (sym >= 0xffbe && sym <= 0xffc9) // XK_F1..XK_F12
                 return kKeyF1 + int(sym - 0xffbe);
+            if (sym >= 0xffb0 && sym <= 0xffb9) // KP_0..KP_9
+                return 0x60 + int(sym - 0xffb0);
             switch (sym)
             {
+            // what a mod's key can be besides (src/core/input/vk.h has the same numbers)
+            case 0xffaa: return 0x6A; // KP_Multiply
+            case 0xffab: return 0x6B; // KP_Add
+            case 0xffad: return 0x6D; // KP_Subtract
+            case 0xffac: case 0xffae: return 0x6E; // KP_Separator, KP_Decimal
+            case 0xffaf: return 0x6F; // KP_Divide
+            case ';': case ':': return 0xBA;
+            case '=': case '+': return 0xBB;
+            case ',': case '<': return 0xBC;
+            case '-': case '_': return 0xBD;
+            case '.': case '>': return 0xBE;
+            case '/': case '?': return 0xBF;
+            case '`': case '~': return 0xC0;
+            case '[': case '{': return 0xDB;
+            case '\\': case '|': return 0xDC;
+            case ']': case '}': return 0xDD;
+            case '\'': case '"': return 0xDE;
             case 0xff08: return kKeyBackspace;       // BackSpace
             case 0xff09:                             // Tab
             case 0xfe20: return kKeyTab;             // ISO_Left_Tab (Shift+Tab)
@@ -189,16 +210,21 @@ namespace platform
             }
         }
 
-        enum class DialogKind
+        using DialogKind = PickRequest::Kind;
+        bool (*g_ownPicker)(const PickRequest &, std::filesystem::path &) = nullptr;
+
+        // Steam's Game Mode: one window at a time, and gamescope's desktop portal has no file chooser
+        bool gameMode()
         {
-            Open,
-            Save,
-            Folder
-        };
+            return sa_env::strOr("XDG_CURRENT_DESKTOP") == "gamescope" || sa_env::isNonEmpty("GAMESCOPE_WAYLAND_DISPLAY");
+        }
 
         bool fileDialog(DialogKind kind, std::filesystem::path &out, const char *title, const std::vector<FileType> &types,
                         const std::filesystem::path &start, const char *defaultExtension)
         {
+            const std::string choice = sa_env::strOr("SA_LAUNCHER_PICKER");
+            if (g_ownPicker && choice != "system" && (choice == "own" || gameMode()))
+                return g_ownPicker({kind, title, types, start}, out);
             g_inDialog = true;
             std::vector<dbus::FileFilter> filters;
             for (const FileType &t : types)
@@ -240,8 +266,13 @@ namespace platform
                     result = runCapture(k, output, dialogIdle);
                 }
                 if (result < 0)
-                    std::fprintf(stderr, "[platform] no file dialog: neither the desktop portal nor zenity / kdialog\n");
-                else if (result == 0 && !output.empty())
+                {
+                    std::fprintf(stderr, "[platform] no desktop portal, zenity or kdialog: the launcher's own file dialog\n");
+                    g_inDialog = false;
+                    releaseInput();
+                    return g_ownPicker && g_ownPicker({kind, title, types, start}, out);
+                }
+                if (result == 0 && !output.empty())
                 {
                     picked = {output};
                     result = 1;
@@ -534,7 +565,7 @@ namespace platform
         ensureWakeFd();
         window.darkMode = true; // until the desktop says otherwise
         linux_::readPortalSettings();
-        const char *forced = std::getenv("VCS_LAUNCHER_VIDEO");
+        const char *forced = std::getenv("SA_LAUNCHER_VIDEO");
         const std::string choice = forced ? forced : "";
         const bool waylandSession = std::getenv("WAYLAND_DISPLAY") && *std::getenv("WAYLAND_DISPLAY");
         std::vector<std::unique_ptr<linux_::Backend> (*)()> order;
@@ -542,6 +573,11 @@ namespace platform
             order = {linux_::makeX11};
         else if (choice == "wayland")
             order = {linux_::makeWayland};
+        else if (gameMode())
+        { // gamescope shows programs through its X server; a window as large as the screen is not stretched (the X11 backend cuts this to it)
+            order = {linux_::makeX11, linux_::makeWayland};
+            logicalWidth = logicalHeight = 8192;
+        }
         else if (waylandSession)
             order = {linux_::makeWayland, linux_::makeX11};
         else
@@ -645,6 +681,7 @@ namespace platform
     }
 
     void setModalFrame(void (*frame)()) { g_modalFrame = frame; }
+    void setOwnPicker(bool (*pick)(const PickRequest &, std::filesystem::path &)) { g_ownPicker = pick; }
 
     void setCursor(Cursor cursor)
     {
@@ -664,6 +701,13 @@ namespace platform
     {
         if (g_backend)
             g_backend->toggleMaximize();
+    }
+
+    // dup-ok: one platform:: interface function, one implementation per platform backend (only one is linked)
+    void setWindowIcon(const uint32_t *argb, int width, int height)
+    {
+        if (g_backend)
+            g_backend->setIcon(argb, width, height);
     }
 
     void setDarkFrame(bool) {} // we draw the whole frame ourselves; no border of the desktop's to colour
@@ -720,13 +764,13 @@ namespace platform
 
     void errorBox(const std::string &text)
     {
-        std::fprintf(stderr, "GTA Stories Launcher: %s\n", text.c_str());
+        std::fprintf(stderr, "%s: %s\n", core::kGame.name, text.c_str());
         if (isatty(2))
             return;
         // started from the desktop: nobody sees stderr
         std::string ignored;
-        if (runCapture({"zenity", "--error", "--title=GTA Stories Launcher", "--no-markup", "--text=" + text}, ignored, nullptr) < 0)
-            runCapture({"kdialog", "--title", "GTA Stories Launcher", "--error", text}, ignored, nullptr);
+        if (runCapture({"zenity", "--error", std::string("--title=") + core::kGame.name, "--no-markup", "--text=" + text}, ignored, nullptr) < 0)
+            runCapture({"kdialog", "--title", core::kGame.name, "--error", text}, ignored, nullptr);
     }
 }
 
@@ -796,6 +840,7 @@ namespace platform::linux_
 int main(int argc, char **argv)
 {
     signal(SIGPIPE, SIG_IGN); // a tool that exits while we write to it is not our end
+    setenv("SA_NO_SLOT", "1", 0); // the builds this launcher starts never wait in the developers' build queue (tools/slots.py)
     std::vector<std::string> args;
     for (int i = 1; i < argc; ++i)
         args.push_back(argv[i]);

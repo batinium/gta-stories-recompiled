@@ -432,13 +432,21 @@ namespace ps2x::iop::detail
         if (relocate)
         {
             base = alignUp(moduleCursor, 0x100u);
-            if (base + span >= IopMemory::HeapBase)
+            if (base + span < IopMemory::HeapBase)
             {
-                result.error = IopImageLoadError::ArenaExhausted;
-                return result;
+                result.nextModuleCursor = base + span;
+            }
+            else
+            {
+                // [sa] No room left below the heap: take the module's memory from the heap, as a console does for every module
+                base = memory.allocate(span, 0x100u);
+                if (base == 0u)
+                {
+                    result.error = IopImageLoadError::ArenaExhausted;
+                    return result;
+                }
             }
             delta = static_cast<int64_t>(base) - minVaddr;
-            result.nextModuleCursor = base + span;
         }
         else
         {

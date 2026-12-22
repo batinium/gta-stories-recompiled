@@ -8,6 +8,7 @@
 
 #include "core/math.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -50,6 +51,22 @@ namespace platform
         Text,
     };
 
+    // One finger. `id` tells the fingers of a gesture apart (0 for the first). A backend with real touch (a phone) feeds
+    // them through touchFeed(); the desktop backends never do, the touch layer (touch.cpp) makes them from the mouse
+    // when asked (touchSimulate). Positions are client pixels.
+    struct Touch
+    {
+        enum Phase
+        {
+            Down,
+            Move,
+            Up,
+            Cancel,
+        } phase = Down;
+        int id = 0;
+        float x = 0, y = 0;
+    };
+
     struct Input
     {
         float mouseX = -1e6f, mouseY = -1e6f;
@@ -67,7 +84,29 @@ namespace platform
         float dragX = 0, dragY = 0;
         std::vector<std::filesystem::path> dropped;
 
+        // the fingers' events of this frame, in order (touch.cpp). The first finger down also drives the pointer above:
+        // mouseX / mouseY, down[kMouseLeft] and the presses, so a widget needs no touch code to take a tap; it is
+        // `inside` only while the finger is on the glass (a finger does not hover). Everything else (a second finger,
+        // a gesture) reads this list.
+        std::vector<Touch> touches;
+
         bool key(int vk) const { return vk >= 0 && vk < 256 && keyPressed[vk]; }
+    };
+
+    // The room a notch, rounded corners, the system bars and a gesture bar take from the window's edges, in pixels:
+    // what the UI keeps its controls out of (the background still runs under it).
+    struct Insets
+    {
+        float top = 0, right = 0, bottom = 0, left = 0;
+    };
+
+    // Width class of the window in dp (logical units): a phone held upright is Compact, a phone on its side or a small
+    // tablet Medium, a tablet or a desktop window Expanded (the breakpoints of Material's window size classes).
+    enum class SizeClass
+    {
+        Compact,  // < 600 dp
+        Medium,   // < 840 dp
+        Expanded,
     };
 
     struct Window
@@ -81,10 +120,48 @@ namespace platform
         bool reducedMotion = false;  // Windows' "Show animations in Windows" is off
         bool darkMode = true;        // Windows' app mode is dark
         float doubleClickSeconds = 0.5f;
+
+        // touch (touch.cpp; the backend of a phone sets the first two, the desktop ones leave them alone)
+        Insets safeArea;             // pixels: the notch, the bars, the gesture bar
+        float keyboardHeight = 0;    // pixels the soft keyboard covers from the bottom (0: none shown)
+        bool touchPointer = false;   // the pointer is a finger (a phone, or --touch on a desktop): no hover, no cursor
+        bool portrait = false;       // taller than wide; refreshed every frame by touchFrame()
+        SizeClass sizeClass = SizeClass::Expanded; // by the width in dp, the same
     };
 
     extern Input input;
     extern Window window;
+
+    // ---- touch (touch.cpp: OS-independent, one copy for every backend) ----------------------------------------------
+    // A real finger, from a backend that has touch. Down moves the pointer first and presses a frame later, as a mouse
+    // arrives before it clicks: widgets decide what is under the pointer one frame behind, and this keeps that true
+    // for a tap.
+    void touchFeed(int id, Touch::Phase phase, float x, float y);
+    // The mouse is a finger (left button = touch, no hover): how a test drives the touch UI without a phone.
+    void touchSimulate(bool on);
+    // Once per frame, after the events were pumped and before the UI reads input: turns fingers (or the simulated
+    // mouse) into the pointer and the frame's events, and refreshes portrait / sizeClass. Keeps frames coming while
+    // a tap is still on its way.
+    void touchFrame();
+    // The UI wants the soft keyboard (a text field has focus). A phone shows it and reports its height with
+    // setKeyboardHeight; the desktop pretends with touchSimulateKeyboard (--keyboard-height).
+    // `kind` is what the soft keyboard is for: a name or a password gets no autocorrect, suggestions or capitals, and the
+    // password the system's hidden-input type (the keyboard keeps it out of its own history and suggestions). Where two
+    // fields ask in one frame the more secret one wins.
+    enum class TextKind
+    {
+        Plain,
+        UserName,
+        Password,
+        PasswordVisible, // a password shown on screen (its "show" button is on): still no suggestions or learning
+    };
+    void wantTextInput(bool want, TextKind kind = TextKind::Plain);
+    bool textInputWanted();
+    TextKind textInputKind();
+    void setKeyboardHeight(float pixels);
+    void touchSimulateKeyboard(float pixels);
+    void setSafeArea(const Insets &pixels);
+    SizeClass sizeClassFor(float widthPixels, float scale);
 
     // The title bar the UI draws (client pixels): dragging the caption moves the window (and double-click maximises,
     // right-click opens the system menu); the button rects inside it stay clickable; the maximise button is reported
@@ -134,6 +211,10 @@ namespace platform
     void toggleMaximize();
     void restoreAndRaise();  // back from the game
     void setDarkFrame(bool dark); // the window's frame, border and menus to match the palette
+    // The window's / Dock's / taskbar's icon, replaced while running: width x height pixels, 0xAARRGGBB (straight alpha).
+    // The icon the app was built with stays what the file shows; this is the running window's. A backend that cannot
+    // (a phone, a window system without the call) ignores it.
+    void setWindowIcon(const uint32_t *argb, int width, int height);
     void releaseInput();     // everything held is let go (a dialog took the keyboard and mouse)
 
     double now();            // seconds, monotonic
@@ -150,6 +231,23 @@ namespace platform
     bool saveFileDialog(std::filesystem::path &out, const char *title, const std::filesystem::path &suggested,
                         const std::vector<FileType> &types, const char *defaultExtension);
     bool openFolderDialog(std::filesystem::path &out, const char *title, const std::filesystem::path &start);
+
+    // Linux: the launcher's own dialog (screens/file_picker.h), used where the session has none that works: Steam's Game Mode, or no
+    // desktop portal, zenity and kdialog. SA_LAUNCHER_PICKER=own / system decides by hand. It blocks like the others.
+    struct PickRequest
+    {
+        enum class Kind
+        {
+            Open,
+            Save,
+            Folder
+        };
+        Kind kind = Kind::Open;
+        const char *title = "";
+        std::vector<FileType> types;
+        std::filesystem::path start; // a folder; Save: the suggested file
+    };
+    void setOwnPicker(bool (*pick)(const PickRequest &request, std::filesystem::path &out));
 }
 
 // The program (main.cpp), called by the platform's entry point (wWinMain / main) with the arguments in UTF-8.

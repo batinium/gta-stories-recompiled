@@ -24,7 +24,13 @@
 
 class GS;
 
-constexpr uint32_t PS2_RAM_SIZE = 32u * 1024u * 1024u; // 32MB
+// [sa] 64 MB of EE RAM (a retail PS2 has 32 MB, the DTL-T10000 tool 128 MB): the game sees 32 MB unless a game override
+// hands it the rest (SA: SA_RAM_MB, game/sa_limits.cpp - its heap grows into it). Build with -DPS2X_EE_RAM_MB=32 for the
+// old size.
+#ifndef PS2X_EE_RAM_MB
+#define PS2X_EE_RAM_MB 256 // [sa] address space only: the block is lazily committed (ps2_write_watch.cpp: mmap / Windows MEM_RESERVE), only what the game touches counts; SA_RAM_MB decides what the heap gets. 256 is the most that is address-legal: 0..0x0FFFFFFF ends at PS2_IO_BASE (512 would overlap IO / VU / GS). -DPS2X_EE_RAM_MB=128 = the old block
+#endif
+constexpr uint32_t PS2_RAM_SIZE = uint32_t(PS2X_EE_RAM_MB) * 1024u * 1024u;
 constexpr uint32_t PS2_RAM_MASK = PS2_RAM_SIZE - 1u;   // Mask for 32MB alignment
 constexpr uint32_t PS2_RAM_BASE = 0x00000000;          // Physical base of RDRAM
 constexpr uint32_t PS2_SCRATCHPAD_BASE = 0x70000000;
@@ -264,6 +270,11 @@ struct JumpTable
     std::vector<uint32_t> targets; // Jump targets
 };
 
+// [sa] This thread: GS CSR reads without the render-worker fence (only display bits such as FIELD wanted, which the
+// VBlank emulation sets; the fence waits for every queued GS job, the FINISH / SIGNAL bits). A game's VBlank flip handler
+// run outside a VBlank (frame-rate independent pacing) otherwise waits for the whole frame it just queued.
+void ps2SetCsrReadNoFence(bool on);
+
 class PS2Memory
 {
 public:
@@ -312,6 +323,12 @@ public:
     // Hardware register interface
     bool writeIORegister(uint32_t address, uint32_t value);
     uint32_t readIORegister(uint32_t address);
+    // [gta-recomp] PS2Runtime::addIoStorePostedAtPc: a register whose write only stores its value (GIF_MODE: read back
+    // through GIF_STAT's M3R / IMT bits, nothing else uses it) stored by the render worker, in order with the work
+    // posted before it - the game thread does not wait (writeIORegister fences). reserveIORegister makes the map entry
+    // up front, so the worker's store never inserts.
+    void postIORegisterStore(uint32_t address, uint32_t value);
+    void reserveIORegister(uint32_t address) { m_ioRegisters.try_emplace(address, 0u); }
 
     // EE timers advance from the scheduler's emulated EE-cycle clock. The
     // returned mask uses bits 0..3 for newly raised TIM0..TIM3 interrupts.
@@ -338,7 +355,9 @@ public:
     const uint8_t *getVU0Data() const { return m_vu0Data; }
 
     bool isPath3Masked() const { return m_path3Masked; }
-    void flushMaskedPath3Packets(bool drainImmediately = true);
+    void flushMaskedPath3Packets(bool drainImmediately = true, size_t maxPackets = static_cast<size_t>(-1)); // [sa]
+    static bool path3OrderEnabled();                                                                      // [sa]
+    static void splitGifPacketsAtEop(const uint8_t *data, uint32_t sizeBytes, std::vector<std::vector<uint8_t>> &out); // [sa]
 
     void submitGifPacket(GifPathId pathId, const uint8_t *data, uint32_t sizeBytes, bool drainImmediately = true, bool path2DirectHl = false);
     void processGIFPacket(uint32_t srcPhysAddr, uint32_t qwCount);
@@ -424,6 +443,8 @@ public:
     // [gta-recomp] qwords of a DIRECT/DIRECTHL cut off by the end of a VIF1 buffer
     uint32_t m_vif1DirectRemainQwc = 0u;
     bool m_vif1DirectRemainHl = false;
+    bool m_vif1AllowChainImage = false; // [sa] only allow kVifChainImage inside walked chain buffers
+    void processVif1ChainData(const uint8_t *data, uint32_t sizeBytes, const std::vector<ps2hle::ChainSegment> *segments, bool isChain, bool notifyObserver);
     void submitVif1DirectData(const uint8_t *data, uint32_t qwCount, bool directHl);
     std::vector<std::vector<uint8_t>> m_path3MaskedFifo;
 

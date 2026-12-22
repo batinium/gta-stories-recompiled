@@ -1,8 +1,13 @@
 // The launcher's OS pieces on Linux (model/system.h): XDG folders, xdg-open, the file manager over D-Bus
 // (org.freedesktop.FileManager1), .desktop shortcuts, logind's sleep inhibitor.
 #include "system.h"
+#include "core/game.h"
+// attachParentConsole / lastErrorText / redirectOutput / freeBytes / processCpuSeconds / processId /
+// closeInheritedFdsOnExec (close_range first on Linux)
+#include "system_posix.h"
 
 #include "platform/linux/dbus.h"
+#include "util/exe_path.h"
 
 #include <cctype>
 #include <cerrno>
@@ -11,13 +16,18 @@
 #include <cstring>
 #include <fcntl.h>
 #include <fstream>
-#include <vector>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#if defined(__FreeBSD__)
+#include <csignal>
+#include <sys/proc.h>
+#include <sys/sysctl.h>
+#include <sys/user.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -140,13 +150,9 @@ namespace launcher
         int g_inhibitFd = -1;
     }
 
-    std::string lastErrorText(unsigned long code) { return std::strerror(int(code)); }
-
     fs::path exePath()
     {
-        std::error_code ec;
-        fs::path p = fs::read_symlink("/proc/self/exe", ec);
-        return ec ? fs::path() : p;
+        return sa_util::selfExePath();
     }
 
     fs::path knownFolder(Folder which)
@@ -179,40 +185,46 @@ namespace launcher
 
     void openUrl(const std::string &url) { spawnDetached({"xdg-open", url}); }
 
+    std::string systemLanguage()
+    {
+        for (const char *var : {"LC_ALL", "LC_MESSAGES", "LANG"})
+            if (const char *v = std::getenv(var); v && *v && std::strcmp(v, "C") != 0 && std::strcmp(v, "POSIX") != 0)
+            {
+                std::string s = v;
+                s = s.substr(0, s.find_first_of(".@"));
+                return s.empty() ? "en" : s;
+            }
+        return "en";
+    }
+
+    // the clipboard through the desktop's own tool (Wayland: wl-copy; X11: xclip or xsel)
     bool copyText(const std::string &utf8)
     {
-        // the first of wl-copy / xclip / xsel that is installed takes the text on its stdin (each keeps the clipboard on its own)
-        struct Tool
-        {
-            const char *program, *command;
-        };
-        std::vector<Tool> tools = {{"xclip", "xclip -selection clipboard"}, {"xsel", "xsel --clipboard --input"}};
-        if (const char *wayland = std::getenv("WAYLAND_DISPLAY"); wayland && *wayland)
-            tools.insert(tools.begin(), {"wl-copy", "wl-copy"});
-        else
-            tools.push_back({"wl-copy", "wl-copy"});
-        const char *path = std::getenv("PATH");
-        for (const Tool &tool : tools)
-        {
-            bool found = false; // checked first: writing to a shell that found nothing would raise SIGPIPE
-            std::string dirs = path ? path : "/usr/bin:/bin";
-            for (size_t from = 0; from <= dirs.size() && !found;)
+        for (const char *cmd : {"wl-copy 2>/dev/null", "xclip -selection clipboard 2>/dev/null", "xsel -ib 2>/dev/null"})
+            if (FILE *p = popen(cmd, "w"))
             {
-                size_t to = dirs.find(':', from);
-                to = to == std::string::npos ? dirs.size() : to;
-                found = to > from && access((dirs.substr(from, to - from) + "/" + tool.program).c_str(), X_OK) == 0;
-                from = to + 1;
-            }
-            if (!found)
-                continue;
-            if (FILE *pipe = popen((std::string(tool.command) + " >/dev/null 2>&1").c_str(), "w"))
-            {
-                const bool wrote = std::fwrite(utf8.data(), 1, utf8.size(), pipe) == utf8.size();
-                if (pclose(pipe) == 0 && wrote)
+                fwrite(utf8.data(), 1, utf8.size(), p);
+                if (pclose(p) == 0)
                     return true;
             }
-        }
         return false;
+    }
+
+    // dup-ok: one definition per platform of the declaration in model/system.h
+    std::string pasteText()
+    {
+        for (const char *cmd : {"wl-paste --no-newline 2>/dev/null", "xclip -selection clipboard -o 2>/dev/null", "xsel -ob 2>/dev/null"})
+            if (FILE *p = popen(cmd, "r"))
+            {
+                std::string out;
+                char buf[512];
+                size_t n;
+                while ((n = fread(buf, 1, sizeof(buf), p)) > 0 && out.size() < 4096)
+                    out.append(buf, n);
+                if (pclose(p) == 0)
+                    return out;
+            }
+        return std::string();
     }
 
     void openFile(const fs::path &file) { spawnDetached({"xdg-open", pathText(file)}); }
@@ -223,7 +235,7 @@ namespace launcher
         const fs::path icon = workingDir / "launcher" / "launcher.png";
         std::string entry = "[Desktop Entry]\n"
                             "Type=Application\n"
-                            "Name=GTA: Vice City Stories\n"
+                            "Name=" + std::string(core::kTitleCount > 1 ? core::kGame.name : core::kTitles[0].discName) + "\n"
                             "Comment=" + description + "\n"
                             "Exec=" + desktopExecArg(pathText(target)) + "\n"
                             "Path=" + pathText(workingDir) + "\n";
@@ -232,7 +244,7 @@ namespace launcher
             entry += "Icon=" + pathText(icon) + "\n";
         entry += "Terminal=false\n"
                  "Categories=Game;\n"
-                 "StartupWMClass=GTAStoriesLauncher\n";
+                 "StartupWMClass=" + std::string(core::kGame.launcher) + "\n";
         // the Desktop (the link asked for) and the applications menu
         const fs::path menu = knownFolder(Folder::LocalAppData) / "applications" / link.filename();
         bool wrote = false;
@@ -286,7 +298,7 @@ namespace launcher
     {
         // logind holds the inhibitor while we hold its file descriptor
         if (on && g_inhibitFd < 0)
-            g_inhibitFd = dbus::inhibitSleep("GTA Stories Launcher", "Building the game");
+            g_inhibitFd = dbus::inhibitSleep(core::kGame.name, "Building the game");
         else if (!on && g_inhibitFd >= 0)
         {
             ::close(g_inhibitFd);
@@ -294,62 +306,20 @@ namespace launcher
         }
     }
 
-    bool attachParentConsole() { return ::isatty(1) != 0; } // a terminal's output is ours already
-
-    bool redirectOutput(const fs::path &file)
-    {
-        const int fd = ::open(pathText(file).c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
-        if (fd < 0)
-            return false;
-        std::fflush(stdout);
-        std::fflush(stderr);
-        ::dup2(fd, 1);
-        ::dup2(fd, 2);
-        ::close(fd);
-        setvbuf(stdout, nullptr, _IONBF, 0);
-        setvbuf(stderr, nullptr, _IONBF, 0);
-        return true;
-    }
-
-    uint64_t freeBytes(const fs::path &dir)
-    {
-        struct statvfs s{};
-        if (::statvfs(pathText(dir).c_str(), &s) != 0)
-            return 0;
-        return uint64_t(s.f_bavail) * s.f_frsize;
-    }
-
-    double processCpuSeconds()
-    {
-        rusage u{};
-        ::getrusage(RUSAGE_SELF, &u);
-        auto seconds = [](const timeval &t) { return double(t.tv_sec) + double(t.tv_usec) / 1e6; };
-        return seconds(u.ru_utime) + seconds(u.ru_stime);
-    }
-
-    unsigned long processId() { return static_cast<unsigned long>(::getpid()); }
-
-    void closeInheritedFdsOnExec()
-    {
-        // close_range(CLOSE_RANGE_CLOEXEC): Linux 5.11. Marked, not closed: the child's exec-error pipe (O_CLOEXEC
-        // already) must still work if exec fails. Older kernels: each fd up to the limit
-        constexpr unsigned kCloseRangeCloexec = 1u << 2;
-#ifdef SYS_close_range
-        if (::syscall(SYS_close_range, 3u, ~0u, kCloseRangeCloexec) == 0)
-            return;
-#else
-        (void)kCloseRangeCloexec;
-#endif
-        rlimit lim{};
-        const long top = ::getrlimit(RLIMIT_NOFILE, &lim) == 0 && lim.rlim_cur != RLIM_INFINITY ? long(lim.rlim_cur) : 4096;
-        for (int fd = 3; fd < top && fd < 65536; ++fd)
-            if (const int flags = ::fcntl(fd, F_GETFD); flags >= 0 && !(flags & FD_CLOEXEC))
-                ::fcntl(fd, F_SETFD, flags | FD_CLOEXEC);
-    }
-
     void waitForProcessExit(unsigned long pid, double seconds)
     {
         // not our child: polled. A zombie (ended, its parent not reaping it yet) counts as gone
+#if defined(__FreeBSD__)
+        int mib[] = {CTL_KERN, KERN_PROC, KERN_PROC_PID, static_cast<int>(pid)};
+        for (double waited = 0; waited < seconds; waited += 0.05)
+        {
+            kinfo_proc info{};
+            size_t size = sizeof(info);
+            if (::sysctl(mib, 4, &info, &size, nullptr, 0) != 0 || size == 0 || info.ki_stat == SZOMB)
+                return;
+            ::usleep(50 * 1000);
+        }
+#else
         const std::string stat = "/proc/" + std::to_string(pid) + "/stat";
         for (double waited = 0; waited < seconds; waited += 0.05)
         {
@@ -362,5 +332,6 @@ namespace launcher
                 return;
             ::usleep(50 * 1000);
         }
+#endif
     }
 }

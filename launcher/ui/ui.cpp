@@ -24,6 +24,20 @@ namespace ui
         }
 
         uint64_t seed() { return state.idStack.empty() ? 0x9E3779B97F4A7C15ull : state.idStack.back(); }
+
+        // --hits (recordHits): the pushId labels beside idStack, the last id made and its label, this frame's widgets
+        bool g_hitsOn = false;
+        std::vector<std::string> g_hitNames;
+        std::string g_lastLabel;
+        Id g_lastId = 0;
+        std::vector<Hit> g_hits, g_hitsDone;
+
+        Id noteLabel(std::string_view label, Id made)
+        {
+            if (g_hitsOn)
+                g_lastLabel.assign(label), g_lastId = made;
+            return made;
+        }
     }
 
     float hairline() { return std::max(1.0f, std::floor(state.scale)); }
@@ -35,17 +49,36 @@ namespace ui
         return {x0, y0, x1 - x0, y1 - y0};
     }
 
-    Id id(std::string_view label) { return hash(label, seed()); }
+    Id id(std::string_view label) { return noteLabel(label, hash(label, seed())); }
 
-    Id id(std::string_view label, int index) { return hash(label, seed() + uint64_t(index) * 0x9E3779B1ull + 1); }
+    Id id(std::string_view label, int index)
+    {
+        const Id made = hash(label, seed() + uint64_t(index) * 0x9E3779B1ull + 1);
+        return g_hitsOn ? noteLabel(std::string(label) + "#" + std::to_string(index), made) : made;
+    }
 
-    void pushId(std::string_view label) { state.idStack.push_back(id(label)); }
-    void pushId(int index) { state.idStack.push_back(id("#", index)); }
+    void pushId(std::string_view label)
+    {
+        state.idStack.push_back(id(label));
+        if (g_hitsOn)
+            g_hitNames.emplace_back(label);
+    }
+    void pushId(int index)
+    {
+        state.idStack.push_back(id("#", index));
+        if (g_hitsOn)
+            g_hitNames.push_back("#" + std::to_string(index));
+    }
     void popId()
     {
         if (!state.idStack.empty())
             state.idStack.pop_back();
+        if (!g_hitNames.empty())
+            g_hitNames.pop_back();
     }
+
+    void recordHits(bool on) { g_hitsOn = on; }
+    const std::vector<Hit> &frameHits() { return g_hitsDone; }
 
     Widget &widget(Id id)
     {
@@ -70,17 +103,36 @@ namespace ui
         state.motion = platform::window.reducedMotion ? 0.0f : 1.0f;
         state.hot = state.hotNext;
         state.hotNext = 0;
+        state.hotScroll = state.hotScrollNext;
+        state.hotScrollNext = 0;
+        state.touch = platform::window.touchPointer;
+        if (!platform::input.down[platform::kMouseLeft])
+            state.panOwner = 0;
         state.topLayer = state.topLayerNext;
         state.topLayerNext = 0;
         state.layer = 0;
         state.disabled = 0;
         state.animating = false;
+        state.relayout = false;
         state.wakeAt = 0;
         state.cursor = platform::Cursor::Arrow;
         state.idStack.clear();
+        g_hitNames.clear();
+        g_hits.clear();
         g_layerStack.clear();
         state.focusOrderPrev.swap(state.focusOrder);
         state.focusOrder.clear();
+
+        state.grabbedKeys.clear();
+        if (state.keysGrabbed)
+        {
+            for (int vk = 1; vk < 256; ++vk)
+                if (platform::input.keyPressed[vk])
+                    state.grabbedKeys.push_back(vk);
+            std::fill(std::begin(platform::input.keyPressed), std::end(platform::input.keyPressed), false);
+            platform::input.text.clear();
+        }
+        state.keysGrabbed = false;
 
         const platform::Input &in = platform::input;
         if (in.pressed[platform::kMouseLeft])
@@ -106,6 +158,8 @@ namespace ui
 
     void endFrame()
     {
+        if (g_hitsOn)
+            g_hitsDone = g_hits;
         // a tooltip whose widget is no longer hovered goes away
         if (state.tooltipId && state.tooltipId != state.hot)
         {
@@ -120,7 +174,7 @@ namespace ui
             {
                 const render::Layer previous = render::setLayer(render::Layer::Overlay);
                 render::pushClipAbsolute({0, 0, render::draw.width, render::draw.height});
-                const float size = px(theme::kSmall);
+                const float size = px(theme::smallText());
                 const float w = render::measure(render::kFontBody, size, state.tooltipText) + px(20);
                 const float h = px(28);
                 float x = state.tooltipAnchor.cx() - w * 0.5f;
@@ -232,6 +286,22 @@ namespace ui
         if (!allowed && state.active == wid)
             state.active = 0;
         out.rightClicked = out.hovered && in.pressed[platform::kMouseRight];
+        if (g_hitsOn)
+        {
+            const Rect clip = render::currentClip().offset(render::draw.dx, render::draw.dy);
+            const Rect v = core::intersect(r.offset(render::draw.dx, render::draw.dy), clip);
+            if (v.w > 0 && v.h > 0)
+            {
+                Hit h;
+                for (const std::string &n : g_hitNames)
+                    h.path += (h.path.empty() ? "" : "/") + n;
+                h.label = wid == g_lastId ? g_lastLabel : std::string();
+                const float k = 1.0f / std::max(platform::window.dpiScale, 0.01f); // the display's dp, whatever the interface size
+                h.r = {v.x * k, v.y * k, v.w * k, v.h * k};
+                h.enabled = allowed;
+                g_hits.push_back(std::move(h));
+            }
+        }
         out.focused = state.focus == wid && allowed;
         if (out.focused && state.focusVisible && (in.key(platform::kKeyEnter) || in.key(platform::kKeySpace)))
         {
@@ -240,12 +310,20 @@ namespace ui
         }
         if (w.fresh)
             w.hover = w.press = w.focus = 0;
-        animate(w.hover, out.hovered ? 1.0f : 0.0f, out.hovered ? 22.0f : 12.0f);
+        // a finger has no hover: what it is on shows as pressed
+        const bool lit = state.touch ? out.held && out.hovered : out.hovered;
+        animate(w.hover, lit ? 1.0f : 0.0f, lit ? 22.0f : 12.0f);
         animate(w.press, out.held ? 1.0f : 0.0f, out.held ? 40.0f : 14.0f);
         animate(w.focus, out.focused && state.focusVisible ? 1.0f : 0.0f, 20.0f);
-        if (out.hovered)
+        if (out.hovered && !state.touch)
             state.cursor = platform::Cursor::Hand;
         return out;
+    }
+
+    const std::vector<int> &grabKeys()
+    {
+        state.keysGrabbed = true;
+        return state.grabbedKeys;
     }
 
     void requestFocus(Id id) { state.focusRequest = id; }
@@ -273,8 +351,8 @@ namespace ui
 
     void tooltip(Id wid, Rect anchor, std::string_view text)
     {
-        if (state.hot != wid || text.empty() || !inputAllowed())
-            return;
+        if (state.touch || state.hot != wid || text.empty() || !inputAllowed())
+            return; // a finger does not hover: what a tooltip says is in the page where it matters
         if (state.tooltipId != wid)
         {
             state.tooltipId = wid;

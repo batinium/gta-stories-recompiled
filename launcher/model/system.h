@@ -1,5 +1,6 @@
 // OS pieces the launcher needs: text conversion, folders, the file manager, shortcuts, keeping the PC awake.
-// system_win32.cpp (Windows) and system_linux.cpp implement them; the text that crosses this interface is UTF-8.
+// system_win32.cpp (Windows), system_linux.cpp, system_macos.mm, and for a phone system_android.cpp / system_ios.mm (with
+// system_sdl_common.cpp) implement them; the text that crosses this interface is UTF-8.
 #pragma once
 
 #include <cstdint>
@@ -36,9 +37,9 @@ namespace launcher
     void openFolder(const std::filesystem::path &dir);   // the file manager at the folder
     void revealFile(const std::filesystem::path &file);  // the file manager with the file selected
     void openUrl(const std::string &url);
-    // [offline] the text onto the system clipboard (Manual setup's "Copy address"). Linux: through wl-copy, xclip or xsel,
-    // false when none is installed (the page then shows the text to select)
-    bool copyText(const std::string &utf8);
+    std::string systemLanguage();                         // the OS's language as a code ("en-US", "es", "pt_BR"); "en" when unknown
+    bool copyText(const std::string &utf8);               // the clipboard (a report's path or summary)
+    std::string pasteText();                              // the clipboard's text ("" when it holds none): the text fields' Paste
     void openFile(const std::filesystem::path &file);     // its default program (a log in a text editor)
     // Windows: a .lnk at `link`. Linux: a .desktop entry at `link` (its folder: the Desktop) and in the applications
     // menu, with the launcher's icon

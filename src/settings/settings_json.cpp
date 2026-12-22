@@ -1,7 +1,7 @@
-// settings::writeJson (settings.h): the registry as JSON, for the PC launcher's Game settings sheet
-// (vcs.exe / lcs.exe --dump-settings-json; launcher/model/game_settings.cpp). One source: every key, label, help line,
-// range and choice the F2 menu shows, with this run's locks, notes and the values vcs.ini holds.
+// settings::writeJson (settings.h): the registry as JSON (sa.exe --dump-settings-json). One source: every key, label,
+// help line, range and choice the F2 menu shows, with the values sa.ini holds.
 #include "settings/settings.h"
+#include "settings/settings_layout.h"
 
 #include <cstdio>
 #include <ostream>
@@ -57,22 +57,20 @@ namespace settings
             out << quoted(name) << ": " << quoted(text) << ", ";
         out << "\"settings\": [";
         bool first = true;
-        const std::vector<std::string> otherGame = lockedForRun(); // [lcs] does nothing in this game (lockForRun)
         for (const Spec &s : all())
         {
             out << (first ? "\n" : ",\n");
             first = false;
             const bool locked = s.locked && s.locked();
-            bool other = false;
-            for (const std::string &k : otherGame)
-                other = other || k == s.key;
-            out << "{\"otherGame\": " << (other ? "true" : "false") << ", ";
+            out << "{\"otherGame\": " << (s.inert ? "true" : "false") << ", ";
             out << "\"key\": " << quoted(s.key) << ", \"page\": " << quoted(s.page) << ", \"section\": " << quoted(s.section)
+                << ", \"f2Category\": " << quoted(layout::placeOf(s).cat) << ", \"f2Sub\": " << quoted(layout::placeOf(s).sub) << ", \"f2Group\": " << quoted(layout::placeOf(s).group)
+                << ", \"f2Label\": " << quoted(layout::placeOf(s).label) << ", \"f2Mapped\": " << (layout::placeOf(s).mapped ? "true" : "false")
                 << ", \"label\": " << quoted(s.label) << ", \"help\": " << quoted(s.help) << ", \"type\": \"" << typeName(s.type)
-                << "\", \"default\": " << s.defaultValue << ", \"value\": " << value(s.key) << ", \"min\": " << s.min
+                << "\", \"default\": " << s.defaultValue << ", \"legacyDefault\": " << s.legacyDefault << ", \"changedIn\": " << s.changedIn << ", \"value\": " << value(s.key) << ", \"min\": " << s.min
                 << ", \"max\": " << s.max << ", \"format\": " << quoted(s.format) << ", \"apply\": \""
                 << (s.apply == Apply::Live ? "live" : "restart") << "\", \"env\": " << quoted(s.env)
-                << ", \"overridden\": " << (overridden(s.key) ? "true" : "false") << ", \"hidden\": " << (s.hidden ? "true" : "false")
+                << ", \"overridden\": " << (overridden(s.key) ? "true" : "false") << ", \"hidden\": " << (s.hidden ? "true" : "false") << ", \"transient\": " << (s.transient ? "true" : "false")
                 << ", \"locked\": " << (locked ? "true" : "false") << ", \"lockedValue\": " << s.lockedValue
                 << ", \"lockedNote\": " << quoted(s.lockedNote) << ", \"button\": " << quoted(s.button) << ", \"choices\": [";
             for (size_t i = 0; i < s.choices.size(); ++i)

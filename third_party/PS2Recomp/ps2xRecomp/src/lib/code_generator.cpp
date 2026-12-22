@@ -295,6 +295,14 @@ namespace ps2recomp
         return emitter.emit(functions, stubs);
     }
 
+    FunctionRegistrationFiles CodeGenerator::generateFunctionRegistrationFiles(const std::vector<Function> &functions,
+                                                                               const std::map<uint32_t, std::string> &stubs,
+                                                                               uint32_t splitCount)
+    {
+        FunctionTableEmitter emitter(*this);
+        return emitter.emitFiles(functions, stubs, splitCount);
+    }
+
     const Symbol *CodeGenerator::findSymbolByAddress(uint32_t address) const
     {
         auto it = m_symbols.find(address);

@@ -1,5 +1,10 @@
 #include "ps2recomp/sce_symbol_scanner.h"
-#include "ps2recomp/sce_symbol_database_data.h"
+// [sa] the Sony symbol table is not bundled: PS2X_WITH_SCE_SYMBOLS=ON compiles a local copy, OFF uses a stub
+#ifdef PS2X_WITH_SCE_SYMBOLS
+#include "sce_symbol_database_data.h"
+#else
+#include "ps2recomp/sce_symbol_database_stub.h"
+#endif
 #include "ps2recomp/types.h"
 
 #include <nlohmann/json.hpp>
@@ -509,6 +514,9 @@ namespace ps2recomp
 
         void loadEmbeddedSymbols()
         {
+#ifndef PS2X_WITH_SCE_SYMBOLS
+            throw std::runtime_error(sce_symbol_database::kNotBundled);
+#endif
             const std::string jsonText = joinJsonChunks(sce_symbol_database::kSymbolsJsonChunks);
             loadSymbolsJson(nlohmann::json::parse(jsonText));
         }

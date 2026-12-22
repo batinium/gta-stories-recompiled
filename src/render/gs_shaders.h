@@ -9,12 +9,13 @@ namespace render
     struct GsShaders
     {
         rhi::ShaderCode drawVS;
-        rhi::ShaderCode worldVS;      // native VCS world draws
-        rhi::ShaderCode litVS;        // native VCS lit / skinned models
+        rhi::ShaderCode worldVS;      // native world draws
+        rhi::ShaderCode litVS;        // native lit / skinned models
+        rhi::ShaderCode worldMeshVS;  // [sa] native world draws from a persistent GPU mesh (vs_world_mesh)
         static constexpr int kSampleModes = 7;
         // [SAMPLE_MODE][dual]: the GS pixel shader built for one way of reading the texture (gs_draw.hlsl; 0: every way,
         // chosen per draw); dual: + the blend factor as the second output (Src1Alpha blending); [android] dual 2: the
-        // blend factor in the colour's alpha (SrcAlpha blending, no dual-source blending: ps2xRuntime gs_blend.h)
+        // blend factor in the colour's alpha (SrcAlpha blending, no dual-source blending: gs_hw.cpp toSingleSource)
         rhi::ShaderCode drawPS[kSampleModes][3];
         rhi::ShaderCode quadVS;
         rhi::ShaderCode blitPS;
@@ -30,14 +31,25 @@ namespace render
         rhi::ShaderCode dwFogSlicePS; // [tone] the background game's far fog as alpha: one slice of it (gs_util.hlsl)
         rhi::ShaderCode dwUnfogPS;    // [tone] the picture with its fog colour taken out where the alpha says fog
         rhi::ShaderCode drawPointVS;  // [android] drawVS with a point size output (Vulkan; empty elsewhere: use drawVS)
-        // [android] the vertex shaders without clip distances (NO_CLIP_DISTANCE, gs_draw.hlsl): for a GPU without them
-        // (Arm Mali); the pixel shader discards behind the clip planes instead. Vulkan only, empty elsewhere
-        rhi::ShaderCode drawVSNoClip;
-        rhi::ShaderCode drawPointVSNoClip;
-        rhi::ShaderCode worldVSNoClip;
-        rhi::ShaderCode litVSNoClip;
+        // [sa] motion vectors for a temporal upscaler (docs/UPSCALING.md): the native vertex shaders' motion variants (gs_draw.hlsl
+        // vs_*_motion), their pixel shader (alpha test, previous - current position), the camera-only fill and the debug view
+        rhi::ShaderCode worldMotionVS;
+        rhi::ShaderCode worldMeshMotionVS;
+        rhi::ShaderCode litMotionVS;
+        rhi::ShaderCode motionPS;
+        rhi::ShaderCode motionCameraPS;
+        rhi::ShaderCode motionViewPS;
+        rhi::ShaderCode depthAlphaPS; // [sa] a depth buffer copied into the picture's alpha (gs_util.hlsl ps_depth_alpha)
+        // [sa] SOLID=1: drawPSNoDepth without any discard, for draws that are opaque in every pixel (gs_hw.cpp solidPixels)
+        rhi::ShaderCode drawPSSolid[kSampleModes];
+        // [sa] smoke and fire at half size (gs_hw.cpp beginHalfEffects)
+        rhi::ShaderCode fxDownPS;
+        rhi::ShaderCode fxUpPS;
+        rhi::ShaderCode drawPSGrass[2][2]; // [sa] the ground grass: hardware sampler / Gather; dual source / C in the alpha (gs_hw.cpp grassDraw)
     };
 
     // The backend's shaders (empty for the null backend, which never runs them).
     const GsShaders &gsShaders(rhi::Backend backend);
+    // [sa] ... with the vertex shaders that write no clip distances (Vulkan / Metal; the pixel shader clips instead)
+    const GsShaders &gsShadersNoClip(rhi::Backend backend);
 }

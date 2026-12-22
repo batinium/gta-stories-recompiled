@@ -1,4 +1,4 @@
-// [gta-recomp] VCS_GS_STATS=<seconds>: histogram of the GS state a game draws with
+// [gta-recomp] SA_GS_STATS=<seconds>: histogram of the GS state a game draws with
 // (formats, blend/test modes, texture functions...), to scope a hardware renderer.
 #pragma once
 
@@ -70,7 +70,7 @@ public:
 private:
     GSStats()
     {
-        const char *env = std::getenv("VCS_GS_STATS");
+        const char *env = std::getenv("SA_GS_STATS");
         m_period = env ? std::atof(env) : 0.0;
         m_since = ps2x::hostNow();
     }

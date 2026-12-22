@@ -1,12 +1,14 @@
 // Write watchpoint backend for ps2TraceGuestWrite (third_party ps2_runtime.h).
-//   VCS_WATCH=<lo>,<hi>[,<value>[,<mask>]]   hex guest addresses, optional value to match;
+//   SA_WATCH=<lo>,<hi>[,<value>[,<mask>]]   hex guest addresses, optional value to match;
 //                                   with a mask, any 32-bit lane where (lane & mask) == value
-//   VCS_WATCH_MAX=<n>               stop logging after n hits (default 50)
-//   VCS_WATCH_STACK=1               also list the code addresses on the guest stack above sp at each hit (callers' saved
+//   SA_WATCH_MAX=<n>               stop logging after n hits (default 50)
+//   SA_WATCH_STACK=1               also list the code addresses on the guest stack above sp at each hit (callers' saved
 //                                   $ra among them) - who called the function that wrote
-//   VCS_WATCH_STRIDE=<stride>,<offset>   hex; only writes touching bytes offset..offset+7 of each stride-sized entry from lo
+//   SA_WATCH_STRIDE=<stride>,<offset>   hex; only writes touching bytes offset..offset+7 of each stride-sized entry from lo
 //                                   (one field of every entry of a pool, e.g. 0xD20,0x1C8 for the peds' flags at +0x1C8)
+#include "debug/watch.h"
 #include "ps2_runtime.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 #include "ps2_runtime_macros.h"
 
 #include <atomic>
@@ -22,20 +24,21 @@ namespace
     uint8_t *g_watchRam = nullptr;
     bool g_watchStack = false;
     uint32_t g_watchLo = 0, g_watchStride = 0, g_watchOffset = 0;
+    uint32_t g_codeLow = 0, g_codeEnd = 0; // the game's code (configureWatch): where a return address can point
 
-    // words above sp that look like return addresses into the game's code (.text 0x100000..0x480000)
+    // words above sp that look like return addresses into the game's code (San Andreas: .text 0x100000..0x480000)
     std::string stackCallers(const R5900Context *ctx)
     {
         std::string out;
         if (!g_watchRam || !ctx)
             return out;
-        const uint32_t sp = GPR_U32(ctx, 29) & 0x01FFFFFFu;
+        const uint32_t sp = GPR_U32(ctx, 29) & PS2_RAM_MASK;
         int found = 0;
-        for (uint32_t off = 0; off < 0x400u && sp + off + 4u <= 0x02000000u && found < 16; off += 4u)
+        for (uint32_t off = 0; off < 0x400u && sp + off + 4u <= PS2_RAM_SIZE && found < 16; off += 4u)
         {
             uint32_t w;
             std::memcpy(&w, g_watchRam + sp + off, 4);
-            if (w >= 0x100000u && w < 0x480000u && (w & 3u) == 0u)
+            if (w >= g_codeLow && w < g_codeEnd && (w & 3u) == 0u)
             {
                 char buf[24];
                 std::snprintf(buf, sizeof(buf), " %x@+%x", w, off);
@@ -56,7 +59,7 @@ void ps2WriteWatchHit(uint32_t guestAddr, uint32_t size, uint64_t value, const c
             return;
     }
     static std::atomic<int> hits{0};
-    static const int maxHits = std::getenv("VCS_WATCH_MAX") ? std::atoi(std::getenv("VCS_WATCH_MAX")) : 50;
+    static const int maxHits = (sa_env::isSet("SA_WATCH_MAX") ? sa_env::intOr("SA_WATCH_MAX", 0) : 50);
     const int n = hits.fetch_add(1);
     if (n >= maxHits)
         return;
@@ -70,7 +73,7 @@ void ps2WriteWatchHit(uint32_t guestAddr, uint32_t size, uint64_t value, const c
                      GPR_U32(ctx, 20), GPR_U32(ctx, 21), GPR_U32(ctx, 22), GPR_U32(ctx, 23), stackCallers(ctx).c_str());
 }
 
-// VCS_RWATCH=<lo>,<hi>: report each distinct pc that reads the range (first 300).
+// SA_RWATCH=<lo>,<hi>: report each distinct pc that reads the range (first 300).
 void ps2ReadWatchHit(uint32_t guestAddr, uint32_t size, const R5900Context *ctx)
 {
     static std::mutex mutex;
@@ -83,21 +86,20 @@ void ps2ReadWatchHit(uint32_t guestAddr, uint32_t size, const R5900Context *ctx)
                  ctx ? GPR_U32(ctx, 31) : 0u, ctx ? GPR_U32(ctx, 29) : 0u);
 }
 
-namespace vcs
+namespace gtasa
 {
-    bool armWatch(const char *spec);
-
-    void configureWatch(uint8_t *rdram)
+    void configureWatch(uint8_t *rdram, uint32_t codeLow, uint32_t codeEnd)
     {
         g_watchRam = rdram;
-        g_watchStack = std::getenv("VCS_WATCH_STACK") && std::getenv("VCS_WATCH_STACK")[0] == '1';
-        if (const char *st = std::getenv("VCS_WATCH_STRIDE"))
+        g_codeLow = codeLow, g_codeEnd = codeEnd;
+        g_watchStack = sa_env::is1("SA_WATCH_STACK");
+        if (const char *st = sa_env::rawValue("SA_WATCH_STRIDE"))
         {
             unsigned stride = 0, offset = 0;
             if (std::sscanf(st, "%x,%x", &stride, &offset) == 2 && stride)
                 g_watchStride = stride, g_watchOffset = offset;
         }
-        if (const char *r = std::getenv("VCS_RWATCH"))
+        if (const char *r = sa_env::rawValue("SA_RWATCH"))
         {
             unsigned long long lo = 0, hi = 0;
             if (std::sscanf(r, "%llx,%llx", &lo, &hi) == 2 && hi > lo)
@@ -108,11 +110,11 @@ namespace vcs
                 std::fprintf(stderr, "[rwatch] armed 0x%08llx..0x%08llx\n", lo, hi);
             }
         }
-        if (const char *env = std::getenv("VCS_WATCH"))
+        if (const char *env = sa_env::rawValue("SA_WATCH"))
             armWatch(env);
     }
 
-    // "<lo>,<hi>[,<value>[,<mask>]]" as VCS_WATCH; also the rig's `watch` command (a watch armed mid-run, e.g. just
+    // "<lo>,<hi>[,<value>[,<mask>]]" as SA_WATCH; also the rig's `watch` command (a watch armed mid-run, e.g. just
     // before the moment of interest). Returns false on a malformed spec.
     bool armWatch(const char *spec)
     {

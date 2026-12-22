@@ -21,8 +21,8 @@ namespace render
     };
     extern RendererStats rendererStats;
 
-    // window: the native handle to present to (an HWND; Linux: a platform::NativeSurface), or null to draw into an
-    // offscreen texture of
+    // window: the native handle to present to (an HWND; Linux: a platform::NativeSurface; Android: the ANativeWindow*;
+    // macOS: a CAMetalLayer or an NSView; iOS: a UIView or its CAMetalLayer), or null to draw into an offscreen texture of
     // width x height (tests: --screenshot, never a window on the desktop)
     bool rendererInit(void *window, int width, int height, std::string &error);
     void rendererShutdown();
@@ -32,6 +32,10 @@ namespace render
     void rendererPresent(bool vsync);
     // the last frame rendered, RGBA8 top-down (call after rendererRender)
     bool rendererReadback(std::vector<uint8_t> &rgba, int &width, int &height);
+    // the window's native handle changed while the renderer runs: Android's surface comes and goes with the activity
+    // (null: the window is gone; frames are skipped until a new one arrives); iOS / macOS: a new view or layer. The
+    // device and the atlas stay. A no-op where the window lives as long as the renderer (Windows, Linux).
+    void rendererSetNativeWindow(void *window);
     // a debug switch: the device is dropped and recreated at the next present, as after a driver reset
     void rendererSimulateDeviceLoss();
 }

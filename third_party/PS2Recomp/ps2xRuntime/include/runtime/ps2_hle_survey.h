@@ -54,6 +54,7 @@ namespace ps2hle
         uint8_t *vuData = nullptr;
         uint64_t codeGeneration = 0;          // changes whenever VU1 code memory does (cache code checks by it)
         const ChainSegment *segment = nullptr; // only with PS2X_HLE_SURVEY
+        bool isMscnt = false;                 // [sa] MSCNT continuation (multi-batch buildings)
     };
     using MscalBefore = bool (*)(const MscalContext &);
     using MscalAfter = void (*)(const MscalContext &);

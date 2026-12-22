@@ -3,7 +3,9 @@
 // frame as module + offset (and the symbol dladdr knows: the exe is linked -rdynamic) and an llvm-symbolizer command
 // for file and line (docs/LINUX.md).
 #include "crash.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <csignal>
@@ -17,55 +19,62 @@
 #include <windows.h>
 #include <dbghelp.h>
 #include "win_symbols.h"
-#elif defined(__linux__) || defined(__APPLE__)
+#elif defined(__linux__) || defined(__APPLE__) || defined(__FreeBSD__)
 #include <dlfcn.h>
-#include <execinfo.h>
 #include <unistd.h>
+#include "backtrace_compat.h" // backtrace(): <execinfo.h>, or the unwinder below Android API 33
 #if defined(__APPLE__)
 #include <pthread.h>
 #include <sys/ucontext.h> // <ucontext.h> wants _XOPEN_SOURCE on macOS
+#elif defined(__FreeBSD__)
+#include <pthread_np.h>
+#include <ucontext.h>
 #else
 #include <ucontext.h>
 #include <sys/syscall.h>
 #endif
-#define VCS_CRASH_POSIX 1
+#define SA_CRASH_POSIX 1
 #endif
 
 #if defined(__ANDROID__)
-// [android] src/android/android_log.cpp: stderr goes through a pipe to logcat and files/logs/game.log; let it drain
-// before the process ends, or the report is lost (weak: absent in builds without it)
-extern "C" __attribute__((weak)) void vcs_android_log_drain();
+// [android] the logcat pipe's last lines written out before the process dies (src/android/android_log.cpp); weak: the
+// crash handler works without it
+extern "C" __attribute__((weak)) void sa_android_log_drain();
 #endif
 
-namespace vcs
+namespace gtasa
 {
     namespace
     {
-        // [stories] In the one-process host (stories.exe, STORIES_HOST_HWND) a crash of either game ends both, which
-        // would look like the window just vanishing: say so first (never in a hidden test run). Elsewhere: _Exit.
+        CrashHooks g_hooks; // [sa] the game's part of the report (San Andreas: its crash report folder, docs/REPORTING.md)
+
+        [[maybe_unused]] void hookSignal(int sig, const void *pc, const void *fault)
+        {
+            if (g_hooks.onFatalSignal)
+                g_hooks.onFatalSignal(sig, pc, fault);
+        }
+        [[maybe_unused]] void hookException(const char *what, unsigned long code, const void *pc, const void *fault)
+        {
+            if (g_hooks.onFatalException)
+                g_hooks.onFatalException(what, code, pc, fault);
+        }
+
         [[noreturn]] void crashExit(int code)
         {
-#if defined(_WIN32)
-            const char *host = std::getenv("STORIES_HOST_HWND");
-            const char *hidden = std::getenv("PS2X_HIDDEN");
-            if (host && *host && !(hidden && *hidden && *hidden != '0'))
-            {
-                const char *game = std::getenv("STORIES_GAME");
-                const bool lcs = game && game[0] == 'l';
-                std::fflush(stderr);
-                MessageBoxW(reinterpret_cast<HWND>(static_cast<uintptr_t>(std::strtoull(host, nullptr, 16))),
-                            lcs ? L"Liberty City Stories stopped with an error, so GTA Stories closes (both cities).\n\n"
-                                  L"The details are in the log (build\\stories\\oneproc.log)."
-                                : L"Vice City Stories stopped with an error, so GTA Stories closes (both cities).\n\n"
-                                  L"The details are in the log (build\\stories\\oneproc.log).",
-                            L"GTA Stories", MB_OK | MB_ICONERROR);
-            }
-#endif
-#if defined(__ANDROID__)
-            if (vcs_android_log_drain) // [android]
-                vcs_android_log_drain();
-#endif
             std::_Exit(code);
+        }
+
+        // [sa] a piece of the report: the crash folder's crash.txt first, then stderr (whose lock another thread may hold)
+        void crashReport(const char *format, ...)
+        {
+            static char line[1024]; // static: a stack overflow leaves little stack
+            va_list args;
+            va_start(args, format);
+            std::vsnprintf(line, sizeof(line), format, args);
+            va_end(args);
+            if (g_hooks.crashLine)
+                g_hooks.crashLine(line);
+            std::fputs(line, stderr);
         }
 
 #if defined(_WIN32)
@@ -100,12 +109,14 @@ namespace vcs
                 DWORD lineDisp = 0;
                 const bool haveSym = symFromAddr(process, frame.AddrPC.Offset, &disp, sym);
                 const bool haveLine = SymGetLineFromAddr64(process, frame.AddrPC.Offset, &lineDisp, &line);
-                std::fprintf(stderr, "[crash]   #%02d %016llx %s+0x%llx %s:%lu\n", i,
+                crashReport("[crash]   #%02d %016llx %s+0x%llx %s:%lu\n", i,
                              static_cast<unsigned long long>(frame.AddrPC.Offset), haveSym ? sym->Name : "?",
                              static_cast<unsigned long long>(disp), haveLine ? line.FileName : "",
                              haveLine ? line.LineNumber : 0ul);
             }
             std::fflush(stderr);
+            if (g_hooks.finishOutput) // [sa] stderr is a pipe to the run log
+                g_hooks.finishOutput();
         }
 
         // First-chance faults (seen before any handler or a later __fastfail): log the first few.
@@ -132,7 +143,8 @@ namespace vcs
         void onInvalidParameter(const wchar_t *expression, const wchar_t *function, const wchar_t *file, unsigned int line,
                                 uintptr_t)
         {
-            std::fprintf(stderr, "[crash] CRT invalid parameter (%ls in %ls at %ls:%u)\n", expression ? expression : L"?",
+            hookException("CRT invalid parameter", 0, nullptr, nullptr); // [sa] crashes/crash-<time>/ first
+            crashReport("[crash] CRT invalid parameter (%ls in %ls at %ls:%u)\n", expression ? expression : L"?",
                          function ? function : L"?", file ? file : L"?", line);
             printStack(nullptr);
             crashExit(3);
@@ -140,12 +152,15 @@ namespace vcs
 
         LONG WINAPI onUnhandled(EXCEPTION_POINTERS *info)
         {
-            std::fprintf(stderr, "[crash] unhandled exception 0x%08lx at %p\n", info->ExceptionRecord->ExceptionCode,
-                         info->ExceptionRecord->ExceptionAddress);
+            const EXCEPTION_RECORD &e = *info->ExceptionRecord;
+            const bool access = e.ExceptionCode == EXCEPTION_ACCESS_VIOLATION && e.NumberParameters >= 2;
+            hookException("unhandled exception", e.ExceptionCode, e.ExceptionAddress, // [sa] crashes/crash-<time>/ first
+                                          access ? reinterpret_cast<const void *>(e.ExceptionInformation[1]) : nullptr);
+            crashReport("[crash] unhandled exception 0x%08lx at %p\n", e.ExceptionCode, e.ExceptionAddress);
             printStack(info->ContextRecord);
             return EXCEPTION_CONTINUE_SEARCH;
         }
-#elif VCS_CRASH_POSIX
+#elif SA_CRASH_POSIX
         // Frames as "module+0xoffset (symbol+0xoffset)", then one llvm-symbolizer (macOS: atos) line per module seen. Called from
         // signal handlers: no allocation; dladdr is not async-signal-safe in theory, but the process is ending anyway.
         void printStack(void *faultPc)
@@ -166,12 +181,12 @@ namespace vcs
                 Dl_info info{};
                 const bool known = dladdr(frames[i], &info) != 0 && info.dli_fname;
                 const unsigned long long off = known ? reinterpret_cast<uintptr_t>(frames[i]) - reinterpret_cast<uintptr_t>(info.dli_fbase) : 0;
-                std::fprintf(stderr, "[crash]   #%02d %016llx %s+0x%llx", i - first,
+                crashReport("[crash]   #%02d %016llx %s+0x%llx", i - first,
                              static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i])), known ? info.dli_fname : "?", off);
                 if (known && info.dli_sname)
-                    std::fprintf(stderr, " (%s+0x%llx)", info.dli_sname,
+                    crashReport(" (%s+0x%llx)", info.dli_sname,
                                  static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i]) - reinterpret_cast<uintptr_t>(info.dli_saddr)));
-                std::fprintf(stderr, "\n");
+                crashReport("\n");
                 for (const char *&m : modules)
                     if (known && (!m || m == info.dli_fname))
                     {
@@ -189,10 +204,12 @@ namespace vcs
                 for (int i = first; i < n; ++i)
                     if (dladdr(frames[i], &base) && base.dli_fname == m)
                         break;
-                std::fprintf(stderr, "[crash] file and line: atos -o %s -l 0x%llx", m,
+                crashReport("[crash] file and line: atos -o %s -l 0x%llx", m,
                              static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(base.dli_fbase)));
+#elif defined(__FreeBSD__)
+                crashReport("[crash] file and line: addr2line -f -C -e %s", m); // in base
 #else
-                std::fprintf(stderr, "[crash] file and line: llvm-symbolizer -e %s", m);
+                crashReport("[crash] file and line: llvm-symbolizer -e %s", m);
 #endif
                 for (int i = first; i < n; ++i)
                 {
@@ -202,14 +219,14 @@ namespace vcs
                         // the return address minus one: the call, not the instruction after it (not for the fault)
                         const uintptr_t back = i == first && faultPc ? 0 : 1;
 #if defined(__APPLE__)
-                        std::fprintf(stderr, " 0x%llx", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i]) - back));
+                        crashReport(" 0x%llx", static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i]) - back));
 #else
-                        std::fprintf(stderr, " 0x%llx",
+                        crashReport(" 0x%llx",
                                      static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(frames[i]) - reinterpret_cast<uintptr_t>(info.dli_fbase) - back));
 #endif
                     }
                 }
-                std::fprintf(stderr, "\n");
+                crashReport("\n");
             }
             std::fflush(stderr);
         }
@@ -225,26 +242,31 @@ namespace vcs
             void *pc = uc && uc->uc_mcontext ? reinterpret_cast<void *>(uc->uc_mcontext->__ss.__pc) : nullptr;
 #elif defined(__APPLE__)
             void *pc = uc && uc->uc_mcontext ? reinterpret_cast<void *>(uc->uc_mcontext->__ss.__rip) : nullptr;
+#elif defined(__FreeBSD__)
+            void *pc = uc ? reinterpret_cast<void *>(uc->uc_mcontext.mc_rip) : nullptr;
 #elif defined(__aarch64__) // [android] Linux on arm64 (Android): the program counter is mcontext.pc
             void *pc = uc ? reinterpret_cast<void *>(uc->uc_mcontext.pc) : nullptr;
 #else
             void *pc = uc ? reinterpret_cast<void *>(uc->uc_mcontext.gregs[REG_RIP]) : nullptr;
 #endif
+            hookSignal(sig, pc, info ? info->si_addr : nullptr); // [sa] crashes/crash-<time>/ first
             const char *name = sig == SIGSEGV ? "SIGSEGV" : sig == SIGBUS ? "SIGBUS" : sig == SIGILL ? "SIGILL" : sig == SIGFPE ? "SIGFPE" : "signal";
-            std::fprintf(stderr, "[crash] %s at %p", name, pc);
+            crashReport("[crash] %s at %p", name, pc);
             if ((sig == SIGSEGV || sig == SIGBUS) && info)
-                std::fprintf(stderr, " %s address %p", info->si_code == SEGV_ACCERR ? "no access to" : "bad", info->si_addr);
+                crashReport(" %s address %p", info->si_code == SEGV_ACCERR ? "no access to" : "bad", info->si_addr);
 #if defined(__APPLE__)
             uint64_t tid = 0;
             pthread_threadid_np(nullptr, &tid);
-            std::fprintf(stderr, " (thread %llu)\n", static_cast<unsigned long long>(tid));
+            crashReport(" (thread %llu)\n", static_cast<unsigned long long>(tid));
+#elif defined(__FreeBSD__)
+            crashReport(" (thread %d)\n", pthread_getthreadid_np());
 #else
-            std::fprintf(stderr, " (thread %ld)\n", static_cast<long>(syscall(SYS_gettid)));
+            crashReport(" (thread %ld)\n", static_cast<long>(syscall(SYS_gettid)));
 #endif
             printStack(pc);
 #if defined(__ANDROID__)
-            if (vcs_android_log_drain) // [android]
-                vcs_android_log_drain();
+            if (sa_android_log_drain) // [android]
+                sa_android_log_drain();
 #endif
             // the default action: the exit status (and a core dump where enabled) say what happened
             signal(sig, SIG_DFL);
@@ -255,7 +277,12 @@ namespace vcs
 
         void onTerminate()
         {
-            std::fprintf(stderr, "[crash] std::terminate");
+#if SA_CRASH_POSIX
+            hookSignal(0, nullptr, nullptr); // [sa] crash report folder
+#elif defined(_WIN32)
+            hookException("std::terminate", 0, nullptr, nullptr);
+#endif
+            crashReport("[crash] std::terminate");
             if (auto ep = std::current_exception())
             {
                 try
@@ -264,15 +291,15 @@ namespace vcs
                 }
                 catch (const std::exception &e)
                 {
-                    std::fprintf(stderr, ": %s", e.what());
+                    crashReport(": %s", e.what());
                 }
                 catch (...)
                 {
-                    std::fprintf(stderr, ": non-std exception");
+                    crashReport(": non-std exception");
                 }
             }
-            std::fprintf(stderr, "\n");
-#if defined(_WIN32) || VCS_CRASH_POSIX
+            crashReport("\n");
+#if defined(_WIN32) || SA_CRASH_POSIX
             printStack(nullptr);
 #endif
             crashExit(3);
@@ -280,25 +307,31 @@ namespace vcs
 
         void onAbort(int)
         {
-            std::fprintf(stderr, "[crash] abort()\n");
-#if defined(_WIN32) || VCS_CRASH_POSIX
+#if SA_CRASH_POSIX
+            hookSignal(SIGABRT, nullptr, nullptr); // [sa] crash report folder
+#elif defined(_WIN32)
+            hookException("abort()", 0, nullptr, nullptr);
+#endif
+            crashReport("[crash] abort()\n");
+#if defined(_WIN32) || SA_CRASH_POSIX
             printStack(nullptr);
 #endif
             crashExit(3);
         }
     }
 
-    void installCrashHandlers()
+    void installCrashHandlers(const CrashHooks &hooks)
     {
+        g_hooks = hooks;
         std::set_terminate(&onTerminate);
         std::signal(SIGABRT, &onAbort);
 #if defined(_WIN32)
         _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
         SetUnhandledExceptionFilter(&onUnhandled);
         _set_invalid_parameter_handler(&onInvalidParameter);
-        if (std::getenv("VCS_CRASH_FIRST_CHANCE"))
+        if (sa_env::isSet("SA_CRASH_FIRST_CHANCE"))
             AddVectoredExceptionHandler(1, &onFirstChance);
-#elif VCS_CRASH_POSIX
+#elif SA_CRASH_POSIX
         // the handler runs on its own stack, so a stack overflow is reported too (the main thread's; other threads
         // report on their own stack)
         static char altStack[64 * 1024];

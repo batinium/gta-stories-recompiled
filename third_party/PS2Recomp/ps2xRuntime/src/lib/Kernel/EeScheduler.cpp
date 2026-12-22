@@ -1,11 +1,15 @@
 #include "runtime/ps2_perf.h" // [gta-recomp]
 #include <cstdio>
 #include "runtime/ee_scheduler.h"
+#include "runtime/ee_vblank_hook.h" // [gta-recomp]
+#include "runtime/ps2_side_executor.h" // [sa]
+#include "runtime/ps2_chain_async.h" // [sa] EeEventType::Dmac
 
 #include "ps2_log.h"
 #include "ps2_runtime_macros.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cassert>
 #include <cstring>
 #include <limits>
@@ -22,6 +26,73 @@ namespace
     }
 }
 
+// [sa] PS2X_SCHED_STAT=1: every 5 s how often a guest call chain came back to the scheduler's loop and why: a checkpoint unwound
+// it ("cut"), or a generated function returned with a pc its caller did not expect ("strayed": a function that calls itself is
+// generated with the inner call as a goto, so the inner return leaves the C function), and the pcs the strayed ones went on from.
+namespace
+{
+    struct SchedStat
+    {
+        uint64_t loops = 0, quiet = 0, cut = 0, strayed = 0;
+        std::unordered_map<uint32_t, uint64_t> pcs;
+        std::chrono::steady_clock::time_point last = ps2x::hostNow();
+
+        void returned(uint32_t pc, bool checkpoint)
+        {
+            ++loops;
+            if (checkpoint)
+                ++cut;
+            else if (pc != 0u)
+            {
+                ++strayed;
+                ++pcs[pc];
+            }
+            if ((loops & 1023u) == 0u && ps2x::hostNow() - last > std::chrono::seconds(5))
+                report();
+        }
+        void report()
+        {
+            last = ps2x::hostNow();
+            std::vector<std::pair<uint32_t, uint64_t>> top(pcs.begin(), pcs.end());
+            std::sort(top.begin(), top.end(), [](const auto &a, const auto &b) { return a.second > b.second; });
+            std::string line;
+            char text[48];
+            for (size_t i = 0; i < top.size() && i < 60; ++i)
+            {
+                std::snprintf(text, sizeof(text), " %x:%llu", top[i].first, static_cast<unsigned long long>(top[i].second));
+                line += text;
+            }
+            std::fprintf(stderr, "[sched] %llu returns to the scheduler (%llu cut by a checkpoint, %llu strayed), %llu event checks had nothing due; strayed to%s\n",
+                         static_cast<unsigned long long>(loops), static_cast<unsigned long long>(cut), static_cast<unsigned long long>(strayed),
+                         static_cast<unsigned long long>(quiet), line.c_str());
+            loops = quiet = cut = strayed = 0;
+            pcs.clear();
+        }
+    };
+    SchedStat *schedStat()
+    {
+        static SchedStat *const stat = [] {
+            const char *e = std::getenv("PS2X_SCHED_STAT");
+            return e && e[0] == '1' ? new SchedStat : nullptr;
+        }();
+        return stat;
+    }
+    // [sa] PS2X_SCHED_QUIET=0: processPendingEvents takes its locks and reads the clock even when nothing can be due, as before
+    const bool g_quietChecks = [] {
+        const char *e = std::getenv("PS2X_SCHED_QUIET");
+        return !(e && e[0] == '0');
+    }();
+}
+
+// [gta-recomp] the VBlank hook (runtime/ee_vblank_hook.h)
+namespace
+{
+    std::atomic<ps2x::VBlankHook> g_vblankHook{nullptr};
+}
+namespace ps2x
+{
+    void setVBlankHook(VBlankHook hook) { g_vblankHook.store(hook, std::memory_order_release); }
+}
 
 namespace
 {
@@ -316,6 +387,8 @@ void EeScheduler::run()
             ps2ClearCheckpointUnwind(); // [gta-recomp]
             function(m_rdram, &context, &m_runtime);
             m_guestExecuting.store(false, std::memory_order_release);
+            if (SchedStat *stat = schedStat()) // [sa]
+                stat->returned(context.pc, g_checkpointUnwind);
             m_insideInterrupt = false;
         }
         catch (const EeDispatcherTransfer &)
@@ -372,9 +445,34 @@ void EeScheduler::postEvent(EeEvent event)
     m_eventCv.notify_one();
 }
 
+namespace
+{
+    const std::atomic<bool> g_nothingPending{false}; // [sa] checkpointDue
+    const std::atomic<uint64_t> g_noDeadline{0u};
+}
+
 bool EeScheduler::checkpointDue(uint32_t cycles) noexcept
 {
     accountCycles(cycles >> m_clock.chargeShift); // [gta-recomp] setGuestChargeShift
+
+    if ((m_deferCheckpoints != 0u || g_ps2SideBusy.load(std::memory_order_acquire)) && !m_stopRequested.load(std::memory_order_acquire)) // [sa] deferCheckpoints
+    {
+        const uint64_t due = m_nextDeadlineCycle.load(std::memory_order_acquire);
+        if (due != 0u && m_clock.cycle >= due)
+            m_checkpointPending.store(true, std::memory_order_release); // taken at the first checkpoint after the resume
+        if (m_deferCheckpoints == 0u) // a side executor runs: nothing is taken for a millisecond or more, so the inline fast path
+        {                             // is told that nothing is due (12 % of a tick went through here); it still comes by every kFeedCycles
+            m_clock.pending = &g_nothingPending;
+            m_clock.deadline = &g_noDeadline;
+            m_clock.sliceEnd = std::max(m_clock.sliceEnd, m_clock.cycle + 2u * EeFastClock::kFeedCycles);
+        }
+        return false;
+    }
+    if (m_clock.pending != &m_checkpointPending) [[unlikely]]
+    {
+        m_clock.pending = &m_checkpointPending;
+        m_clock.deadline = &m_nextDeadlineCycle;
+    }
 
     if (m_checkpointPending.load(std::memory_order_acquire) ||
         m_stopRequested.load(std::memory_order_acquire))
@@ -446,6 +544,41 @@ void EeScheduler::syncToRealTime(uint64_t maxCycles) noexcept
         accountCycles(step);
         behind -= step;
     }
+}
+
+void EeScheduler::idleStep(bool realTime, uint32_t maxWaitUs) noexcept // [sa]
+{
+    const uint64_t maxCycles = static_cast<uint64_t>(maxWaitUs) * (kEeClockHz / 1000000u);
+    if (realTime)
+    {
+        syncToRealTime(kEeClockHz / 5u);
+        {
+            std::unique_lock lock(m_eventMutex);
+            if (!m_events.empty() || m_stopRequested.load(std::memory_order_acquire) ||
+                m_checkpointPending.load(std::memory_order_acquire))
+                return;
+            auto until = ps2x::hostNow() + std::chrono::microseconds(maxWaitUs);
+            for (const ScheduledEvent &item : m_deadlines)
+                if (item.hostDeadline < until)
+                    until = item.hostDeadline;
+            ps2perf::PhaseScope waitTime(ps2perf::Phase::Wait);
+            ps2x::waitUntil(m_eventCv, lock, until, [this]()
+                            { return !m_events.empty() || m_stopRequested.load(std::memory_order_acquire); });
+        }
+        syncToRealTime(kEeClockHz / 5u);
+        return;
+    }
+    const uint64_t next = m_nextDeadlineCycle.load(std::memory_order_acquire);
+    uint64_t step = maxCycles;
+    if (next != 0u)
+        step = next > m_clock.cycle ? std::min<uint64_t>(step, next - m_clock.cycle) : 0u;
+    if (step == 0u)
+    {
+        // the next deadline is due on the EE clock and waits for its real-time moment: let the scheduler pace it
+        m_checkpointPending.store(true, std::memory_order_release);
+        return;
+    }
+    accountCycles(static_cast<uint32_t>(std::min<uint64_t>(step, 0x7FFFFFFFu)));
 }
 
 bool EeScheduler::isExecutingGuest() const noexcept
@@ -1335,6 +1468,32 @@ void EeScheduler::dispatchIrq(bool dmac, uint32_t cause)
     }
 }
 
+bool EeScheduler::dispatchIrqHandler(bool dmac, uint32_t cause, uint32_t handler) // [sa] ee_scheduler.h
+{
+    assertExecutor();
+    const uint32_t mask = dmac ? m_enabledDmacMask : m_enabledIntcMask;
+    if (cause < 32u && (mask & (1u << cause)) == 0u)
+        return false;
+    const auto &handlers = dmac ? m_dmacHandlers : m_intcHandlers;
+    for (const auto &[id, h] : handlers)
+    {
+        (void)id;
+        if (!h.enabled || h.cause != cause || h.handler != handler || !m_runtime.hasFunction(handler))
+            continue;
+        GuestInvocation invocation{};
+        invocation.kind = GuestInvocationKind::Interrupt;
+        invocation.context.pc = h.handler;
+        SET_GPR_U32(&invocation.context, 4, cause);
+        SET_GPR_U32(&invocation.context, 5, h.argument);
+        SET_GPR_U32(&invocation.context, 28, h.gp);
+        SET_GPR_U32(&invocation.context, 29, 0u);
+        SET_GPR_U32(&invocation.context, 31, 0u);
+        queueInvocation(std::move(invocation));
+        return true;
+    }
+    return false;
+}
+
 void EeScheduler::setVSyncFlag(uint32_t flagAddress, uint32_t tickAddress)
 {
     assertExecutor();
@@ -1797,6 +1956,19 @@ void EeScheduler::applyPendingPreemption()
 void EeScheduler::processPendingEvents()
 {
     assertExecutor();
+    // [sa] This runs twice per return of a guest call chain to the scheduler, thousands of times a frame: three locks and a
+    // clock read each (~6% of the game thread on Windows), nearly always for nothing. Nothing can be due while no checkpoint is
+    // pending (postEvent and requestStop set it under the lock), no timer interrupt waits and the clock has not reached the next
+    // deadline (m_nextDeadlineCycle: the earliest of m_deadlines, kept by every change of it; 0 = none).
+    const uint64_t nextDeadline = m_nextDeadlineCycle.load(std::memory_order_acquire);
+    if (g_quietChecks && m_pendingEeTimerInterrupts == 0u && !m_checkpointPending.load(std::memory_order_acquire) &&
+        !m_stopRequested.load(std::memory_order_acquire) && (nextDeadline == 0u || m_clock.cycle < nextDeadline))
+    {
+        if (SchedStat *stat = schedStat())
+            ++stat->quiet;
+        applyPendingPreemption();
+        return;
+    }
     processDueDeadlines();
     const uint32_t timerInterrupts = m_pendingEeTimerInterrupts;
     m_pendingEeTimerInterrupts = 0u;
@@ -1956,6 +2128,9 @@ void EeScheduler::processEvent(const EeEvent &event)
         {
             m_runtime.memory().gs().csr.fetch_and(~0x2000ull, std::memory_order_acq_rel);
         }
+        // [gta-recomp] the host's per-VBlank hook (achievements): the EE thread, before the game's own VBlank handlers run
+        if (const ps2x::VBlankHook hook = g_vblankHook.load(std::memory_order_acquire))
+            hook(m_vsyncTick);
         writeGuestU32(m_vsyncFlagAddress, 1u);
         if (m_vsyncTickAddress != 0u)
         {
@@ -1987,8 +2162,23 @@ void EeScheduler::processEvent(const EeEvent &event)
     case EeEventType::VBlankEnd:
         dispatchIrq(false, 3u);
         break;
-    case EeEventType::Dmac:
+    case EeEventType::Dmac: // [sa] an asynchronous chain walk is done (event.value: its serial): its DMAC interrupt
+    {
+        // Not while the running guest thread has interrupts off (DI: Status.EIE clear): RenderWare guards its DMA queue's
+        // pointers against this very handler that way, with calls (safe points here) in between. Looked at again a few
+        // guest instructions later; kMaxHeld only guards against a thread that never turns them on again.
+        constexpr uint32_t kMaxHeld = 100000u, kRetryCycles = 64u;
+        // event.id: how often this one was held (each its own count: a GIF and a VIF1 walk may both be waiting here)
+        const GuestThread *running = currentThread();
+        if (running && (running->activeContext().cop0_status & 0x10000u) == 0u && event.id + 1u < kMaxHeld)
+        {
+            scheduleEvent(m_clock.cycle + kRetryCycles, ps2x::hostNow(), {event.type, event.id + 1u, event.value});
+            break;
+        }
+        ps2chain::completeAsyncWalk(event.value);
+        m_runtime.drainCompletedDmacHandlers(m_rdram);
         break;
+    }
     case EeEventType::Alarm:
     {
         auto it = m_alarms.find(static_cast<int>(event.id));

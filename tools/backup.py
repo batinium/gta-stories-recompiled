@@ -2,14 +2,15 @@
 """Back up and restore the memory card (your saves). Standard library only.
 
     python tools/backup.py create [--name NAME]   the card (mc0, mc1) into <data>/backups/saves-<date>.zip
-    python tools/backup.py list                   the backups, newest first
+    python tools/backup.py list                   the backups, newest first, and the saves on the card
     python tools/backup.py restore NAME           the card replaced by a backup (the card as it is goes into a backup
                                                   first); refused while the game runs unless --force
 
-<data> is VCS_DATA_DIR or the game's own folder (%LOCALAPPDATA%\\GTAStoriesRecomp\\VCS, ~/.local/share/GTAStoriesRecomp/VCS; with
---game lcs before the command, the LCS subfolder instead, and list also names the save slots on the game's card folder). The card's
-order matters to the game (docs/game-internals.md 10c): each save folder's `.ps2x-order` file is backed up with it,
-and a restore puts back every file's modification and (Windows) creation time, in the original creation order.
+<data> is the game's data folder as it picks it (src/main.cpp): SA_DATA_DIR, else GTASARecomp/SA in
+~/Library/Application Support (macOS), %LOCALAPPDATA% (Windows) or $XDG_DATA_HOME / ~/.local/share (Linux). Each file's
+modification time (and on Windows its creation time) comes back with a restore, in the original creation order: the
+card's directory order is the order the game lists its saves in. With --progress json (or SA_PROGRESS=json) it prints
+`@sa {...}` events for the launcher.
 """
 import argparse
 import datetime
@@ -25,75 +26,55 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 
-def _game_from_argv():
-    """[lcs] --game before toolchain is imported: it picks the game's build folder (toolchain.GAME: build/lcs)."""
-    for i, arg in enumerate(sys.argv[1:], 1):
-        if arg == "--game" and i + 1 < len(sys.argv):
-            return sys.argv[i + 1]
-        if arg.startswith("--game="):
-            return arg.partition("=")[2]
-    return None
+import games  # noqa: E402
 
-
-if __name__ == "__main__" and _game_from_argv():
-    os.environ["VCS_TOOLS_GAME"] = _game_from_argv()
+GAME = games.use_tools()  # `import toolchain` gives the game's own (Bully)
 import toolchain as tc  # noqa: E402
 
-CARDS = ("mc0", "mc1")
+CARDS = ("mc0", "mc1", "mc0_freeroam")  # the last: multiplayer's free roam (docs/SAVES.md)
 MANIFEST = "backup.json"
 
 
 def data_dir():
-    """The game's data folder as the game picks it (src/main.cpp): VCS_DATA_DIR, else GTAStoriesRecomp/VCS or, with --game lcs,
-    GTAStoriesRecomp/LCS (a folder per game; upstream's VCSRecomp is never touched)."""
-    if os.environ.get("VCS_DATA_DIR"):
-        return os.environ["VCS_DATA_DIR"]
-    if os.environ.get("RECOMPLAUNCHER_DATA"):  # [recomplauncher] its {data} folder holds each game's folder (VCS, LCS)
-        return os.path.join(os.environ["RECOMPLAUNCHER_DATA"], tc.GAME.upper())
-    return own_data_dir(tc.GAME)
-
-
-def own_data_dir(game):
-    """The game's data folder outside RecompLauncher (and where every release before 0.3.3 kept it, also under it)."""
+    """The game's data folder as the game picks it (src/util/sa_home.h): SA_DATA_DIR, the data home's data/
+    (tools/sa_paths.py), else the folder from before the data home."""
+    if not GAME["data_home"]:
+        return games.saves_folder(GAME)
+    if os.environ.get("SA_DATA_DIR"):
+        return os.environ["SA_DATA_DIR"]
+    if tc.HOME_MODE:
+        return tc.PATHS["data"]
     if tc.IS_WINDOWS:
-        base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTAStoriesRecomp")
+        base = os.path.join(os.environ.get("LOCALAPPDATA", os.path.expanduser("~")), "GTASARecomp")
     elif tc.IS_MACOS:
-        base = os.path.expanduser("~/Library/Application Support/GTAStoriesRecomp")
+        base = os.path.expanduser("~/Library/Application Support/GTASARecomp")
     else:
         xdg = os.environ.get("XDG_DATA_HOME", "")
-        base = os.path.join(xdg if xdg.startswith("/") else os.path.expanduser("~/.local/share"), "GTAStoriesRecomp")
-    return os.path.join(base, game.upper())
+        base = os.path.join(xdg if xdg.startswith("/") else os.path.expanduser("~/.local/share"), "GTASARecomp")
+    return os.path.join(base, "SA")
 
 
-def card_folder():
-    """[lcs] The game's save folder on mc0 (vcs_disc.KNOWN_GAMES: BASLUS-21590GTA40001, BASLUS-21423GTA30001)."""
-    import vcs_disc
-    return vcs_disc.KNOWN_GAMES[tc.GAME]["card"]
-
-
-def decode_name(name):
-    """A card name as the runtime stores it on the host (MemoryCard.cpp encodeMcName: ':' as %3A...) -> the game's."""
-    return re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), name)
+CARD_PREFIX = GAME["card"]  # the game's folders on the card (San Andreas: BASLUS-20946)
+SKIP = {"icon.sys", ".ps2x-order"}
 
 
 def card_saves():
-    """[lcs] The save slots on the game's card folder: [{slot, name, file, time, shot?}] by slot (shot: its picture). VCS's files are
-    "1 Soldier", LCS's "1: <last mission passed>" (stored as "1%3A ...")."""
-    folder = os.path.join(data_dir(), "mc0", card_folder())
+    """The game's files on the first card: [{slot, name, folder, file, time}], newest first. The game names its own
+    files; every file in one of its card folders except the folder's icon is listed."""
+    root = os.path.join(data_dir(), "mc0")
     found = []
-    for f in os.listdir(folder) if os.path.isdir(folder) else []:
-        m = re.match(r"(\d{1,2})(?::|\s)\s*(.*)$", decode_name(f))
-        path = os.path.join(folder, f)
-        if not m or not os.path.isfile(path):
+    for folder in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+        path = os.path.join(root, folder)
+        if not folder.upper().startswith(CARD_PREFIX) or not os.path.isdir(path):
             continue
-        entry = {"slot": int(m.group(1)), "name": m.group(2).strip(), "file": f, "time": int(os.path.getmtime(path))}
-        # the slot's picture (src/game/save_shots.cpp: <data>/save_shots/slot<N>.png, written by the game as it saves)
-        shot = os.path.join(data_dir(), "save_shots", "slot%d.png" % entry["slot"])
-        if os.path.isfile(shot):
-            entry["shot"] = shot
-            entry["shot_time"] = int(os.path.getmtime(shot))
-        found.append(entry)
-    return sorted(found, key=lambda s: s["slot"])
+        for f in sorted(os.listdir(path)):
+            full = os.path.join(path, f)
+            if f in SKIP or f.lower().endswith(".ico") or not os.path.isfile(full):
+                continue
+            found.append({"slot": len(found) + 1, "name": f, "folder": folder, "file": f,
+                          "time": int(os.path.getmtime(full)), "size": os.path.getsize(full)})
+    found.sort(key=lambda s: s["time"], reverse=True)
+    return found
 
 
 def backups_dir():
@@ -105,11 +86,11 @@ def creation_time(path):
     return getattr(st, "st_birthtime", st.st_ctime if tc.IS_WINDOWS else st.st_mtime)
 
 
-def card_entries(root=None, folders=CARDS):
+def card_entries():
     """(relative path, is_dir, creation time, modification time) of everything on the cards, in creation order."""
     entries = []
-    root = root or data_dir()
-    for card in folders:
+    root = data_dir()
+    for card in CARDS:
         base = os.path.join(root, card)
         if not os.path.isdir(base):
             continue
@@ -123,8 +104,14 @@ def card_entries(root=None, folders=CARDS):
 
 
 def count_saves(names):
-    """Save slot files ("1 In the beginning") in a list of card paths."""
-    return sum(1 for n in names if "/" in n and n.rsplit("/", 1)[1][:1].isdigit() and n.rsplit("/", 1)[1][1:2] == " ")
+    """The game's files (not its icons) in a list of card paths."""
+    count = 0
+    for n in names:
+        parts = n.split("/")
+        if len(parts) >= 3 and parts[-2].upper().startswith(CARD_PREFIX) and parts[-1] not in SKIP and \
+                not parts[-1].lower().endswith(".ico"):
+            count += 1
+    return count
 
 
 def create(name=None, quiet=False):
@@ -171,17 +158,17 @@ def listing():
         print("%-28s %s  %s" % (b["name"], datetime.datetime.fromtimestamp(b["time"]).strftime("%Y-%m-%d %H:%M"), b["saves"]))
     if not found:
         print("[backup] no backups in " + backups_dir())
-    saves = card_saves()  # [lcs] the game's save slots on the card too (the launcher's Saves list, per game)
+    saves = card_saves()  # the game's files on the card too (the launcher's Saves sheet)
     for s in saves:
-        print("slot %d: %s  (%s)" % (s["slot"], s["name"], datetime.datetime.fromtimestamp(s["time"]).strftime("%Y-%m-%d %H:%M")))
-    tc.event(result="ok", backups=found, saves=saves, card=card_folder(), data=data_dir(), game=tc.GAME)
+        print("%s/%s  (%s)" % (s["folder"], s["name"], datetime.datetime.fromtimestamp(s["time"]).strftime("%Y-%m-%d %H:%M")))
+    tc.event(result="ok", backups=found, saves=saves, data=data_dir(), game=tc.GAME)
 
 
 def game_running():
-    name = tc.GAME  # [lcs] the binary is named after the game: vcs, lcs
+    name = GAME["build_folder"]["program"]
     if not tc.IS_WINDOWS:
         return subprocess.run(["pgrep", "-x", name], capture_output=True).returncode == 0
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq %s.exe" % name, "/NH"], capture_output=True, text=True).stdout
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq %s.exe" % name, "/NH"], capture_output=True, text=True, errors="replace").stdout
     return name + ".exe" in out.lower()
 
 
@@ -208,40 +195,6 @@ def set_times(path, ctime, mtime, is_dir):
     k32.CloseHandle(handle)
 
 
-def has_files(folder):
-    return any(files for _, _, files in os.walk(folder))
-
-
-def adopt_saves(source, target):
-    """[recomplauncher] The cards (and the saves' pictures) of one data folder copied into another whose card is still
-    empty; True when copied. The source is only read. Copied next to the target first and moved in with mc0 last, so a
-    copy cut short is done again the next time and never looks like a card with saves."""
-    if os.path.normcase(os.path.abspath(source)) == os.path.normcase(os.path.abspath(target)):
-        return False
-    if has_files(os.path.join(target, "mc0")) or not has_files(os.path.join(source, "mc0")):
-        return False
-    folders = ("save_shots", "mc1", "mc0")
-    stage = os.path.join(target, "saves-copy.tmp")
-    shutil.rmtree(stage, ignore_errors=True)
-    entries = card_entries(source, folders)
-    for rel, is_dir, _, _ in entries:  # in creation order, as restore() does
-        path = os.path.join(stage, *rel.split("/"))
-        os.makedirs(path if is_dir else os.path.dirname(path), exist_ok=True)
-        if not is_dir:
-            shutil.copyfile(os.path.join(source, *rel.split("/")), path)
-    for rel, is_dir, ctime, mtime in reversed(entries):
-        set_times(os.path.join(stage, *rel.split("/")), ctime, mtime, is_dir)
-    for folder in folders:
-        new, old = os.path.join(stage, folder), os.path.join(target, folder)
-        if not os.path.isdir(new) or has_files(old):
-            continue
-        if os.path.isdir(old):
-            shutil.rmtree(old)
-        os.replace(new, old)
-    shutil.rmtree(stage, ignore_errors=True)
-    return True
-
-
 def restore(name, force=False):
     path = os.path.join(backups_dir(), name if name.endswith(".zip") else name + ".zip")
     if not os.path.isfile(path):
@@ -253,9 +206,10 @@ def restore(name, force=False):
         if card_entries():
             safety = create("before-restore-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S"), quiet=True)
             print("[backup] the card as it was: " + safety)
-        for card in CARDS:
-            shutil.rmtree(os.path.join(data_dir(), card), ignore_errors=True)
         entries = manifest["entries"]
+        for card in CARDS:  # a backup without free roam's card (an older one) leaves that card alone
+            if card != "mc0_freeroam" or any(e["path"] == card for e in entries):
+                shutil.rmtree(os.path.join(data_dir(), card), ignore_errors=True)
         for e in entries:  # creation order: folders and files come back in the order they were made
             target = os.path.join(data_dir(), *e["path"].split("/"))
             if not os.path.abspath(target).startswith(os.path.abspath(data_dir()) + os.sep):
@@ -277,8 +231,7 @@ def restore(name, force=False):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--game", choices=tc.GAMES, default=tc.GAME,
-                    help="[lcs] the game whose card: vcs (default) or lcs (GTAStoriesRecomp/LCS)")
+    ap.add_argument("--progress", choices=("text", "json"), default="text", help="json: events for the launcher")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("create")
     c.add_argument("--name")
@@ -287,6 +240,8 @@ def main():
     r.add_argument("name")
     r.add_argument("--force", action="store_true")
     a = ap.parse_args()
+    if a.progress == "json":
+        tc.set_json_progress()
     if a.cmd == "create":
         create(a.name)
     elif a.cmd == "list":

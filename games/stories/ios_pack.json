@@ -1,0 +1,8 @@
+{
+  "about": "tools/ios_pack.py: what a game pack for iPhone / iPad is built from. abi and headers name the interface (docs/IOS.md, The game pack).",
+  "games": {"lcs": {"generated": "generated-lcs"}, "vcs": {"generated": "generated-vcs"}},
+  "abi": {"file": "games/stories/src/ios/game_abi.h", "name": "VCS_GAME_ABI"},
+  "headers": {"file": "games/stories/src/ios/game_abi.cmake", "name": "VCS_GAME_INTERFACE_HEADERS"},
+  "defines": ["PS2X_EE_RAM_MB=32"],
+  "includes": ["games/stories/src"]
+}

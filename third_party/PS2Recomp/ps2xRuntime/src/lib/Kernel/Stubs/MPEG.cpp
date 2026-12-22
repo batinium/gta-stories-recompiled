@@ -1,6 +1,9 @@
 #include "Common.h"
 #include "MPEG.h"
 #include "runtime/ee_scheduler.h"
+#include "runtime/ps2_present.h"
+#include "runtime/ps2_audio_out.h"
+#include "util/env.h" // [sa] sa_env (SA_MOVIE_STALL_TEST)
 
 #if !defined(PS2X_HAS_FFMPEG)
 #define PS2X_HAS_FFMPEG 1
@@ -16,6 +19,7 @@ extern "C"
 }
 #endif
 
+#include <atomic>
 #include <deque>
 #include <memory>
 
@@ -512,6 +516,12 @@ namespace ps2_stubs
             uint64_t presentationEndTickQ32 = std::numeric_limits<uint64_t>::max();
             int64_t firstPresentedPts90k = -1;
             uint64_t ptsPresentationBaseTickQ32 = 0u;
+            // [sa] the PSS sound (private stream 1: "SShd" header, "SSbd" body of 16-bit little-endian PCM in
+            // per-channel blocks), decoded here and played through the movie sound ring (ps2_audio_out.h)
+            int audioState = 0; // 0: header not seen, 1: playing, -1: a format not handled
+            uint32_t audioInterleave = 0u, audioChannels = 0u;
+            std::vector<uint8_t> audioRaw; // bytes not yet a whole block pair
+            std::deque<int16_t> audioPcm;  // stereo frames waiting for the ring
         };
 
         struct MpegStreamCallbackEvent
@@ -821,6 +831,83 @@ namespace ps2_stubs
         uint16_t readBe16(const uint8_t *p)
         {
             return static_cast<uint16_t>((static_cast<uint16_t>(p[0]) << 8u) | static_cast<uint16_t>(p[1]));
+        }
+
+        // [sa] PS2X_MPEG_AUDIO=0: no movie sound (the old behaviour: the player's own SPU2 transfers, stubbed)
+        bool mpegAudioOn()
+        {
+            static const bool on = [] { const char *e = std::getenv("PS2X_MPEG_AUDIO"); return !e || e[0] != '0'; }();
+            return on;
+        }
+
+        uint32_t readLe32(const uint8_t *p)
+        {
+            return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8u) |
+                   (static_cast<uint32_t>(p[2]) << 16u) | (static_cast<uint32_t>(p[3]) << 24u);
+        }
+
+        // one private stream 1 payload (after the PES header): 0xFF stuffing, the sub-stream byte 0xA0 and two more
+        void appendMovieAudio(MpegPlaybackState &playback, const uint8_t *data, size_t size)
+        {
+            if (!mpegAudioOn() || playback.audioState < 0)
+                return;
+            size_t at = 0u;
+            while (at < size && data[at] == 0xFFu)
+                ++at;
+            if (at >= size || data[at] != 0xA0u || size - at < 3u)
+                return;
+            at += 3u;
+            playback.audioRaw.insert(playback.audioRaw.end(), data + at, data + size);
+            if (playback.audioState == 0)
+            {
+                // "SShd" <size 0x18> <type> <rate> <channels> <interleave> <8 bytes> "SSbd" <size>
+                if (playback.audioRaw.size() < 40u)
+                    return;
+                const uint8_t *h = playback.audioRaw.data();
+                const uint32_t type = readLe32(h + 8), rate = readLe32(h + 12), channels = readLe32(h + 16),
+                               interleave = readLe32(h + 20);
+                if (std::memcmp(h, "SShd", 4) != 0 || std::memcmp(h + 32, "SSbd", 4) != 0 || type != 1u ||
+                    rate != 48000u || (channels != 1u && channels != 2u) || interleave == 0u || (interleave & 1u))
+                {
+                    std::fprintf(stderr, "[MPEG] movie sound not played: type %u, %u Hz, %u channel(s)\n", type, rate, channels);
+                    playback.audioState = -1;
+                    playback.audioRaw.clear();
+                    return;
+                }
+                playback.audioChannels = channels;
+                playback.audioInterleave = interleave;
+                playback.audioState = 1;
+                playback.audioRaw.erase(playback.audioRaw.begin(), playback.audioRaw.begin() + 40);
+            }
+            const size_t block = static_cast<size_t>(playback.audioInterleave) * playback.audioChannels;
+            size_t used = 0u;
+            for (; playback.audioRaw.size() - used >= block; used += block)
+            {
+                const uint8_t *l = playback.audioRaw.data() + used;
+                const uint8_t *r = playback.audioChannels == 2u ? l + playback.audioInterleave : l;
+                for (uint32_t i = 0; i < playback.audioInterleave; i += 2u)
+                {
+                    playback.audioPcm.push_back(static_cast<int16_t>(l[i] | (l[i + 1u] << 8u)));
+                    playback.audioPcm.push_back(static_cast<int16_t>(r[i] | (r[i + 1u] << 8u)));
+                }
+            }
+            playback.audioRaw.erase(playback.audioRaw.begin(), playback.audioRaw.begin() + static_cast<std::ptrdiff_t>(used));
+        }
+
+        // the decoded sound into the output's movie ring, keeping it ~0.2 s ahead; from the first picture on, so the
+        // sound starts with the picture (both then run on real time)
+        void pumpMovieAudio(MpegPlaybackState &playback)
+        {
+            if (playback.audioPcm.empty() || playback.picturesServed == 0u)
+                return;
+            const uint32_t queued = ps2AudioMovieQueued();
+            constexpr uint32_t kLeadFrames = 48000u / 5u;
+            if (queued >= kLeadFrames)
+                return;
+            const size_t frames = std::min<size_t>(kLeadFrames - queued, playback.audioPcm.size() / 2u);
+            std::vector<int16_t> chunk(playback.audioPcm.begin(), playback.audioPcm.begin() + static_cast<std::ptrdiff_t>(frames * 2u));
+            const uint32_t taken = ps2AudioMoviePush(chunk.data(), static_cast<uint32_t>(frames));
+            playback.audioPcm.erase(playback.audioPcm.begin(), playback.audioPcm.begin() + static_cast<std::ptrdiff_t>(taken * 2u));
         }
 
         bool isVideoStreamId(uint8_t streamId)
@@ -1343,6 +1430,8 @@ namespace ps2_stubs
                 {
                     const MpegPesHeader pes = parsePesHeader(buffer.data(), packetEnd);
                     const size_t payloadStart = pes.payloadOffset;
+                    if (streamId == kMpegPrivateStream1 && payloadStart < packetEnd)
+                        appendMovieAudio(playback, buffer.data() + payloadStart, packetEnd - payloadStart); // [sa]
                     if (payloadStart < packetEnd && payloadStart < playback.pssGuestAddrs.size())
                     {
                         queueStreamCallbackEvent(
@@ -1762,6 +1851,25 @@ namespace ps2_stubs
         }
     }
 
+    // [sa] movie progress for watchdogs / traces: pictures served by sceMpegGetPicture, demuxed bytes, demux calls
+    static std::atomic<uint64_t> g_mpegPicturesServed{0u}, g_mpegBytesDemuxed{0u}, g_mpegDemuxCalls{0u};
+    void mpegProgress(uint64_t &pictures, uint64_t &bytesDemuxed, uint64_t &demuxCalls)
+    {
+        pictures = g_mpegPicturesServed.load(std::memory_order_relaxed);
+        bytesDemuxed = g_mpegBytesDemuxed.load(std::memory_order_relaxed);
+        demuxCalls = g_mpegDemuxCalls.load(std::memory_order_relaxed);
+    }
+
+    // [sa] The decoded pictures go to the window directly (ps2_present.h, as VCS's movies): San Andreas' movie player
+    // takes the picture from sceMpegGetPicture and sends it to the GS itself, and that upload never reached the
+    // screen in this runtime - the boot movies played (sound, timing, end) on a black window. PS2X_MPEG_SHOW=0: the old
+    // behaviour (only the guest's own upload).
+    static bool mpegShowNative()
+    {
+        static const bool on = [] { const char *e = std::getenv("PS2X_MPEG_SHOW"); return !e || e[0] != '0'; }();
+        return on;
+    }
+
     void resetMpegStubState()
     {
         std::lock_guard<std::mutex> lock(g_mpeg_stub_mutex);
@@ -2072,6 +2180,11 @@ namespace ps2_stubs
             g_mpeg_stub_state.callbacksByMpeg.erase(mpegAddr);
             g_mpeg_stub_state.playbackByMpeg.erase(mpegAddr);
         }
+        std::fprintf(stderr, "[MPEG] movie closed\n"); // [sa]
+        if (mpegShowNative())
+            ps2EndMovieFrames(); // [sa] the movie ended or was skipped
+        if (mpegAudioOn())
+            ps2AudioMovieReset(); // [sa] and its sound with it
         runtime->eeScheduler().completeExternalWait(kMpegPictureWaitType, mpegAddr, KE_WAIT_DELETE);
         setReturnU32(ctx, 0u);
     }
@@ -2104,6 +2217,8 @@ namespace ps2_stubs
             traceIdx = g_mpeg_stub_state.demuxPssTraceCount++;
         }
 
+        g_mpegDemuxCalls.fetch_add(1u, std::memory_order_relaxed);
+        g_mpegBytesDemuxed.fetch_add(consumed, std::memory_order_relaxed);
         if (backpressured)
         {
             if (traceIdx < 32u)
@@ -2288,7 +2403,27 @@ namespace ps2_stubs
         uint32_t height = kStubMovieHeight;
         uint32_t frameCount = 0u;
         bool haveFrame = false;
+        bool endReached = false; // [sa] the stream has ended and every picture was served
         MpegDecodedFrame frame;
+        // [sa] Test switch SA_MOVIE_STALL_TEST=<n>: after n pictures in all (0: none at all) the decoder serves nothing
+        // more and never ends, an ended stream included: a stalled decoder whose end the movie watchdog cannot reach
+        // through this stub (MOVIEHANG repro, tools/movie_check.py --stall). Unset: off.
+        static const int s_stallAfter = sa_env::intOr("SA_MOVIE_STALL_TEST", -1);
+        if (s_stallAfter >= 0 && g_mpegPicturesServed.load(std::memory_order_relaxed) >= static_cast<uint64_t>(s_stallAfter))
+        {
+            runtime->eeScheduler().waitExternal(
+                EeWaitReason::Mpeg,
+                kMpegPictureWaitType,
+                mpegAddr,
+                [rdram, runtime](R5900Context &resumeContext)
+                {
+                    if (static_cast<int32_t>(getRegU32(&resumeContext, 2)) < 0)
+                    {
+                        return;
+                    }
+                    sceMpegGetPicture(rdram, &resumeContext, runtime);
+                });
+        }
         {
             std::unique_lock<std::mutex> lock(g_mpeg_stub_mutex);
             MpegPlaybackState &playback = getPlaybackState(mpegAddr);
@@ -2366,9 +2501,13 @@ namespace ps2_stubs
                 height = playback.height;
                 frameCount = playback.picturesServed;
                 playback.picturesServed += 1u;
+                if (frameCount == 0u) // [sa] one line per movie
+                    std::fprintf(stderr, "[MPEG] movie start: %dx%d, sound %s\n", frame.width, frame.height,
+                                 playback.audioState > 0 ? "on" : "none yet");
                 playback.nextPictureTickQ32 = presentationTargetQ32 + frameIntervalQ32;
                 playback.presentationEndTickQ32 = playback.nextPictureTickQ32;
                 haveFrame = true;
+                pumpMovieAudio(playback); // [sa]
                 if (g_mpeg_stub_state.pictureTraceCount < 32u)
                 {
                     PS2_IF_AGRESSIVE_LOGS({
@@ -2386,6 +2525,7 @@ namespace ps2_stubs
                 width = playback.width;
                 height = playback.height;
                 frameCount = playback.picturesServed;
+                endReached = playback.streamEnded || (g_mpeg_stub_state.currentCdStreamEofSeen && playback.sawInput);
             }
         }
 
@@ -2403,12 +2543,33 @@ namespace ps2_stubs
                 *reinterpret_cast<uint32_t *>(inner + 0xe4) = getRegU32(ctx, 6);
                 *reinterpret_cast<uint32_t *>(inner + 0xdc) = 0;
                 *reinterpret_cast<uint32_t *>(inner + 0xe0) = 0;
+                // [sa] libmpeg's end flag, the internal block's first word: sceMpegIsEnd reads it, and games built
+                // with the library's inline form read it directly (San Andreas' movie player loops on it). Set once
+                // the stream has ended and its last picture was served; sceMpegReset clears it. PS2X_MPEG_END_FLAG=0:
+                // never set (the old behaviour).
+                static const bool s_endFlag = [] { const char *e = std::getenv("PS2X_MPEG_END_FLAG"); return !e || e[0] != '0'; }();
+                if (endReached && s_endFlag)
+                    *reinterpret_cast<uint32_t *>(inner + 0x00) = 1;
             }
         }
 
+        if (endReached)
+        {
+            static uint32_t s_lastEndLogged = ~0u;
+            if (s_lastEndLogged != frameCount) // [sa] once per movie (GetPicture is called on until the player sees it)
+            {
+                s_lastEndLogged = frameCount;
+                std::fprintf(stderr, "[MPEG] movie end: %u pictures\n", frameCount);
+            }
+        }
+        if (endReached && mpegShowNative())
+            ps2EndMovieFrames(); // [sa] the last picture was served: the game's picture again
         if (haveFrame)
         {
+            g_mpegPicturesServed.fetch_add(1u, std::memory_order_relaxed);
             writeDecodedFrameToGuest(rdram, imageAddr, frame);
+            if (mpegShowNative() && !frame.rgba.empty())
+                ps2ShowMovieFrame(frame.rgba.data(), frame.width, frame.height, 4.0f / 3.0f);
         }
         else if (frameCount == 0u)
         {

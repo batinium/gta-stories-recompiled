@@ -52,8 +52,8 @@
   },
   "prepare": {
     "program": [
-      "tools\\prepare.cmd",
-      "tools/prepare.sh"
+      "games\\stories\\tools\\prepare.cmd",
+      "games/stories/tools/prepare.sh"
     ],
     "args": [
       "--lcs-iso={input:disc-lcs}",
@@ -102,7 +102,7 @@
       "format": "ini",
       "file": [
         {
-          "path": "{install}/build/vcs.ini"
+          "path": "{install}/build/stories/vcs.ini"
         }
       ]
     },
@@ -111,7 +111,7 @@
       "format": "ini",
       "file": [
         {
-          "path": "{install}/build/lcs/vcs.ini"
+          "path": "{install}/build/stories/lcs/vcs.ini"
         }
       ]
     }
@@ -192,7 +192,7 @@
         }
       ],
       "defaults": {
-        "display.scale": "1"
+        "display.scale": "2"
       }
     },
     {
@@ -200,7 +200,7 @@
       "label": "Frame rate cap",
       "group": "Vice City Stories",
       "in": "vcs",
-      "help": "60 is the default, 30 the original. Game speed stays right at every rate.",
+      "help": "Display refresh is the default, 30 the original. Game speed stays right at every rate.",
       "choices": [
         {
           "label": "30 (original)",
@@ -252,7 +252,7 @@
         }
       ],
       "defaults": {
-        "display.fps": "60"
+        "display.fps": "-1"
       }
     },
     {
@@ -300,7 +300,7 @@
         }
       ],
       "defaults": {
-        "display.aspect": "43"
+        "display.aspect": "0"
       }
     },
     {
@@ -378,7 +378,7 @@
         }
       ],
       "defaults": {
-        "display.aniso": "0"
+        "display.aniso": "8"
       }
     },
     {
@@ -409,7 +409,7 @@
         }
       ],
       "defaults": {
-        "display.vsync": "0"
+        "display.vsync": "1"
       }
     },
     {
@@ -434,7 +434,7 @@
         }
       ],
       "defaults": {
-        "display.even_pace": "1"
+        "display.even_pace": "0"
       }
     },
     {
@@ -512,7 +512,7 @@
         }
       ],
       "defaults": {
-        "display.scale": "1"
+        "display.scale": "2"
       }
     },
     {
@@ -520,7 +520,7 @@
       "label": "Frame rate cap",
       "group": "Liberty City Stories",
       "in": "lcs",
-      "help": "60 is the default, 30 the original. Game speed stays right at every rate.",
+      "help": "Display refresh is the default, 30 the original. Game speed stays right at every rate.",
       "choices": [
         {
           "label": "30 (original)",
@@ -572,7 +572,7 @@
         }
       ],
       "defaults": {
-        "display.fps": "60"
+        "display.fps": "-1"
       }
     },
     {
@@ -620,7 +620,7 @@
         }
       ],
       "defaults": {
-        "display.aspect": "43"
+        "display.aspect": "0"
       }
     },
     {
@@ -698,7 +698,7 @@
         }
       ],
       "defaults": {
-        "display.aniso": "0"
+        "display.aniso": "8"
       }
     },
     {
@@ -729,7 +729,7 @@
         }
       ],
       "defaults": {
-        "display.vsync": "0"
+        "display.vsync": "1"
       }
     },
     {
@@ -754,7 +754,7 @@
         }
       ],
       "defaults": {
-        "display.even_pace": "1"
+        "display.even_pace": "0"
       }
     }
   ],
@@ -770,10 +770,10 @@
     ],
     "logs": [
       {
-        "path": "{install}/build/run"
+        "path": "{install}/build/stories/run"
       },
       {
-        "path": "{install}/build/lcs/run"
+        "path": "{install}/build/stories/lcs/run"
       }
     ]
   },

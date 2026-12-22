@@ -1,7 +1,6 @@
 #include "iso_image.h"
+#include "util/bytes.h"
 
-#include <atomic>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 
@@ -16,14 +15,11 @@
 #include <unistd.h>
 #endif
 
-namespace vcs
+namespace gtasa
 {
     namespace
     {
-        uint32_t le32(const uint8_t *p)
-        {
-            return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
-        }
+        using sa_util::le32; // little endian 32 bits at p (src/util/bytes.h)
     }
 
     IsoImage::~IsoImage()
@@ -69,6 +65,9 @@ namespace vcs
     bool IsoImage::open(const std::filesystem::path &path)
     {
         close();
+        m_error.clear();
+        m_compressed = false;
+        m_chdFault = ChdReader::Fault::None;
 #if defined(_WIN32)
         HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING,
                                   FILE_ATTRIBUTE_NORMAL | FILE_FLAG_RANDOM_ACCESS, nullptr);
@@ -96,8 +95,8 @@ namespace vcs
         }
         m_file = file;
         m_mapping = mapping;
-        m_data = static_cast<const uint8_t *>(view);
-        m_size = static_cast<uint64_t>(size.QuadPart);
+        m_map = static_cast<const uint8_t *>(view);
+        m_mapSize = static_cast<uint64_t>(size.QuadPart);
 #else
         int fd = -1;
 #if defined(__ANDROID__)
@@ -127,9 +126,33 @@ namespace vcs
             m_error = "cannot map " + path.string();
             return false;
         }
-        m_data = static_cast<const uint8_t *>(view);
-        m_size = static_cast<uint64_t>(st.st_size);
+        m_map = static_cast<const uint8_t *>(view);
+        m_mapSize = static_cast<uint64_t>(st.st_size);
 #endif
+
+        m_compressed = ChdReader::isChd(m_map, m_mapSize);
+        if (m_compressed)
+        {
+            m_chd = std::make_unique<ChdReader>();
+            if (!m_chd->open(m_map, m_mapSize))
+            {
+                m_chdFault = m_chd->fault();
+                m_error = m_chdFault == ChdReader::Fault::NeedsParent ? "this .chd only holds the changes to another .chd"
+                          : m_chdFault == ChdReader::Fault::CutOff    ? "this .chd is incomplete"
+                          : m_chdFault == ChdReader::Fault::NotADisc  ? "this .chd holds no data disc"
+                          : m_chdFault == ChdReader::Fault::TooOld    ? "this .chd was made by an old chdman; make it again"
+                          : m_chdFault == ChdReader::Fault::NoSupport ? "this build cannot read .chd files"
+                                                                      : "this .chd is damaged";
+                close();
+                return false;
+            }
+            m_size = m_chd->size();
+        }
+        else
+        {
+            m_data = m_map;
+            m_size = m_mapSize;
+        }
 
         if (m_size < 17 * kSectorSize)
         {
@@ -137,19 +160,11 @@ namespace vcs
             close();
             return false;
         }
-        const uint8_t *pvd = m_data + 16 * kSectorSize;
-        if (pvd[0] != 1 || std::memcmp(pvd + 1, "CD001", 5) != 0)
+        std::vector<uint8_t> scratch;
+        const uint8_t *pvd = this->view(16 * kSectorSize, kSectorSize, scratch);
+        if (!pvd || pvd[0] != 1 || std::memcmp(pvd + 1, "CD001", 5) != 0)
         {
             m_error = "not an ISO 9660 image";
-            close();
-            return false;
-        }
-        // [ios] a file still being copied is mapped at the size it has now: the game would run on and fail every read
-        // past it (sound, streaming, movies) with no hint why. The volume's own sector count says what it should be.
-        if (const uint64_t volume = uint64_t(le32(pvd + 80)) * kSectorSize; volume > m_size)
-        {
-            m_error = "the image is incomplete (" + std::to_string(m_size / kSectorSize) + " of " +
-                      std::to_string(volume / kSectorSize) + " sectors): is the copy still running?";
             close();
             return false;
         }
@@ -162,6 +177,8 @@ namespace vcs
         return true;
     }
 
+    uint32_t IsoImage::declaredSectors() const { return m_data ? le32(m_data + 16 * kSectorSize + 80) : 0; }
+
     bool IsoImage::indexDirectory(uint32_t lba, uint32_t size, const std::string &prefix, int depth)
     {
         if (depth > 16 || uint64_t(lba) * kSectorSize + size > m_size)
@@ -169,7 +186,13 @@ namespace vcs
             m_error = "corrupt directory tree";
             return false;
         }
-        const uint8_t *dir = m_data + uint64_t(lba) * kSectorSize;
+        std::vector<uint8_t> scratch;
+        const uint8_t *dir = view(uint64_t(lba) * kSectorSize, size, scratch);
+        if (!dir && size)
+        {
+            m_error = "corrupt directory tree";
+            return false;
+        }
         Children &kids = m_children[normalizePath(prefix)];
         uint32_t pos = 0;
         while (pos < size)
@@ -208,10 +231,11 @@ namespace vcs
 
     void IsoImage::close()
     {
+        m_chd.reset(); // before the mapping it reads
 #if defined(_WIN32)
-        if (m_data)
+        if (m_map)
         {
-            UnmapViewOfFile(m_data);
+            UnmapViewOfFile(m_map);
         }
         if (m_mapping)
         {
@@ -222,12 +246,14 @@ namespace vcs
             CloseHandle(static_cast<HANDLE>(m_file));
         }
 #else
-        if (m_data)
+        if (m_map)
         {
-            munmap(const_cast<uint8_t *>(m_data), m_size);
+            munmap(const_cast<uint8_t *>(m_map), m_mapSize);
         }
 #endif
         m_data = nullptr;
+        m_map = nullptr;
+        m_mapSize = 0;
         m_mapping = nullptr;
         m_file = nullptr;
         m_size = 0;
@@ -254,24 +280,24 @@ namespace vcs
 
     bool IsoImage::readBytes(uint64_t offset, size_t byteCount, void *dst) const
     {
-        if (!m_data || offset >= m_size)
+        if (offset >= m_size)
         {
-            static std::atomic<int> reported{0}; // [ios] why a read failed (the first few only)
-            if (reported.fetch_add(1) < 3)
-                std::fprintf(stderr, "[iso] read failed: this=%p data=%p size=%llu offset=%llu count=%zu\n", (const void *)this,
-                             (const void *)m_data, (unsigned long long)m_size, (unsigned long long)offset, byteCount);
             std::memset(dst, 0, byteCount);
             return false;
         }
         const uint64_t available = m_size - offset;
         const size_t n = available < byteCount ? static_cast<size_t>(available) : byteCount;
-        std::memcpy(dst, m_data + offset, n);
+        bool ok = true;
+        if (m_data)
+            std::memcpy(dst, m_data + offset, n);
+        else
+            ok = m_chd->read(offset, n, dst);
         if (n < byteCount)
         {
             std::memset(static_cast<uint8_t *>(dst) + n, 0, byteCount - n);
             return false;
         }
-        return true;
+        return ok;
     }
 
     bool IsoImage::readSectors(uint32_t lba, uint32_t count, void *dst) const
@@ -279,9 +305,16 @@ namespace vcs
         return readBytes(uint64_t(lba) * kSectorSize, size_t(count) * kSectorSize, dst);
     }
 
-    const uint8_t *IsoImage::sectorPtr(uint32_t lba) const
+    const uint8_t *IsoImage::view(uint64_t offset, size_t byteCount, std::vector<uint8_t> &scratch) const
     {
-        const uint64_t offset = uint64_t(lba) * kSectorSize;
-        return (m_data && offset < m_size) ? m_data + offset : nullptr;
+        if (offset > m_size || byteCount > m_size - offset)
+            return nullptr;
+        if (m_data)
+            return m_data + offset;
+        constexpr size_t kMost = 64u << 20; // what is looked at is a directory or a header; more is a broken image's number
+        if (byteCount > kMost)
+            return nullptr;
+        scratch.resize(byteCount);
+        return readBytes(offset, byteCount, scratch.data()) ? scratch.data() : nullptr;
     }
 }

@@ -1,4 +1,5 @@
 #include "font.h"
+#include "core/game.h"
 
 #include "draw.h"
 #include "font_raster.h"
@@ -49,6 +50,7 @@ namespace render
             atlas.pixels.assign(size_t(size) * size_t(size), 0);
             atlas.shelfX = atlas.shelfY = atlas.shelfH = 0;
             atlas.generation++;
+            atlas.resets++;
             atlas.markAllDirty();
         }
 
@@ -125,18 +127,8 @@ namespace render
             if (bitmap.width <= 0 || bitmap.height <= 0)
                 return true;
             int x = 0, y = 0;
-            if (!atlasPlace(bitmap.width, bitmap.height, x, y))
-            {
-                atlas.clearPending = true;
+            if (!atlasPut(bitmap.width, bitmap.height, bitmap.coverage.data(), x, y))
                 return false;
-            }
-            for (int row = 0; row < bitmap.height; ++row)
-                std::memcpy(&atlas.pixels[size_t(y + row) * size_t(atlas.size) + size_t(x)],
-                            &bitmap.coverage[size_t(row) * size_t(bitmap.width)], size_t(bitmap.width));
-            atlas.dirtyX0 = std::min(atlas.dirtyX0, x);
-            atlas.dirtyY0 = std::min(atlas.dirtyY0, y);
-            atlas.dirtyX1 = std::max(atlas.dirtyX1, x + bitmap.width);
-            atlas.dirtyY1 = std::max(atlas.dirtyY1, y + bitmap.height);
             g.left = int16_t(bitmap.left);
             g.top = int16_t(bitmap.top);
             g.w = int16_t(bitmap.width);
@@ -239,10 +231,10 @@ namespace render
 #endif
         const int icons = symbols; // the icons themselves are drawn by render/icons.cpp, not a font
         // Pricedown's licence (Typodermic's desktop EULA) lets each person install it on their own PC, not ship it in
-        // software: it is used when installed, never bundled (DECISIONS.md 2026-11-01). VCS_BRAND_FONT: a font file of
+        // software: it is used when installed, never bundled (the launcher this one grew from decided so). SA_BRAND_FONT: a font file of
         // the player's own instead of an installed one (tests).
-        int brand = raster::loadFace({R{"Pricedown", 900}, R{"Pricedown Black", 400}, R{"Pricedown Bl", 400}});
-        if (const char *file = std::getenv("VCS_BRAND_FONT"); brand < 0 && file && *file)
+        int brand = core::kGame.brandFont ? raster::loadFace({R{"Pricedown", 900}, R{"Pricedown Black", 400}, R{"Pricedown Bl", 400}}) : -1;
+        if (const char *file = std::getenv("SA_BRAND_FONT"); core::kGame.brandFont && brand < 0 && file && *file)
             brand = raster::loadFaceFile(file);
         g_brandFound = brand >= 0;
         if (ui < 0)
@@ -277,6 +269,22 @@ namespace render
         g_glyphs.clear();
         raster::shutdown();
         g_ready = false;
+    }
+
+    bool atlasPut(int w, int h, const uint8_t *texels, int &x, int &y)
+    {
+        if (!atlasPlace(w, h, x, y))
+        {
+            atlas.clearPending = true;
+            return false;
+        }
+        for (int row = 0; row < h; ++row)
+            std::memcpy(&atlas.pixels[size_t(y + row) * size_t(atlas.size) + size_t(x)], &texels[size_t(row) * size_t(w)], size_t(w));
+        atlas.dirtyX0 = std::min(atlas.dirtyX0, x);
+        atlas.dirtyY0 = std::min(atlas.dirtyY0, y);
+        atlas.dirtyX1 = std::max(atlas.dirtyX1, x + w);
+        atlas.dirtyY1 = std::max(atlas.dirtyY1, y + h);
+        return true;
     }
 
     void fontsBeginFrame()

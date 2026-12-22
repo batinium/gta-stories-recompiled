@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""[android] YOUR key for the app (docs/ANDROID.md "Build the app from the launcher"): made, found, checked and backed up
-without typing a password. Nobody else's key signs your app: you build it, you sign it.
-
-Adapted from gta-sa-ps2-recomp's tools/android_keys.py (GPL-3.0, same author). AGENTS.md rule 3: no keystore and no
-password ever lives in the repository; this module refuses a path inside one.
+"""The Android release key (docs/RELEASING.md "Android"): made, found, checked and backed up without typing a password.
 
     python3 tools/android.py keygen --auto [--json]     a new key with a random password (secrets), kept in the system's
                                                         credential store; prints where, and the certificate's SHA-256
@@ -11,10 +7,10 @@ password ever lives in the repository; this module refuses a path inside one.
     python3 tools/android.py key-backup --to DIR [--with-password] [--json]
                                                         copy the key (and a note on how to get its password) to DIR
 
-The key lives outside every repository: `~/.config/gta-stories-recompiled/release.jks` (macOS, Linux), `%APPDATA%\\gta-stories-recompiled`
-(Windows); VCS_KEY_HOME replaces that folder (tests, a second key). Its password is kept in
+The key lives outside every repository: `~/.config/gta-sa-recompiled/release.jks` (macOS, Linux), `%APPDATA%\\gta-sa-recompiled`
+(Windows); SA_KEY_HOME replaces that folder (tests, a second key). Its password is kept in
 
-    macOS    the login Keychain (`security`, service "gta-stories-recompiled-release")
+    macOS    the login Keychain (`security`, service "gta-sa-recompiled-release")
     Linux    the Secret Service (`secret-tool`), when installed
     Windows  a DPAPI-encrypted file next to the key (PowerShell; bound to the user account; not tried on a real PC yet)
     else     a 0600 file `release.pass` next to the key (as readable as the key itself: it only keeps the password out of
@@ -35,14 +31,17 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import games  # noqa: E402
+import app_ids  # noqa: E402  whose key this is: folder, alias, the names in the environment
 
-SERVICE = "gta-stories-recompiled-release"
-DEFAULT_ALIAS = "gtastories"
+SERVICE = app_ids.KEY_FOLDER + "-release"
+DEFAULT_ALIAS = app_ids.KEY_ALIAS
+ENV_STORE, ENV_PASS, ENV_ALIAS = app_ids.KEY_ENV  # the environment names of a key the caller brings
 
 
 def service():
-    """The credential store's item name; a key in a custom VCS_KEY_HOME (tests, a second key) gets an item of its own."""
-    if os.environ.get("VCS_KEY_HOME"):
+    """The credential store's item name; a key in a custom SA_KEY_HOME (tests, a second key) gets an item of its own."""
+    if os.environ.get("SA_KEY_HOME"):
         import hashlib
         return SERVICE + "-" + hashlib.sha1(key_home().encode()).hexdigest()[:8]
     return SERVICE
@@ -53,11 +52,11 @@ class KeyError_(Exception):
 
 
 def key_home():
-    if os.environ.get("VCS_KEY_HOME"):
-        return os.path.abspath(os.path.expanduser(os.environ["VCS_KEY_HOME"]))
+    if os.environ.get("SA_KEY_HOME"):
+        return os.path.abspath(os.path.expanduser(os.environ["SA_KEY_HOME"]))
     if os.name == "nt":
-        return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), "gta-stories-recompiled")
-    return os.path.join(os.path.expanduser("~"), ".config", "gta-stories-recompiled")
+        return os.path.join(os.environ.get("APPDATA") or os.path.expanduser("~"), app_ids.KEY_FOLDER)
+    return os.path.join(os.path.expanduser("~"), ".config", app_ids.KEY_FOLDER)
 
 
 def default_keystore():
@@ -81,11 +80,13 @@ def inside_a_repository(path):
 
 
 def keytool():
-    import android_env
-    found = android_env.keytool()
+    exe = "keytool" + (".exe" if os.name == "nt" else "")
+    if os.environ.get("JAVA_HOME") and os.path.isfile(os.path.join(os.environ["JAVA_HOME"], "bin", exe)):
+        return os.path.join(os.environ["JAVA_HOME"], "bin", exe)
+    found = shutil.which("keytool")
     if not found:
         raise KeyError_("keytool was not found: it is part of the Java JDK (17 or newer). The launcher's Mobile page, or "
-                        "`python3 tools/android.py setup`, installs one.")
+                        "`" + games.android_command("setup") + "`, installs one.")
     return found
 
 
@@ -123,7 +124,7 @@ def _ps(script, **env):
 
 def store_password(ks, alias, password):
     """Keeps the password; returns the name of the store used."""
-    if os.environ.get("VCS_KEY_STORE") == "file":  # tests / a machine without a credential store
+    if os.environ.get("SA_KEY_STORE") == "file":  # tests / a machine without a credential store
         pass
     elif sys.platform == "darwin" and shutil.which("security"):
         # `security -i` reads its commands from stdin: the password is not on a command line (ps)
@@ -132,13 +133,13 @@ def store_password(ks, alias, password):
         if r.returncode == 0 and "error" not in (r.stderr + r.stdout).lower():
             return "keychain"
     elif sys.platform.startswith("linux") and shutil.which("secret-tool"):
-        r = subprocess.run(["secret-tool", "store", "--label=GTA Stories Recompiled release key", "service", service(),
+        r = subprocess.run(["secret-tool", "store", "--label=%s release key" % app_ids.APP_NAME, "service", service(),
                             "account", alias], input=password, capture_output=True, text=True)
         if r.returncode == 0:
             return "secret-service"
     elif os.name == "nt":
-        r = _ps("[Console]::Out.Write((ConvertTo-SecureString $env:VCS_KEY_PW -AsPlainText -Force | ConvertFrom-SecureString))",
-                VCS_KEY_PW=password)
+        r = _ps("[Console]::Out.Write((ConvertTo-SecureString $env:SA_KEY_PW -AsPlainText -Force | ConvertFrom-SecureString))",
+                SA_KEY_PW=password)
         if r.returncode == 0 and r.stdout.strip():
             with open(_file_path(ks) + ".dpapi", "w", encoding="ascii") as f:
                 f.write(r.stdout.strip())
@@ -162,9 +163,9 @@ def read_password(ks, alias, store):
         if store == "dpapi":
             with open(_file_path(ks) + ".dpapi", encoding="ascii") as f:
                 blob = f.read().strip()
-            r = _ps("$s = ConvertTo-SecureString $env:VCS_KEY_BLOB; "
+            r = _ps("$s = ConvertTo-SecureString $env:SA_KEY_BLOB; "
                     "[Console]::Out.Write([Runtime.InteropServices.Marshal]::PtrToStringAuto("
-                    "[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)))", VCS_KEY_BLOB=blob)
+                    "[Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)))", SA_KEY_BLOB=blob)
             return r.stdout if r.returncode == 0 and r.stdout else None
         with open(_file_path(ks), encoding="utf-8") as f:
             return f.read().rstrip("\n")
@@ -186,7 +187,7 @@ def password_hint(ks, alias, store):
 # ---- the key -----------------------------------------------------------------------------------------------------------
 
 def fingerprint(ks, password, alias):
-    r = _run_keytool(["-list", "-v", "-keystore", ks, "-storepass:env", "VCS_KS_PW", "-alias", alias], VCS_KS_PW=password)
+    r = _run_keytool(["-list", "-v", "-keystore", ks, "-storepass:env", "SA_KS_PW", "-alias", alias], SA_KS_PW=password)
     if r.returncode != 0:
         raise KeyError_("keytool could not read the key (%s)" % (r.stderr or r.stdout).strip().splitlines()[-1:])
     m = re.search(r"SHA-?256:\s*([0-9A-Fa-f:]{95})", r.stdout)
@@ -204,7 +205,7 @@ def read_info(ks):
 def keygen_auto(path=None, alias=None):
     """A key with a random password at `path` (default the user's release.jks), refusing to overwrite or to go in a repo."""
     ks = os.path.abspath(os.path.expanduser(path or default_keystore()))
-    alias = alias or os.environ.get("VCS_SIGN_ALIAS") or DEFAULT_ALIAS
+    alias = alias or os.environ.get(ENV_ALIAS) or DEFAULT_ALIAS
     if inside_a_repository(ks):
         raise KeyError_("the key must live outside every repository (%s is inside one)" % ks)
     if os.path.exists(ks):
@@ -214,8 +215,8 @@ def keygen_auto(path=None, alias=None):
     with private_files():
         os.makedirs(os.path.dirname(ks), exist_ok=True)
         r = _run_keytool(["-genkeypair", "-keystore", ks, "-alias", alias, "-keyalg", "RSA", "-keysize", "4096",
-                          "-validity", "10000", "-dname", "CN=GTA Stories Recompiled, O=Personal key of the person who built the app",
-                          "-storetype", "PKCS12", "-storepass:env", "VCS_KS_PW", "-keypass:env", "VCS_KS_PW"], VCS_KS_PW=password)
+                          "-validity", "10000", "-dname", "CN=%s, O=%s" % (app_ids.APP_NAME, app_ids.KEY_OWNER),
+                          "-storetype", "PKCS12", "-storepass:env", "SA_KS_PW", "-keypass:env", "SA_KS_PW"], SA_KS_PW=password)
     if r.returncode != 0 or not os.path.isfile(ks):
         raise KeyError_("keytool failed: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1])
     with contextlib.suppress(OSError):
@@ -233,16 +234,16 @@ def keygen_auto(path=None, alias=None):
 
 
 def status(path=None):
-    ks = os.path.abspath(os.path.expanduser(path or os.environ.get("VCS_SIGN_STORE") or default_keystore()))
+    ks = os.path.abspath(os.path.expanduser(path or os.environ.get(ENV_STORE) or default_keystore()))
     info = read_info(ks)
-    alias = info.get("alias") or os.environ.get("VCS_SIGN_ALIAS") or DEFAULT_ALIAS
+    alias = info.get("alias") or os.environ.get(ENV_ALIAS) or DEFAULT_ALIAS
     out = {"keystore": ks, "exists": os.path.isfile(ks), "alias": alias, "password_store": info.get("password_store", ""),
            "password_available": False, "fingerprint_sha256": info.get("fingerprint_sha256", ""),
            "created": info.get("created"), "inside_repository": inside_a_repository(ks),
-           "backup_hint": "Copy the key to a USB stick or a cloud drive you trust: python3 tools/android.py key-backup --to DIR"
+           "backup_hint": "Copy the key to a USB stick or a cloud drive you trust: " + games.android_command("key-backup --to DIR") +
                           ". A lost key means nobody can update the app: everybody must uninstall it first (their saves go)."}
     if out["exists"]:
-        pw = os.environ.get("VCS_SIGN_PASS") if os.environ.get("VCS_SIGN_STORE") else None
+        pw = os.environ.get(ENV_PASS) if os.environ.get(ENV_STORE) else None
         pw = pw or (read_password(ks, alias, info["password_store"]) if info.get("password_store") else None)
         out["password_available"] = bool(pw)
         if pw and not out["fingerprint_sha256"]:
@@ -252,30 +253,32 @@ def status(path=None):
 
 
 def credentials(allow_missing=False):
-    """{VCS_SIGN_STORE, VCS_SIGN_PASS, VCS_SIGN_ALIAS} for Gradle (one password: the store's and the key's): VCS_SIGN_STORE from the environment (with its
-    VCS_SIGN_PASS), else the stored default key. Raises KeyError_ (what to do) when there is none; creates nothing."""
-    env_ks = os.environ.get("VCS_SIGN_STORE")
+    """{SA_KEYSTORE, SA_KEYSTORE_PASS, SA_KEY_ALIAS[, SA_KEY_PASS]} for Gradle: SA_KEYSTORE from the environment (with its
+    SA_KEYSTORE_PASS), else the stored default key. Raises KeyError_ (what to do) when there is none; creates nothing."""
+    env_ks = os.environ.get(ENV_STORE)
     if env_ks:
         ks = os.path.abspath(os.path.expanduser(env_ks))
         if not os.path.isfile(ks):
-            raise KeyError_("VCS_SIGN_STORE=%s is not a file" % ks)
+            raise KeyError_("%s=%s is not a file" % (ENV_STORE, ks))
         info = read_info(ks)
-        alias = os.environ.get("VCS_SIGN_ALIAS") or info.get("alias") or DEFAULT_ALIAS
-        pw = os.environ.get("VCS_SIGN_PASS") or (read_password(ks, alias, info["password_store"]) if info.get("password_store") else None)
+        alias = os.environ.get(ENV_ALIAS) or info.get("alias") or DEFAULT_ALIAS
+        pw = os.environ.get(ENV_PASS) or (read_password(ks, alias, info["password_store"]) if info.get("password_store") else None)
         if not pw:
-            raise KeyError_("VCS_SIGN_STORE is set but VCS_SIGN_PASS is not (and no stored password was found for it)")
+            raise KeyError_("%s is set but %s is not (and no stored password was found for it)" % (ENV_STORE, ENV_PASS))
     else:
         ks = default_keystore()
         if not os.path.isfile(ks):
-            raise KeyError_("there is no release key yet (%s). Make one once: python3 tools/android.py keygen --auto  - "
-                            "or build with this machine's debug key (a try-out: the file is named -debugsigned)" % ks)
+            raise KeyError_("there is no release key yet (%s). Make one once: %s  - "
+                            "or sign with this machine's debug key for a try-out: add --allow-debug-key" % (ks, games.android_command("keygen --auto")))
         info = read_info(ks)
-        alias = os.environ.get("VCS_SIGN_ALIAS") or info.get("alias") or DEFAULT_ALIAS
+        alias = os.environ.get(ENV_ALIAS) or info.get("alias") or DEFAULT_ALIAS
         pw = read_password(ks, alias, info.get("password_store", "file"))
         if not pw:
-            raise KeyError_("the release key %s is there but its password could not be read (stored in: %s). Set VCS_SIGN_PASS, "
-                            "or restore the password's store" % (ks, password_hint(ks, alias, info.get("password_store", "file"))))
-    env = {"VCS_SIGN_STORE": ks, "VCS_SIGN_PASS": pw, "VCS_SIGN_ALIAS": alias}
+            raise KeyError_("the release key %s is there but its password could not be read (stored in: %s). Set %s, "
+                            "or restore the password's store" % (ks, password_hint(ks, alias, info.get("password_store", "file")), ENV_PASS))
+    env = {ENV_STORE: ks, ENV_PASS: pw, ENV_ALIAS: alias}
+    if os.environ.get("SA_KEY_PASS"):
+        env["SA_KEY_PASS"] = os.environ["SA_KEY_PASS"]
     return env
 
 
@@ -297,7 +300,7 @@ def backup(to, with_password=False):
                 copied.append(dst)
         note = os.path.join(to, "release-key-README.txt")
         with open(note, "w", encoding="utf-8") as f:
-            f.write("GTA Stories Recompiled release key (the app's identity: every update must be signed with it).\n"
+            f.write(app_ids.APP_NAME + " release key (the app's identity: every update must be signed with it).\n"
                     "alias: %s\ncertificate SHA-256: %s\nthe password is kept in: %s\n"
                     % (st["alias"], st["fingerprint_sha256"], password_hint(st["keystore"], st["alias"], st["password_store"])))
             if with_password:

@@ -216,7 +216,7 @@ namespace launcher
 
     void Process::requestClose()
     {
-        // every process of the tree (the game, or python tools/stories.py with both games under it)
+        // every process of the tree (the game and anything it started)
         std::vector<DWORD> pids;
         if (m_job)
         {
@@ -239,7 +239,7 @@ namespace launcher
                 for (DWORD p : *reinterpret_cast<Ctx *>(param)->pids)
                     if (p == pid)
                     {
-                        PostMessageW(window, WM_CLOSE, 0, 0); // hidden ones too (the Stories partner)
+                        PostMessageW(window, WM_CLOSE, 0, 0); // hidden ones too
                         break;
                     }
                 return TRUE;

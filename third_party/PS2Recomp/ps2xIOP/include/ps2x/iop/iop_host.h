@@ -149,6 +149,13 @@ namespace ps2x::iop
             return false;
         }
 
+        // [sa] The EE address of the RPC server the game registered under `sid`, for an IOP module that binds to it. 0: none.
+        virtual uint32_t eeRpcServer(uint32_t sid) const
+        {
+            (void)sid;
+            return 0u;
+        }
+
         virtual void log(LogLevel level, std::string_view message) = 0;
     };
 }

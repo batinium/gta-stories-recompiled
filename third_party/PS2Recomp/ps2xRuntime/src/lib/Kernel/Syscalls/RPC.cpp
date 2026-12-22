@@ -498,9 +498,12 @@ namespace ps2_syscalls
         client->hdr.mode = mode;
 
         uint32_t sid = 0u;
+        bool async = false, unfinished = false; // [sa]
         {
             std::lock_guard<std::mutex> lock(g_rpc_mutex);
             auto &state = g_rpc_clients[clientPtr];
+            unfinished = state.onIop;
+            async = state.polled && state.known;
             state.busy = true;
             state.last_rpc = rpcNum;
             sid = state.sid;
@@ -557,7 +560,40 @@ namespace ps2_syscalls
             request.endFunction = endFunction;
             request.endParameter = endParameter;
 
+            // [sa] A call the game does not wait for (no wait mode, nothing to run or signal at its end, and it asks
+            // sceSifCheckStatRpc before it uses the reply) runs on the IOP thread, as it does on the console: the sound
+            // driver's, several per frame, 0.15 ms each. docs/PERFORMANCE.md; off with PS2X_IOP_RPC_ASYNC=0.
+            if (unfinished)
+                PS2IopTransport::finishRpcs(runtime);
+            if (async && (mode & kSifRpcModeNowait) != 0u && endFunction == 0u && (!server || server->func == 0u) &&
+                (completionSemaphore == 0u || completionSemaphore > 0xFFFFu))
+            {
+                {
+                    std::lock_guard<std::mutex> lock(g_rpc_mutex);
+                    g_rpc_clients[clientPtr].onIop = true;
+                }
+                const bool started = PS2IopTransport::startRpc(runtime, request, [clientPtr](const ps2x::iop::RpcResult &)
+                {
+                    std::lock_guard<std::mutex> lock(g_rpc_mutex);
+                    auto &state = g_rpc_clients[clientPtr];
+                    state.busy = state.onIop = false;
+                });
+                if (started)
+                {
+                    setReturnS32(ctx, 0);
+                    return;
+                }
+                std::lock_guard<std::mutex> lock(g_rpc_mutex);
+                g_rpc_clients[clientPtr].onIop = false;
+            }
+
             iopResult = PS2IopTransport::handleRpc(runtime, rdram, ctx, request);
+            {
+                std::lock_guard<std::mutex> lock(g_rpc_mutex);
+                auto &state = g_rpc_clients[clientPtr];
+                state.busy = true; // finishIopRpcs cleared it
+                state.known = iopResult.handled && iopResult.serverDispatchPolicy == ps2x::iop::ServerDispatchPolicy::Suppress;
+            }
 
             if (iopResult.signalNowaitCompletion &&
                 (mode & kSifRpcModeNowait) != 0u)
@@ -828,11 +864,29 @@ namespace ps2_syscalls
         setReturnS32(ctx, 0);
     }
 
+    uint32_t registeredRpcServer(uint32_t sid)
+    {
+        std::lock_guard<std::mutex> lock(g_rpc_mutex);
+        const auto it = g_rpc_servers.find(sid);
+        return it != g_rpc_servers.end() ? it->second.sd_ptr : 0u;
+    }
+
     void SifCheckStatRpc(uint8_t *rdram, R5900Context *ctx, PS2Runtime *runtime)
     {
         uint32_t clientPtr = getRegU32(ctx, 4);
-        std::lock_guard<std::mutex> lock(g_rpc_mutex);
+        std::unique_lock<std::mutex> lock(g_rpc_mutex);
         auto it = g_rpc_clients.find(clientPtr);
+        // [sa] Not done yet: wait for it here (0.15 ms at most as a rule, what the call took when it ran on this thread) -
+        // the game would sleep a whole millisecond and ask again.
+        if (it != g_rpc_clients.end() && it->second.onIop)
+        {
+            lock.unlock();
+            PS2IopTransport::finishRpcs(runtime);
+            lock.lock();
+            it = g_rpc_clients.find(clientPtr);
+        }
+        if (it != g_rpc_clients.end())
+            it->second.polled = true;
         if (it == g_rpc_clients.end())
         {
             setReturnS32(ctx, 0);

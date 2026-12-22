@@ -18,6 +18,13 @@ public:
     using Reader = bool (*)(uint8_t *data);
     static void setReader(Reader reader);
 
+    // [sa] The game layer's keyboard / mouse mapping (src/game/sa_controls.cpp: per context - on foot, in a vehicle,
+    // menus). Called by readState after the gamepad was read, with that state: `buttons` active low (bit masks as the
+    // report's data[2..3]), sticks -1..1 (y down positive). Game thread. true: the mapping took the keyboard and mouse;
+    // false (or not set): the built-in mapping below (SA_KEYMAP=legacy).
+    using KeyboardMapper = bool (*)(uint16_t &buttons, float &lx, float &ly, float &rx, float &ry);
+    static void setKeyboardMapper(KeyboardMapper mapper);
+
     // [gta-recomp] The game's motor levels from scePadSetActDirect (act 0: small motor on / off, act 1: large motor
     // 0..255, the DualShock 2's usual alignment). Game thread.
     using ActuatorSink = void (*)(uint8_t small, uint8_t large);

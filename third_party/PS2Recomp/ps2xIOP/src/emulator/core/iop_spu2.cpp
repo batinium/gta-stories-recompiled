@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <string>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -84,6 +85,100 @@ namespace ps2x::iop::detail
             else
                 level = std::max(level, 0);
         }
+
+        // [sa] host sound replacement (setHostVoiceHook)
+        std::atomic<HostVoiceHook *> g_hostHook{nullptr};
+        std::atomic<bool> g_hostOn{true};
+        std::atomic<bool> g_hostTail{true};
+        std::atomic<uint64_t> g_hostKeyOns{0}, g_hostReplaced{0}, g_hostPending{0}, g_hostLate{0}, g_hostTails{0};
+        std::atomic<uint32_t> g_hostActive{0};
+    }
+
+    void IopSpu2::setHostVoiceHook(HostVoiceHook hook) // [sa]
+    {
+        // set once at start-up; an older hook is left alive (a key-on may be using it)
+        g_hostHook.store(hook ? new HostVoiceHook(std::move(hook)) : nullptr);
+    }
+    void IopSpu2::setHostVoicesEnabled(bool on) { g_hostOn.store(on); }
+    void IopSpu2::setHostTail(bool on) { g_hostTail.store(on); }
+    IopSpu2::HostVoiceStats IopSpu2::hostVoiceStats()
+    {
+        HostVoiceStats s;
+        s.keyOns = g_hostKeyOns.load();
+        s.replaced = g_hostReplaced.load();
+        s.pending = g_hostPending.load();
+        s.lateStarts = g_hostLate.load();
+        s.tails = g_hostTails.load();
+        s.activeNow = g_hostActive.load();
+        return s;
+    }
+
+    // [sa] One sample of the voice's replacement before the envelope (4-point Hermite), then the position moves by the
+    // voice's pitch step: 0x1000 * discRate / 48000 plays the replacement at its own rate.
+    int32_t IopSpu2::hostSample(Voice &v, uint32_t step)
+    {
+        const HostPcm &p = *v.hostPcm;
+        const size_t n = p.samples.size();
+        if (v.hostDone || n == 0u)
+            return 0;
+        const bool loop = p.loop && p.loopStart < n;
+        const size_t i = static_cast<size_t>(v.hostPos);
+        const float frac = static_cast<float>(v.hostPos - static_cast<double>(i));
+        auto at = [&](int64_t k) -> float {
+            if (k < 0)
+                return 0.0f;
+            if (static_cast<size_t>(k) >= n)
+            {
+                if (!loop)
+                    return 0.0f;
+                k = static_cast<int64_t>(p.loopStart) + (k - static_cast<int64_t>(n)) % static_cast<int64_t>(n - p.loopStart);
+            }
+            return static_cast<float>(p.samples[static_cast<size_t>(k)]);
+        };
+        const int64_t ii = static_cast<int64_t>(i);
+        const float y0 = at(ii - 1), y1 = at(ii), y2 = at(ii + 1), y3 = at(ii + 2);
+        const float c1 = 0.5f * (y2 - y0);
+        const float c2 = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
+        const float y = ((c3 * frac + c2) * frac + c1) * frac + y1;
+        const HostSound &hs = *v.host;
+        v.hostPos += static_cast<double>(step) / 4096.0 * static_cast<double>(p.rate) / static_cast<double>(hs.discRate ? hs.discRate : 48000u);
+        if (v.hostPos >= static_cast<double>(n))
+        {
+            if (loop)
+                v.hostPos = static_cast<double>(p.loopStart) + std::fmod(v.hostPos - static_cast<double>(n), static_cast<double>(n - p.loopStart));
+            else
+                v.hostDone = true;
+        }
+        return std::clamp(static_cast<int32_t>(std::lround(y * hs.gain)), -32768, 32767);
+    }
+
+    // [sa] A tail: the envelope goes on from where the voice ended (a key-off releases it at the voice's release rate);
+    // the voice's own state (Off, ENVX 0) is what the game reads meanwhile.
+    int32_t IopSpu2::tailSample(Voice &v)
+    {
+        const int32_t s = hostSample(v, v.pitch);
+        const Voice::Phase phase = v.phase;
+        const int32_t level = v.level;
+        const uint32_t counter = v.envCounter;
+        v.phase = v.tailPhase;
+        v.level = v.tailLevel;
+        v.envCounter = v.tailEnvCounter;
+        stepEnvelope(v);
+        const int32_t out = (s * v.level) >> 15;
+        v.tailPhase = v.phase;
+        v.tailLevel = v.level;
+        v.tailEnvCounter = v.envCounter;
+        v.phase = phase;
+        v.level = level;
+        v.envCounter = counter;
+        if (v.hostDone || v.tailPhase == Voice::Phase::Off)
+        {
+            v.hostTail = false;
+            v.host.reset();
+            v.hostPcm.reset();
+        }
+        return out;
     }
 
     IopSpu2::IopSpu2()
@@ -92,6 +187,15 @@ namespace ps2x::iop::detail
         m_instance = instances++;
         if (const char *path = std::getenv("PS2X_SPU2_TRACE"))
             m_trace = std::fopen((std::string(path) + "." + std::to_string(m_instance)).c_str(), "w");
+        if (const char *path = std::getenv("PS2X_SPU2_VOICE_DUMP")) // [sa] test aid
+            if ((m_voiceDump = std::fopen((std::string(path) + "." + std::to_string(m_instance)).c_str(), "wb")) != nullptr)
+            {
+                static const uint8_t header[44] = {'R', 'I', 'F', 'F', 0xFF, 0xFF, 0xFF, 0x7F, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 2, 0,
+                                                   0x80, 0xBB, 0, 0, 0x00, 0xEE, 0x02, 0, 4, 0, 16, 0, 'd', 'a', 't', 'a', 0xDB, 0xFF, 0xFF, 0x7F};
+                std::fwrite(header, 1, sizeof(header), m_voiceDump);
+                if ((m_hostDump = std::fopen((std::string(path) + "." + std::to_string(m_instance) + ".host").c_str(), "wb")) != nullptr)
+                    std::fwrite(header, 1, sizeof(header), m_hostDump);
+            }
         reset();
     }
 
@@ -328,6 +432,7 @@ namespace ps2x::iop::detail
             const uint32_t index = (reg - 0x2E0u) / 4u;
             uint32_t &addr = index == 0u ? c.esa : c.revbAddr[index - 1u];
             addr = (reg & 2u) != 0u ? setLow(addr, value) : setHigh(addr, value);
+            c.revbRelSize = 0u;
             if (index == 0u)
                 c.revbPos = 0; // writing ESA restarts the buffer
             return;
@@ -397,11 +502,32 @@ namespace ps2x::iop::detail
             v.level = 0;
             v.envCounter = 0;
             c.endx &= ~(1u << i);
+            // [sa] host replacement: asked at every key-on (a tail of the voice's previous sound stops here)
+            v.host.reset();
+            v.hostPcm.reset();
+            v.hostPos = 0.0;
+            v.hostDone = v.hostTail = false;
+            // (asked while replacing is off too: the voice keeps the ADPCM until it is switched on again)
+            if (HostVoiceHook *hook = g_hostHook.load(std::memory_order_acquire))
+            {
+                g_hostKeyOns.fetch_add(1, std::memory_order_relaxed);
+                double start = 0.0;
+                if (std::shared_ptr<HostSound> hs = (*hook)(m_ram.data(), kRamHalfwords, v.ssa & kAddrMask, start))
+                {
+                    hs->plays.fetch_add(1, std::memory_order_relaxed);
+                    v.hostPcm = hs->pcm();
+                    if (v.hostPcm)
+                        v.hostPos = std::min(std::max(0.0, start) * v.hostPcm->rate, static_cast<double>(v.hostPcm->samples.size()));
+                    (v.hostPcm ? g_hostReplaced : g_hostPending).fetch_add(1, std::memory_order_relaxed);
+                    v.host = std::move(hs);
+                }
+            }
             decodeBlock(c, coreIndex, v);
             if (m_voiceLog)
-                std::fprintf(stderr, "[spu2-voice] %llu KON %u:%u ssa %05x pitch %04x adsr %04x/%04x vol %04x/%04x header %04x\n",
+                std::fprintf(stderr, "[spu2-voice] %llu KON %u:%u ssa %05x pitch %04x adsr %04x/%04x vol %04x/%04x header %04x%s\n",
                              static_cast<unsigned long long>(m_nextSampleCycle / kCyclesPerSample), coreIndex, i, v.ssa, v.pitch,
-                             v.adsr1, v.adsr2, v.volL, v.volR, m_ram[v.ssa & kAddrMask]);
+                             v.adsr1, v.adsr2, v.volL, v.volR, m_ram[v.ssa & kAddrMask],
+                             v.hostPcm ? " host" : v.host ? " host-pending" : "");
         }
     }
 
@@ -414,9 +540,10 @@ namespace ps2x::iop::detail
                 Voice &v = m_cores[ci].voices[vi];
                 if (v.phase == Voice::Phase::Off && v.dbgPeak == 0)
                     continue;
-                std::fprintf(stderr, "[spu2-voice] %llu %u:%u phase %d nax %05x lsa %05x env %d sample peak %d out peak %d vol %04x/%04x\n",
+                std::fprintf(stderr, "[spu2-voice] %llu %u:%u phase %d nax %05x lsa %05x env %d sample peak %d out peak %d vol %04x/%04x pitch %04x%s\n",
                              static_cast<unsigned long long>(m_nextSampleCycle / kCyclesPerSample), ci, vi, static_cast<int>(v.phase),
-                             v.nax, v.lsa, v.level, v.dbgSamplePeak, v.dbgPeak, v.volL, v.volR);
+                             v.nax, v.lsa, v.level, v.dbgSamplePeak, v.dbgPeak, v.volL, v.volR, v.pitch, // [sa] pitch, host
+                             v.hostPcm ? (v.hostTail ? " host-tail" : " host") : "");
                 v.dbgPeak = v.dbgSamplePeak = 0;
             }
     }
@@ -424,11 +551,18 @@ namespace ps2x::iop::detail
     void IopSpu2::keyOff(Core &c, uint32_t mask)
     {
         for (uint32_t i = 0; i < 24; ++i)
+        {
             if ((mask & (1u << i)) != 0u && c.voices[i].phase != Voice::Phase::Off)
             {
                 c.voices[i].phase = Voice::Phase::Release;
                 c.voices[i].envCounter = 0;
             }
+            else if ((mask & (1u << i)) != 0u && c.voices[i].hostTail && c.voices[i].tailPhase != Voice::Phase::Release)
+            {
+                c.voices[i].tailPhase = Voice::Phase::Release; // [sa] a tail is released like the voice would be
+                c.voices[i].tailEnvCounter = 0;
+            }
+        }
     }
 
     // ---- voices ---------------------------------------------------------------------------------------------------
@@ -520,6 +654,9 @@ namespace ps2x::iop::detail
         }
     }
 
+    static const bool g_traceStats = std::getenv("PS2X_TRACE_SPU2") != nullptr;
+    static bool traceStats() { return g_traceStats; } // [sa] the correlation sums of reportStats, three doubles a voice and sample
+
     int32_t IopSpu2::voiceSample(Core &c, uint32_t coreIndex, uint32_t voiceIndex)
     {
         Voice &v = c.voices[voiceIndex];
@@ -542,10 +679,6 @@ namespace ps2x::iop::detail
             sample = ((kGauss[0x0FFu - g] * s[0]) >> 15) + ((kGauss[0x1FFu - g] * s[1]) >> 15) +
                      ((kGauss[0x100u + g] * s[2]) >> 15) + ((kGauss[g] * s[3]) >> 15);
         }
-        stepEnvelope(v);
-        const int32_t out = (sample * v.level) >> 15;
-        v.out = static_cast<int16_t>(out);
-
         uint32_t step = v.pitch;
         if (voiceIndex > 0u && (c.pmon & (1u << voiceIndex)) != 0u)
         {
@@ -554,6 +687,16 @@ namespace ps2x::iop::detail
             step = static_cast<uint32_t>((static_cast<int32_t>(static_cast<int16_t>(v.pitch)) * factor) >> 15) & 0xFFFFu;
             ++m_stats.pmonSamples;
         }
+        // [sa] the replacement's sample, same pitch / envelope (sfxmod off: the ADPCM again, the replacement stays attached)
+        if (v.hostPcm && (c.non & (1u << voiceIndex)) == 0u && g_hostOn.load(std::memory_order_relaxed))
+        {
+            sample = hostSample(v, std::min<uint32_t>(step, 0x4000u));
+            v.host->voiceSamples.fetch_add(1, std::memory_order_relaxed);
+        }
+        stepEnvelope(v);
+        const int32_t out = (sample * v.level) >> 15;
+        v.out = static_cast<int16_t>(out);
+
         v.counter += std::min<uint32_t>(step, 0x4000u);
         while (v.counter >= (28u << 12))
         {
@@ -563,9 +706,32 @@ namespace ps2x::iop::detail
             {
                 c.endx |= 1u << voiceIndex;
                 if ((flags & 0x2u) != 0u)
+                {
                     v.nax = v.lsa & kAddrMask;
+                    // [sa] a replacement decoded after the key-on starts at the voice's next loop
+                    if (v.host && !v.hostPcm)
+                        if ((v.hostPcm = v.host->pcm()))
+                        {
+                            v.hostPos = v.hostPcm->loop ? static_cast<double>(v.hostPcm->loopStart) : 0.0;
+                            g_hostLate.fetch_add(1, std::memory_order_relaxed);
+                        }
+                }
                 else
                 {
+                    // [sa] a longer replacement plays on as a tail (nothing the game reads changes)
+                    if (v.hostPcm && !v.hostDone && g_hostTail.load(std::memory_order_relaxed) && v.level > 0)
+                    {
+                        v.hostTail = true;
+                        v.tailPhase = v.phase;
+                        v.tailLevel = v.level;
+                        v.tailEnvCounter = v.envCounter;
+                        g_hostTails.fetch_add(1, std::memory_order_relaxed);
+                    }
+                    else
+                    {
+                        v.host.reset();
+                        v.hostPcm.reset();
+                    }
                     v.phase = Voice::Phase::Off;
                     v.level = 0;
                     v.nax = v.lsa & kAddrMask;
@@ -609,9 +775,23 @@ namespace ps2x::iop::detail
         if (c.esa < c.eea)
         {
             const uint32_t size = c.eea - c.esa + 1u;
-            auto at = [&](uint32_t reg, uint32_t back = 0u) {
-                const uint32_t rel = (c.revbPos + c.revbAddr[reg]) % size;
-                return (c.esa + (rel + size - back % size) % size) & kAddrMask;
+            // [sa] the divisions once per change of the work area, not ~20 per sample: (pos + a) % size with both below size.
+            // (writing ESA sets revbPos to 0, a new EEA may leave it behind the end)
+            if (c.revbRelSize != size)
+            {
+                for (uint32_t i = 0; i < 22u; ++i)
+                    c.revbRel[i] = c.revbAddr[i] % size;
+                c.revbRelSize = size;
+            }
+            const uint32_t base = c.revbPos < size ? c.revbPos : c.revbPos % size;
+            auto at = [&](uint32_t reg, uint32_t back = 0u) { // back < size, or 1
+                uint32_t rel = base + c.revbRel[reg];
+                if (rel >= size)
+                    rel -= size;
+                if (back >= size)
+                    back %= size;
+                rel = rel >= back ? rel - back : rel + size - back;
+                return (c.esa + rel) & kAddrMask;
             };
             auto rd = [&](uint32_t a) { return static_cast<int32_t>(static_cast<int16_t>(m_ram[a])); };
             const bool write = (c.attr & 0x80u) != 0u;
@@ -632,11 +812,11 @@ namespace ps2x::iop::detail
             wr(mDiff, diff);
             int32_t out = mul15(vol[1], rd(at(4 + side))) + mul15(vol[2], rd(at(6 + side))) + mul15(vol[3], rd(at(12 + side))) +
                           mul15(vol[4], rd(at(14 + side)));
-            const uint32_t apf1 = at(18 + side), apf1Src = at(18 + side, c.revbAddr[0]);
+            const uint32_t apf1 = at(18 + side), apf1Src = at(18 + side, c.revbRel[0]);
             const int32_t a1 = out - mul15(vAPF1, rd(apf1Src));
             wr(apf1, a1);
             out = mul15(clamp16(a1), vAPF1) + rd(apf1Src);
-            const uint32_t apf2 = at(20 + side), apf2Src = at(20 + side, c.revbAddr[1]);
+            const uint32_t apf2 = at(20 + side), apf2Src = at(20 + side, c.revbRel[1]);
             const int32_t a2 = out - mul15(vAPF2, rd(apf2Src));
             wr(apf2, a2);
             out = mul15(clamp16(a2), vAPF2) + rd(apf2Src);
@@ -659,6 +839,7 @@ namespace ps2x::iop::detail
             return !(e && e[0] == '0');
         }();
         int32_t core0L = 0, core0R = 0;
+        uint32_t hostActive = 0; // [sa]
         for (uint32_t ci = 0; ci < 2; ++ci)
         {
             Core &c = m_cores[ci];
@@ -668,12 +849,19 @@ namespace ps2x::iop::detail
             for (uint32_t vi = 0; vi < 24; ++vi)
             {
                 Voice &v = c.voices[vi];
-                if (v.phase == Voice::Phase::Off)
+                if (v.phase == Voice::Phase::Off && !v.hostTail)
                 {
                     v.out = 0;
                     continue;
                 }
-                const int32_t s = voiceSample(c, ci, vi);
+                if (v.hostPcm)
+                    ++hostActive;
+                if (v.phase == Voice::Phase::Off && !g_hostOn.load(std::memory_order_relaxed)) // [sa] sfxmod off ends tails
+                {
+                    v.hostTail = false;
+                    continue;
+                }
+                const int32_t s = v.phase == Voice::Phase::Off ? tailSample(v) : voiceSample(c, ci, vi); // [sa] tail
                 const int32_t l = (s * fixedVolume(v.volL, v.curVolL)) >> 15;
                 const int32_t r = (s * fixedVolume(v.volR, v.curVolR)) >> 15;
                 if (m_voiceLog)
@@ -681,11 +869,27 @@ namespace ps2x::iop::detail
                     v.dbgPeak = std::max<int32_t>(v.dbgPeak, std::max(std::abs(l), std::abs(r)));
                     v.dbgSamplePeak = std::max<int32_t>(v.dbgSamplePeak, std::abs(s));
                 }
+                if (traceStats()) // [sa] (was: always)
+                {
+                    m_stats.voiceLL += static_cast<double>(l) * l;
+                    m_stats.voiceRR += static_cast<double>(r) * r;
+                    m_stats.voiceLR += static_cast<double>(l) * r;
+                }
                 const uint32_t bit = 1u << vi;
                 if (c.vmixL & bit)
                     dryL += l;
                 if (c.vmixR & bit)
                     dryR += r;
+                if (m_voiceDump) // [sa]
+                {
+                    m_voiceDumpL += (c.vmixL & bit) ? l : 0;
+                    m_voiceDumpR += (c.vmixR & bit) ? r : 0;
+                    if (v.host)
+                    {
+                        m_hostDumpL += (c.vmixL & bit) ? l : 0;
+                        m_hostDumpR += (c.vmixR & bit) ? r : 0;
+                    }
+                }
                 if (c.vmixEL & bit)
                     wetL += l;
                 if (c.vmixER & bit)
@@ -710,6 +914,12 @@ namespace ps2x::iop::detail
                 // (no sweep mode), as PCSX2 has it
                 const int32_t l = (inL * static_cast<int16_t>(c.bvolL)) >> 15;
                 const int32_t r = (inR * static_cast<int16_t>(c.bvolR)) >> 15;
+                if (traceStats())
+                {
+                    m_stats.admaLL += static_cast<double>(inL) * inL;
+                    m_stats.admaRR += static_cast<double>(inR) * inR;
+                    m_stats.admaLR += static_cast<double>(inL) * inR;
+                }
                 if (c.mmix & 0x80u)
                     mixL += l;
                 if (c.mmix & 0x40u)
@@ -752,24 +962,66 @@ namespace ps2x::iop::detail
                 mixL += revL;
                 mixR += revR;
             }
-            const int32_t l = clamp16((mixL * fixedVolume(c.mvolL, c.curMvolL)) >> 15);
-            const int32_t r = clamp16((mixR * fixedVolume(c.mvolR, c.curMvolR)) >> 15);
+            // [gta-recomp] With the limiter on, the core outputs are not clamped to 16 bits: core 0 feeds core 1 unclamped
+            // and the final sum goes through the soft limiter (PS2X_AUDIO_LIMITER=0: hardware-style clamps, as before)
+            const int32_t lu = static_cast<int32_t>(std::clamp<int64_t>((static_cast<int64_t>(mixL) * fixedVolume(c.mvolL, c.curMvolL)) >> 15, -(1 << 24), 1 << 24));
+            const int32_t ru = static_cast<int32_t>(std::clamp<int64_t>((static_cast<int64_t>(mixR) * fixedVolume(c.mvolR, c.curMvolR)) >> 15, -(1 << 24), 1 << 24));
             if (ci == 0u)
             {
-                core0L = l;
-                core0R = r;
+                core0L = m_limiter ? lu : clamp16(lu);
+                core0R = m_limiter ? ru : clamp16(ru);
             }
             else
             {
+                int32_t l = m_limiter ? lu : clamp16(lu), r = m_limiter ? ru : clamp16(ru);
+                if (m_limiter)
+                {
+                    // Zero-latency peak limiter: the gain drops at once to keep the peak under -1 dBFS and recovers over
+                    // ~150 ms; at gain 1 and below the ceiling the signal passes untouched
+                    constexpr float kCeiling = 29204.0f;
+                    const float peak = static_cast<float>(std::max(std::abs(l), std::abs(r)));
+                    if (peak * m_limGain > kCeiling)
+                        m_limGain = kCeiling / peak;
+                    else if (m_limGain < 1.0f)
+                        m_limGain = std::min(1.0f, m_limGain + (1.0f - m_limGain) * (1.0f / 7200.0f) + 1e-6f);
+                    if (m_limGain < 1.0f)
+                    {
+                        l = static_cast<int32_t>(l * m_limGain);
+                        r = static_cast<int32_t>(r * m_limGain);
+                        ++m_stats.limited;
+                    }
+                    l = clamp16(l);
+                    r = clamp16(r);
+                }
                 outL = static_cast<int16_t>(l);
                 outR = static_cast<int16_t>(r);
             }
         }
+        if (m_voiceDump) // [sa] PS2X_SPU2_VOICE_DUMP
+        {
+            const int16_t frame[2] = {clamp16(m_voiceDumpL), clamp16(m_voiceDumpR)};
+            std::fwrite(frame, sizeof(int16_t), 2, m_voiceDump);
+            m_voiceDumpL = m_voiceDumpR = 0;
+            if (m_hostDump)
+            {
+                const int16_t host[2] = {clamp16(m_hostDumpL), clamp16(m_hostDumpR)};
+                std::fwrite(host, sizeof(int16_t), 2, m_hostDump);
+                m_hostDumpL = m_hostDumpR = 0;
+            }
+            if ((m_stats.frames & 4095u) == 0u)
+            {
+                std::fflush(m_voiceDump);
+                if (m_hostDump)
+                    std::fflush(m_hostDump);
+            }
+        }
+        if ((m_stats.frames & 1023u) == 0u) // [sa] sfxmod counters
+            g_hostActive.store(hostActive, std::memory_order_relaxed);
     }
 
     void IopSpu2::reportStats()
     {
-        static const bool trace = std::getenv("PS2X_TRACE_SPU2") != nullptr;
+        const bool trace = traceStats();
         uint32_t active = 0;
         for (const Core &c : m_cores)
             for (const Voice &v : c.voices)
@@ -782,6 +1034,17 @@ namespace ps2x::iop::detail
                          (unsigned long long)m_stats.admaSamples, (unsigned long long)m_stats.irqs, m_stats.peak, m_cores[0].attr,
                          m_cores[0].mmix, m_cores[0].mvolL, m_cores[0].mvolR, m_cores[0].admas, m_cores[1].attr, m_cores[1].mmix,
                          m_cores[1].mvolL, m_cores[1].mvolR, m_cores[1].admas);
+        if (trace)
+        {
+            auto corr = [](double ll, double rr, double lr) { return ll > 0.0 && rr > 0.0 ? lr / std::sqrt(ll * rr) : 0.0; };
+            std::fprintf(stderr, "[spu2] limiter: %s, active in %llu of 240000 samples\n", m_limiter ? "on" : "off", (unsigned long long)m_stats.limited);
+            std::fprintf(stderr, "[spu2] stereo: L/R correlation voices %.3f (rms %.0f/%.0f) adma %.3f (rms %.0f/%.0f) out %.3f (rms %.0f/%.0f)\n",
+                         corr(m_stats.voiceLL, m_stats.voiceRR, m_stats.voiceLR), std::sqrt(m_stats.voiceLL / 240000.0),
+                         std::sqrt(m_stats.voiceRR / 240000.0), corr(m_stats.admaLL, m_stats.admaRR, m_stats.admaLR),
+                         std::sqrt(m_stats.admaLL / 240000.0), std::sqrt(m_stats.admaRR / 240000.0),
+                         corr(m_stats.outLL, m_stats.outRR, m_stats.outLR), std::sqrt(m_stats.outLL / 240000.0),
+                         std::sqrt(m_stats.outRR / 240000.0));
+        }
         if (trace)
             for (uint32_t ci = 0; ci < 2; ++ci)
             {
@@ -805,6 +1068,12 @@ namespace ps2x::iop::detail
             int16_t l = 0, r = 0;
             mixOne(l, r);
             m_stats.peak = std::max<int32_t>(m_stats.peak, std::max(std::abs(l), std::abs(r)));
+            if (traceStats())
+            {
+                m_stats.outLL += static_cast<double>(l) * l;
+                m_stats.outRR += static_cast<double>(r) * r;
+                m_stats.outLR += static_cast<double>(l) * r;
+            }
             if ((++m_stats.frames % (48000u * 5u)) == 0u)
                 reportStats();
             if (m_voiceLog && (m_nextSampleCycle / kCyclesPerSample) % 4800u == 0u)

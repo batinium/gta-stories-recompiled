@@ -1,8 +1,11 @@
 // [android] See power.h.
 #include "android/power.h"
+#include "util/env.h" // environment switches: the one parser (docs/HELPERS.md)
 
 #include <dirent.h>
 #include <dlfcn.h>
+#include <sched.h>
+#include <sys/resource.h>
 #include <jni.h>
 #include <fcntl.h>
 #include <time.h>
@@ -18,7 +21,7 @@
 #include <type_traits>
 #include <vector>
 
-namespace vcs_android
+namespace sa_android
 {
     namespace
     {
@@ -90,6 +93,8 @@ namespace vcs_android
             int32_t tid;
             std::string name;
             int64_t lastCpu;
+            double sumMs = 0.0, maxMs = 0.0; // [sa] its CPU time a frame over the log's 30 s (the "[power] threads" line)
+            uint32_t busiest = 0;             // [sa] ... frames it was the busiest thread
         };
 
         // main thread only
@@ -116,18 +121,30 @@ namespace vcs_android
             return s >= 0 && s < 7 ? names[s] : "unknown";
         }
 
-        bool envOff(const char *name)
-        {
-            const char *v = std::getenv(name);
-            return v && v[0] == '0';
-        }
-
         void closeSession()
         {
             if (g_session && api().closeSession)
                 api().closeSession(g_session);
             g_session = nullptr;
             g_efficiencyApplied = false;
+        }
+
+        // the name of thread `tid` (/proc/self/task/<tid>/comm, without the newline) into `comm`; false when it can't be read
+        bool threadComm(int32_t tid, char (&comm)[32])
+        {
+            char path[64];
+            std::snprintf(path, sizeof(path), "/proc/self/task/%d/comm", tid);
+            const int fd = open(path, O_RDONLY | O_CLOEXEC);
+            if (fd < 0)
+                return false;
+            const ssize_t n = read(fd, comm, sizeof(comm) - 1);
+            close(fd);
+            if (n <= 0)
+                return false;
+            comm[n] = 0;
+            if (char *nl = std::strchr(comm, '\n'))
+                *nl = 0;
+            return true;
         }
 
         // /proc/self/task: the named threads not tracked yet (their comm is the name ThreadNaming gave)
@@ -142,18 +159,9 @@ namespace vcs_android
                 const int32_t tid = static_cast<int32_t>(std::atoi(e->d_name));
                 if (tid <= 0 || std::any_of(g_threads.begin(), g_threads.end(), [&](const Tracked &t) { return t.tid == tid; }))
                     continue;
-                char path[64], comm[32] = {};
-                std::snprintf(path, sizeof(path), "/proc/self/task/%d/comm", tid);
-                const int fd = open(path, O_RDONLY | O_CLOEXEC);
-                if (fd < 0)
+                char comm[32] = {};
+                if (!threadComm(tid, comm))
                     continue;
-                const ssize_t n = read(fd, comm, sizeof(comm) - 1);
-                close(fd);
-                if (n <= 0)
-                    continue;
-                comm[n] = 0;
-                if (char *nl = std::strchr(comm, '\n'))
-                    *nl = 0;
                 for (const char *want : kHintThreads)
                     if (std::strcmp(comm, want) == 0)
                     {
@@ -222,6 +230,172 @@ namespace vcs_android
         }
     }
 
+    namespace
+    {
+        // ---- Thread placement (docs/ANDROID.md "Speed on phones"): the busy threads on the fast cores, at a higher
+        // priority. Phones mix clusters: little cores (Cortex-A5x, ~2 GHz) next to big and prime ones; the scheduler may
+        // leave the EE or the render worker on a little core for a while after a load, which shows as a slow stretch.
+        // SA_AFFINITY: big (default; the busy threads may use every core but the slowest cluster, when that cluster is
+        // much slower), prime (the game thread on the fastest cluster only, the others on big), off. SA_THREAD_NICE: the
+        // busy threads' nice value (default -10; 0 leaves them), the sound thread gets -16 (Android's audio priority).
+        struct Topology
+        {
+            cpu_set_t big{}, prime{};
+            int cpus = 0, nBig = 0, nPrime = 0;
+            bool littleExcluded = false;
+            std::string text;
+        };
+
+        long readLong(const char *path)
+        {
+            const int fd = open(path, O_RDONLY | O_CLOEXEC);
+            if (fd < 0)
+                return -1;
+            char buf[32] = {};
+            const ssize_t n = read(fd, buf, sizeof(buf) - 1);
+            close(fd);
+            return n > 0 ? std::atol(buf) : -1;
+        }
+
+        const Topology &topology()
+        {
+            static const Topology t = [] {
+                Topology r;
+                const long n = std::clamp<long>(sysconf(_SC_NPROCESSORS_CONF), 1, CPU_SETSIZE);
+                std::vector<long> khz(static_cast<size_t>(n));
+                long top = 0, low = 0;
+                std::vector<long> distinct;
+                for (long i = 0; i < n; ++i)
+                {
+                    char path[96];
+                    std::snprintf(path, sizeof(path), "/sys/devices/system/cpu/cpu%ld/cpufreq/cpuinfo_max_freq", i);
+                    khz[static_cast<size_t>(i)] = readLong(path);
+                    const long f = khz[static_cast<size_t>(i)];
+                    if (f > 0 && std::find(distinct.begin(), distinct.end(), f) == distinct.end())
+                        distinct.push_back(f);
+                }
+                std::sort(distinct.begin(), distinct.end());
+                if (!distinct.empty())
+                {
+                    low = distinct.front();
+                    top = distinct.back();
+                }
+                // the slowest cluster is left out only when it is much slower (a little core): not on phones whose
+                // clusters are all big (Snapdragon 8 Elite: 2 x 4.6 + 6 x 3.6 GHz)
+                r.littleExcluded = distinct.size() >= 2 && low * 10 < top * 7;
+                r.cpus = static_cast<int>(n);
+                CPU_ZERO(&r.big);
+                CPU_ZERO(&r.prime);
+                for (long i = 0; i < n; ++i)
+                {
+                    const long f = khz[static_cast<size_t>(i)];
+                    if (f <= 0 || !r.littleExcluded || f > low)
+                    {
+                        CPU_SET(static_cast<int>(i), &r.big);
+                        ++r.nBig;
+                    }
+                    if (f <= 0 || f == top)
+                    {
+                        CPU_SET(static_cast<int>(i), &r.prime);
+                        ++r.nPrime;
+                    }
+                    char item[32];
+                    std::snprintf(item, sizeof(item), "%s%ld:%.2f", i ? " " : "", i, f > 0 ? f / 1e6 : 0.0);
+                    r.text += item;
+                }
+                return r;
+            }();
+            return t;
+        }
+
+        enum class Role
+        {
+            Busy,  // the game, the render worker, the GS stage, the window's thread
+            Game,  // the game thread (prime with SA_AFFINITY=prime)
+            Sound, // the sound output
+        };
+
+        struct Placed
+        {
+            int32_t tid;
+        };
+        std::vector<Placed> g_placed;
+        int64_t g_lastPlaceScan = 0;
+
+        const char *affinityMode()
+        {
+            static const char *mode = [] {
+                const char *e = sa_env::nonEmpty("SA_AFFINITY");
+                return e ? e : "big";
+            }();
+            return mode;
+        }
+
+        void placeThread(int32_t tid, const char *name, Role role)
+        {
+            const Topology &t = topology();
+            const std::string mode = affinityMode();
+            const cpu_set_t *set = nullptr;
+            if (mode != "off" && role != Role::Sound)
+            {
+                if (mode == "prime" && role == Role::Game)
+                    set = &t.prime;
+                else if (t.littleExcluded)
+                    set = &t.big;
+            }
+            int affinityResult = 0;
+            if (set)
+                affinityResult = sched_setaffinity(tid, sizeof(cpu_set_t), set);
+            static const int busyNice = [] {
+                return std::clamp(sa_env::intOr("SA_THREAD_NICE", -10), -20, 0);
+            }();
+            const int nice = role == Role::Sound ? (busyNice ? -16 : 0) : busyNice;
+            int niceResult = 0;
+            if (nice)
+                niceResult = setpriority(PRIO_PROCESS, static_cast<id_t>(tid), nice);
+            std::fprintf(stderr, "[power] thread %s (%d): %s%s, nice %d%s\n", name, tid,
+                         set ? (set == &t.prime ? "fastest cluster" : "big cores") : "any core", affinityResult ? " (refused)" : "",
+                         nice, niceResult ? " (refused)" : "");
+        }
+
+        // /proc/self/task by name, every 2 s for the first two minutes (the runtime and SDL start them as the game boots)
+        void placeThreads(int64_t now)
+        {
+            if (now - g_started > 120000000000ll || now - g_lastPlaceScan < 2000000000ll)
+                return;
+            if (!g_lastPlaceScan)
+            {
+                const Topology &t = topology();
+                std::fprintf(stderr, "[power] cores (GHz): %s; busy threads on %d of %d%s, mode %s\n", t.text.c_str(), t.nBig, t.cpus,
+                             t.littleExcluded ? " (the slowest cluster left out)" : "", affinityMode());
+            }
+            g_lastPlaceScan = now;
+            DIR *d = opendir("/proc/self/task");
+            if (!d)
+                return;
+            while (dirent *e = readdir(d))
+            {
+                const int32_t tid = static_cast<int32_t>(std::atoi(e->d_name));
+                if (tid <= 0 || std::any_of(g_placed.begin(), g_placed.end(), [&](const Placed &p) { return p.tid == tid; }))
+                    continue;
+                char comm[32] = {};
+                if (!threadComm(tid, comm))
+                    continue;
+                const std::string c = comm;
+                if (c == "GameThread")
+                    placeThread(tid, comm, Role::Game);
+                else if (c == "RenderWorker" || c == "GsStage" || c == "MainThread" || c == "SDLThread")
+                    placeThread(tid, comm, Role::Busy);
+                else if (c.rfind("SDLAudio", 0) == 0 || c.rfind("AudioOut", 0) == 0)
+                    placeThread(tid, comm, Role::Sound);
+                else
+                    continue;
+                g_placed.push_back({tid});
+            }
+            closedir(d);
+        }
+    }
+
     void powerHostFrame(uint64_t periodNs)
     {
         const int64_t now = monoNs();
@@ -229,10 +403,11 @@ namespace vcs_android
         {
             g_started = now;
             g_threads.push_back({gettid(), "main", threadCpuNs(gettid())});
-            if (envOff("VCS_ADPF"))
+            if (sa_env::off("SA_ADPF"))
                 g_hintsOn.store(false, std::memory_order_relaxed);
         }
         pollThermal(now);
+        placeThreads(now);
 
         // the log: what the session was told, and the phone's state (every 30 s)
         if (now - g_lastLog >= 30000000000ll)
@@ -242,6 +417,24 @@ namespace vcs_android
                              g_busySumMs / g_busyFrames, g_busyMaxMs, periodNs / 1e6, g_session ? "on" : "off",
                              statusName(g_status.load(std::memory_order_relaxed)), g_headroom.load(std::memory_order_relaxed),
                              g_cooling.load(std::memory_order_relaxed) ? ", cooling (30 fps)" : "");
+            // [sa] which thread it is: each one's CPU time a frame (avg, max) and how often it was the busiest
+            if (g_lastLog && g_busyFrames)
+            {
+                std::string line = "[power] threads (ms a frame avg/max, busiest in % of frames):";
+                for (const Tracked &t : g_threads)
+                {
+                    char one[96];
+                    std::snprintf(one, sizeof(one), " %s %.1f/%.1f %.0f%%", t.name.c_str(), t.sumMs / g_busyFrames, t.maxMs,
+                                  100.0 * t.busiest / g_busyFrames);
+                    line += one;
+                }
+                std::fprintf(stderr, "%s\n", line.c_str());
+            }
+            for (Tracked &t : g_threads)
+            {
+                t.sumMs = t.maxMs = 0.0;
+                t.busiest = 0;
+            }
             g_lastLog = now;
             g_busySumMs = g_busyMaxMs = 0.0;
             g_busyFrames = 0;
@@ -260,19 +453,38 @@ namespace vcs_android
 
         // the busiest thread's CPU time since the last frame (also kept while the hints are off: the log has it)
         int64_t busiest = 0;
-        for (Tracked &t : g_threads)
+        Tracked *busiestThread = nullptr;
+        int64_t used[16] = {};
+        for (size_t i = 0; i < g_threads.size(); ++i)
         {
+            Tracked &t = g_threads[i];
             const int64_t cpu = threadCpuNs(t.tid);
             if (cpu < 0)
                 continue;
             if (t.lastCpu >= 0)
-                busiest = std::max(busiest, cpu - t.lastCpu);
+            {
+                if (i < 16)
+                    used[i] = cpu - t.lastCpu;
+                if (cpu - t.lastCpu > busiest)
+                {
+                    busiest = cpu - t.lastCpu;
+                    busiestThread = &t;
+                }
+            }
             t.lastCpu = cpu;
         }
         const int64_t since = g_lastReport ? now - g_lastReport : 0;
         g_lastReport = now;
         if (since <= 0 || since > 1000000000ll)
             return; // the first frame, or after a long stall (a load, the background): nothing meaningful to report
+        for (size_t i = 0; i < g_threads.size() && i < 16; ++i)
+        {
+            const double ms = std::clamp<int64_t>(used[i], 0, since) / 1e6;
+            g_threads[i].sumMs += ms;
+            g_threads[i].maxMs = std::max(g_threads[i].maxMs, ms);
+        }
+        if (busiestThread)
+            ++busiestThread->busiest;
         busiest = std::clamp<int64_t>(busiest, 1000, since);
         g_busySumMs += busiest / 1e6;
         g_busyMaxMs = std::max(g_busyMaxMs, busiest / 1e6);
@@ -316,7 +528,7 @@ namespace vcs_android
 
     void setPerformanceHints(bool on)
     {
-        if (on && envOff("VCS_ADPF"))
+        if (on && sa_env::off("SA_ADPF"))
             on = false;
         g_hintsOn.store(on, std::memory_order_relaxed);
     }
@@ -347,9 +559,9 @@ namespace vcs_android
 
 extern "C"
 {
-    // VCSActivity: the display's refresh rate, at the start and whenever the display changes (a mode switch, a fold)
-    JNIEXPORT void JNICALL Java_io_github_batinium_vcsrecomp_VCSActivity_nativeDisplayRefresh(JNIEnv *, jclass, jfloat hz)
+    // SAActivity: the display's refresh rate, at the start and whenever the display changes (a mode switch, a fold)
+    JNIEXPORT void JNICALL Java_io_github_batinium_recomp_NativeBridge_displayRefresh(JNIEnv *, jclass, jfloat hz)
     {
-        vcs_android::noteDisplayRefresh(hz);
+        sa_android::noteDisplayRefresh(hz);
     }
 }
